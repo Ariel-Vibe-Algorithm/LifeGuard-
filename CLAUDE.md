@@ -51,6 +51,14 @@ Full list, one conclusion per graph: `notebook/conclusions.md`.
 - **Concentration differs by city:** > 20% of areas high-risk in Ashdod and Tel Aviv, < 7% in Holon and Petah Tikva.
 - **y is rule-based** (ratio_2025 ≥ 2), so any 2025-derived column leaks the formula.
 
+## Audio engine research (Nov 2026, appendices A–B in the notebook)
+
+- Reports: `research/hazard_v3_freesound.md` (Freesound retrain + strict gate), `research/hazard_eval_stream.md` (shared evaluator), `research/audio_70_debate.md` (3-agent plan), team guide `research/AUDIO_ENGINE_TEAM_GUIDE.md`.
+- Only distress voice passed the gate (6.2% → 15.5%, 0 extra false windows); it is **not promoted** yet — `models/shout_sequence.json` is calibrated on v1 scales and must be recalibrated first. `models/` is unchanged.
+- Passive audio alone cannot reach 70% at a phone false-alarm budget; the agreed metric is per-category Episode Detection Rate with ≤ 0.125 check-ins/hour on real field background. Next step: `research_tools/field_test.py` (no audio stored).
+- The Freesound test split is spent (`research_data/freesound/test_log.jsonl`); collect a new uploader-disjoint test set before measuring again. Never commit `FREESOUND_API_KEY` or `research_data/`.
+- Branch `wip-audio-checkin` (personal repo): unreviewed wiring of audio hits to the "הכל בסדר?" check-in — review + tests before merging.
+
 ## Analysis conventions (do not break these)
 
 - **Answer column:** `high_risk_2025` = 1 if the 2025 rate per 1,000 residents is ≥ 2× the median of the same city in 2025.

@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LifeGuard – זיהוי סכנה מוקדם</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
+<style>
+  :root {
+    --ink: #14213D;
+    --soft: #4A5568;
+    --paper: #F7F5F0;
+    --paper2: #ECE8DF;
+    --card: #FFFDF8;
+    --orange: #C2561A;
+    --orange-light: #F0A36B;
+    --teal: #1B7A87;
+    --cream: #F3EFE6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #0B1222; overflow: hidden; }
+  body { font-family: 'Rubik', Arial, sans-serif; }
+
+  #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #deck { position: relative; width: 1920px; height: 1080px; transform-origin: center center; flex: none; }
+
+  section {
+    position: absolute; inset: 0;
+    background: var(--paper); color: var(--ink);
+    direction: rtl; text-align: right;
+    padding: 112px 128px 150px;
+    display: none; flex-direction: column; gap: 28px;
+  }
+  section.active { display: flex; }
+  section.dark { background: var(--ink); color: var(--cream); }
+  section.alt { background: var(--paper2); }
+  section.center { justify-content: center; padding-top: 128px; }
+
+  .eyebrow { font-size: 28px; font-weight: 700; color: var(--orange); letter-spacing: 1px; }
+  section.dark .eyebrow { color: var(--orange-light); }
+  h1 { font-size: 96px; font-weight: 700; line-height: 1.1; }
+  h2 { font-size: 58px; font-weight: 700; line-height: 1.15; }
+  .lead { font-size: 36px; line-height: 1.5; color: var(--soft); max-width: 1500px; }
+  section.dark .lead { color: #C9D3DD; }
+  .team { font-size: 28px; line-height: 1.6; color: #C9D3DD; }
+  .tagline { font-size: 30px; color: var(--orange-light); font-weight: 500; direction: ltr; text-align: right; }
+
+  .box { background: var(--card); border-right: 8px solid var(--orange); border-radius: 16px; padding: 26px 40px; }
+  .boxtext { font-size: 34px; line-height: 1.45; font-weight: 500; }
+  .note { font-size: 28px; line-height: 1.45; color: var(--soft); }
+  section.dark .note { color: #9FB0C2; }
+
+  .fig { flex: 1; min-height: 0; background: #FFFFFF; border-radius: 16px; padding: 16px 20px; display: flex; align-items: center; justify-content: center; }
+  .fig img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .two { flex: 1; min-height: 0; display: flex; gap: 48px; align-items: stretch; }
+  .two .col { flex: 1; display: flex; flex-direction: column; gap: 20px; justify-content: center; }
+  .two .fig.wide { flex: 1.35; }
+
+  .pt { font-size: 28px; line-height: 1.45; }
+  .pt b { color: var(--orange); }
+  .big { font-size: 96px; font-weight: 700; line-height: 1; color: var(--orange); direction: ltr; text-align: right; }
+  .divider { height: 2px; background: #DDD6C9; }
+
+  .grid2 { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+  .card { background: var(--card); border-radius: 18px; padding: 28px 32px; display: flex; flex-direction: column; gap: 10px; }
+  .card h3 { font-size: 32px; font-weight: 700; color: var(--ink); }
+  .card .k { font-size: 24px; font-weight: 700; color: var(--teal); }
+  .card p { font-size: 26px; line-height: 1.45; }
+  .card .big { font-size: 96px; line-height: 1; }
+  .row2 { display: flex; gap: 28px; }
+  .row2 .pt { flex: 1; background: var(--card); border-radius: 14px; padding: 18px 26px; }
+  .fig.fit { align-self: center; height: auto; }
+  .fig.fit img { height: auto; }
+  .card.hl { background: var(--ink); color: var(--cream); }
+  .card.hl h3 { color: var(--orange-light); }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 12px; direction: ltr; justify-content: flex-end; }
+  .chip { font-family: Consolas, 'Courier New', monospace; font-size: 24px; background: var(--card); border: 2px solid #DDD6C9; border-radius: 10px; padding: 8px 14px; }
+  .chip.out { text-decoration: line-through; color: #8A5A44; border-color: #E8C4AE; }
+  .chip.in { border-color: var(--teal); color: var(--teal); font-weight: 700; }
+  .formula { font-family: Consolas, 'Courier New', monospace; font-size: 26px; direction: ltr; text-align: left; background: var(--card); border-radius: 14px; padding: 20px 28px; line-height: 1.6; color: var(--ink); }
+
+  .statement { font-size: 64px; font-weight: 700; line-height: 1.25; color: var(--cream); max-width: 1600px; }
+  .statement b { color: var(--orange-light); }
+  .forUser { font-size: 32px; line-height: 1.5; color: #C9D3DD; max-width: 1550px; }
+
+  table.results { width: 100%; border-collapse: collapse; font-size: 28px; }
+  .results th, .results td { padding: 12px 22px; text-align: right; }
+  .results th { background: var(--ink); color: var(--cream); font-weight: 500; }
+  .results td { border-bottom: 1px solid #D9D3C7; background: var(--card); color: var(--ink); }
+  .results td.n { font-variant-numeric: tabular-nums; direction: ltr; text-align: right; }
+  .results td.code { font-family: Consolas, 'Courier New', monospace; font-size: 24px; direction: ltr; text-align: right; }
+  .results tr.win td { background: #F6E3D6; font-weight: 700; }
+
+  .layers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .layer { background: var(--card); border-radius: 14px; padding: 22px 26px; font-size: 26px; line-height: 1.35; }
+  .layer .en { display: block; font-size: 22px; color: var(--soft); direction: ltr; text-align: right; margin-bottom: 4px; }
+  .layer.on { background: var(--ink); color: var(--cream); }
+  .layer.on .en { color: var(--orange-light); }
+
+  .foot { position: absolute; bottom: 60px; right: 128px; left: 128px; display: flex; justify-content: space-between; font-size: 24px; color: var(--soft); }
+  section.dark .foot { color: #9FB0C2; }
+
+  section.active .fig, section.active .col, section.active .card, section.active .layer, section.active table { animation: rise 500ms ease-out both; }
+  section.active .col { animation-delay: 150ms; }
+  @keyframes rise { from { opacity: 0; transform: translateY(20px); } }
+  @media (prefers-reduced-motion: reduce) { section.active * { animation: none !important; } }
+
+  #nav { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; align-items: center;
+         font: 500 15px 'Rubik', Arial, sans-serif; color: #9FB0C2; opacity: .5; transition: opacity .2s; }
+  #nav:hover { opacity: 1; }
+  #nav button { background: #1E2C4D; color: #F3EFE6; border: 0; border-radius: 8px; padding: 8px 14px; font: inherit; cursor: pointer; }
+  #notes { position: fixed; top: 0; right: 0; left: 0; background: rgba(11,18,34,.94); color: #F3EFE6; direction: rtl;
+           font: 400 20px/1.6 'Rubik', Arial, sans-serif; padding: 18px 28px; display: none; }
+  #notes.show { display: block; }
+  aside { display: none; }
+  .flow { flex: 1; display: flex; align-items: center; gap: 24px; }
+  .fcol { flex: 1; display: flex; flex-direction: column; gap: 18px; }
+  .fbox { background: var(--card); border-radius: 18px; padding: 24px 28px; display: flex; flex-direction: column; gap: 8px; }
+  .fbox .k { font-size: 22px; font-weight: 700; color: var(--teal); }
+  .fbox h3 { font-size: 32px; font-weight: 700; }
+  .fbox p { font-size: 24px; line-height: 1.4; color: var(--soft); }
+  .fbox.mid { flex: 0 0 420px; background: var(--ink); color: var(--cream); padding: 40px 32px; }
+  .fbox.mid .k { color: var(--orange-light); }
+  .fbox.mid p { color: #C9D3DD; font-size: 26px; }
+  .fbox.act { border-right: 8px solid var(--orange); padding: 16px 24px; }
+  .fbox.act h3 { font-size: 28px; }
+  .farrow { font-size: 64px; color: var(--orange); font-weight: 700; }
+  section.active .fbox { animation: rise 500ms ease-out both; }
+</style>
+</head>
+<body>
+<div id="stage"><div id="deck">
+
+<!-- 1 -->
+<section class="dark center active">
+  <p class="eyebrow">LifeGuard · מערכת חכמה לבטיחות אישית</p>
+  <h1>לזהות סכנה<br>לפני שהיא הופכת לסכנת חיים</h1>
+  <p class="lead">אפליקציה שמקשיבה לסביבה, מכירה את האזור, ומזעיקה עזרה מוקדם.</p>
+  <p class="team">עמית מוסרי · דניאל למברסקי · רועי · יהב כהן · עמית כהן</p>
+  <p class="tagline">Because Personal Safety Should Never Be Left to Chance</p>
+  <aside>שלום, אנחנו צוות LifeGuard. בנינו אפליקציה לבטיחות אישית, והמטרה שלה פשוטה: לזהות סכנה מוקדם, לפני שהיא הופכת לסכנת חיים, ולתת למשתמשים תחושת ביטחון.</aside>
+</section>
+
+<!-- 2 -->
+<section>
+  <p class="eyebrow">הבעיה והמטרה</p>
+  <h2>עזרה מגיעה בדרך כלל רק אחרי שמישהו מבקש אותה</h2>
+  <div class="grid3">
+    <div class="card"><p class="k">היום</p><h3>תגובה מאוחרת</h3><p>רוב מערכות החירום מתחילות לפעול רק כשמישהו מתקשר. עד אז האירוע כבר התפתח.</p></div>
+    <div class="card"><p class="k">ברגע האמת</p><h3>לא תמיד אפשר להתקשר</h3><p>בפחד, במאבק או כשמישהו מאיים, לא תמיד אפשר להוציא טלפון ולחייג.</p></div>
+    <div class="card hl"><p class="k" style="color:var(--orange-light)">המטרה שלנו</p><h3>לזהות מוקדם</h3><p>לזהות סימנים מוקדמים לסכנה, להזעיק עזרה לפני שהמצב מחמיר, ולתת למשתמש ביטחון בכל מקום.</p></div>
+  </div>
+  <div class="box"><p class="boxtext">LifeGuard לומדת משני מקורות: <b style="color:var(--orange)">מה שומעים עכשיו</b> סביב המשתמש, ו<b style="color:var(--orange)">מה ידוע על המקום</b> שבו הוא נמצא.</p></div>
+  <div class="foot"><span>README: סעיף 1</span><span>2</span></div>
+  <aside>הבעיה: היום עזרה מגיעה רק אחרי שמישהו מבקש אותה, ובמצב אמיתי לא תמיד אפשר להתקשר. המטרה שלנו היא לזהות סימנים מוקדמים ולפעול לפני שהמצב מחמיר. לשם כך האפליקציה משתמשת בשני מקורות: מה שומעים עכשיו, ומה ידוע על המקום.</aside>
+</section>
+
+<!-- 3 -->
+<section class="alt">
+  <p class="eyebrow">האפליקציה בקצרה</p>
+  <h2>מה LifeGuard עושה למשתמש</h2>
+  <div class="layers">
+    <div class="layer"><span class="en">SOS</span>קריאת חירום עם ספירה לאחור וביטול, שיתוף מיקום, ומצב מצוקה שקט</div>
+    <div class="layer"><span class="en">Safety Circle</span>אנשי קשר מהימנים ומתנדבים שמקבלים התראה</div>
+    <div class="layer"><span class="en">Safe Walk</span>טיימר הליכה: אם לא אישרת הגעה, המערכת מתריעה</div>
+    <div class="layer on"><span class="en">Audio Intelligence</span>האזנה לקולות רקע ולדיבור וזיהוי סימני מצוקה</div>
+    <div class="layer on"><span class="en">Area Risk</span>רמת סיכון לכל אזור לפי נתוני פשיעה מהעבר</div>
+    <div class="layer"><span class="en">Safe Places</span>מקומות בטוחים קרובים וניווט במסלולים בטוחים יותר</div>
+  </div>
+  <p class="note">שתי השכבות המודגשות הן "החיישנים" של האפליקציה. עליהן המחקר שנציג היום.</p>
+  <div class="foot"><span>README: סעיף 2</span><span>3</span></div>
+  <aside>בקצרה, מה האפליקציה עושה: כפתור SOS עם מצב שקט, מעגל ביטחון של אנשי קשר ומתנדבים, טיימר הליכה, ומקומות בטוחים. שתי השכבות בכחול כהה הן מה שמאפשר לזהות סכנה בלי שהמשתמש יבקש: האזנה לקול, ורמת הסיכון של האזור.</aside>
+</section>
+
+<!-- 4 -->
+<section>
+  <p class="eyebrow">איך מזהים סכנה</p>
+  <h2>שני מקורות מידע, החלטה אחת</h2>
+  <div class="flow">
+    <div class="fcol">
+      <div class="fbox"><p class="k">מה שומעים עכשיו</p><h3>קולות רקע ודיבור</h3><p>צרחות, צעקות, בכי, ירי, שבירת זכוכית, ומילות מצוקה כמו "הצילו"</p></div>
+      <div class="fbox"><p class="k">איפה המשתמש נמצא</p><h3>רמת הסיכון של האזור</h3><p>האם האזור היה בעל פשיעה גבוהה ביחס לעיר שלו בשנה הקודמת</p></div>
+    </div>
+    <div class="farrow">←</div>
+    <div class="fbox mid"><p class="k">בזמן אמת</p><h3>הערכת סיכון</h3><p>אותו קול נשקל אחרת ברחוב שקט מאשר באזור שבו הסיכון גבוה</p></div>
+    <div class="farrow">←</div>
+    <div class="fcol">
+      <div class="fbox act"><h3>בדיקה עם המשתמש</h3><p>"הכול בסדר?" עם אפשרות ביטול</p></div>
+      <div class="fbox act"><h3>התראה מוקדמת</h3><p>למעגל הביטחון ולמתנדבים</p></div>
+      <div class="fbox act"><h3>SOS</h3><p>עם מיקום, אחרי ספירה לאחור</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>README: סעיף 3</span><span>4</span></div>
+  <aside>כך זה עובד: מצד אחד, מה שהטלפון שומע עכשיו, קולות רקע ודיבור. מצד שני, איפה המשתמש נמצא ומה היה שם בעבר. המערכת משלבת את שניהם להערכת סיכון, ולפי הרמה היא שואלת את המשתמש אם הכול בסדר, מתריעה למעגל הביטחון, או מפעילה SOS. עכשיו נראה מה הנתונים אומרים על כל אחד מהמקורות.</aside>
+</section>
+
+<!-- 5 -->
+<section class="alt">
+  <p class="eyebrow">חלק א · זיהוי מקול · הנתונים</p>
+  <h2>על אילו הקלטות בדקנו, ומאיפה הן?</h2>
+  <div class="two">
+    <div class="col">
+      <table class="results" style="font-size:24px">
+        <tr><th>מאגר</th><th>רישיון</th><th>מה יש בו</th></tr>
+        <tr class="win"><td><b>FSD50K</b> (Freesound, Zenodo)</td><td>CC0 / CC-BY / NC</td><td>10,231 הקלטות · מבחן ראשי</td></tr>
+        <tr><td>ESC-50 · Nonspeech7k</td><td>לא מסחרי</td><td>צרחה ובכי מול צחוק</td></tr>
+        <tr><td>SONYC-UST · TAU 2020</td><td>CC BY / NC</td><td>רחוב וטלפונים, 20 שעות</td></tr>
+        <tr><td>FLEURS</td><td>CC BY</td><td>51 שעות דיבור ב־5 שפות</td></tr>
+      </table>
+      <p class="pt"><b>323</b> הקלטות מצוקה בלבד (3%): <b>162</b> צעקות, <b>123</b> צרחות, <b>38</b> בכי. מולן כ־3,300 צלילים דומים: מוזיקה, דיבור, צחוק, שירה.</p>
+      <p class="note">אימון ובדיקה חולקו לפי <b>מי שהעלה את הקובץ</b> (2,297 מעלים), כדי שהמודל לא ילמד את המיקרופון. קובצי האודיו לא בריפו (24.7 GB ורישיונות), רק הדוחות והסקריפטים.</p>
+    </div>
+    <div class="fig fit" style="flex:0 0 860px"><img src="img/a3.png" alt="הרכב FSD50K: מוזיקה 1,852, דיבור 414, צעקות 162, צרחות 123, בכי 38; רישיונות CC0 4,914, CC-BY 3,489, CC-BY-NC 1,425, Sampling+ 403"></div>
+  </div>
+  <div class="foot"><span>במחברת: נספח · research/acoustic_inventory.md · research/multilingual_audio_eval.md</span><span>5</span></div>
+  <aside>החלק הראשון: זיהוי מקול. בדקנו על הקלטות אמיתיות ממאגרים ציבוריים, בעיקר FSD50K, עשרת אלפים הקלטות שתויגו ע"י אנשים. רק 3% מהן מצוקה, ולכן גם כאן הנתונים מאוד לא מאוזנים. כדי לא לרמות, חילקנו אימון ובדיקה לפי מי שהעלה את ההקלטה.</aside>
+</section>
+
+<!-- 6 -->
+<section>
+  <p class="eyebrow">חלק א · זיהוי מקול · קולות רקע</p>
+  <h2>כמה מקרי מצוקה הצלחנו לזהות?</h2>
+  <div class="two">
+    <div class="col">
+      <p class="pt">המדד: כמה ממקרי המצוקה זוהו, כשמרשים לכל היותר <b>התראת שווא אחת לשעה</b>.</p>
+      <table class="results">
+        <tr><th>גלאי צרחות, צעקות ובכי</th><th>זוהו</th></tr>
+        <tr><td>עוצמת רעש (המנגנון הפשוט)</td><td class="n">1.9%</td></tr>
+        <tr><td>YAMNet בלי אימון</td><td class="n">7.7%</td></tr>
+        <tr class="win"><td>מסווג שאימנו מעל YAMNet</td><td class="n">19.2%</td></tr>
+      </table>
+      <p class="pt"><b>אירועי סכנה אחרים</b> (מנוע hazard): ירי 38%, שבירת זכוכית 46%, סירנה 53%. על 20 שעות רקע אמיתי מטלפונים ומהרחוב: כמעט אפס התראות שווא.</p>
+    </div>
+    <div class="fig fit" style="flex:0 0 820px"><img src="img/a1.png" alt="זיהוי מצוקה ב־FSD50K בשלושה תקציבי התראות שווא: עוצמת רעש 1.9%, 1.6%, 0.9%; YAMNet zero-shot 7.7%, 3.7%, 2.5%; מסווג מעל embeddings של YAMNet 19.2%, 12.7%, 5.9%"></div>
+  </div>
+  <div class="foot"><span>research/acoustic_benchmark_fsd50k.md · research/hazard_audio_v1.md · research/danger_audio_external_v1.md</span><span>6</span></div>
+  <aside>התוצאות: מדידה לפי עוצמת רעש בלבד מוצאת רק 2% ממקרי המצוקה. מסווג שאימנו מעל YAMNet מוצא 19%, פי 10. ירי, שבירת זכוכית וסירנות מזוהים טוב יותר, בין 38 ל־53 אחוז, וכמעט בלי התראות שווא על רקע אמיתי ברחוב. יש סיגנל, אבל הוא עדיין לא מספיק כדי לסמוך רק עליו.</aside>
+</section>
+
+<!-- 7 -->
+<section class="alt">
+  <p class="eyebrow">חלק א · זיהוי מקול · דיבור</p>
+  <h2>מה קורה כשאנשים מדברים?</h2>
+  <div class="grid3">
+    <div class="card"><p class="k">דיבור רגיל, 5 שפות</p><p class="big" style="color:var(--teal)">0</p><p>התראות שווא על 51.4 שעות דיבור בעברית, ערבית, רוסית, אמהרית ואנגלית.</p></div>
+    <div class="card"><p class="k">מילות מצוקה</p><p class="big">1.2–6.4</p><p>התראות שווא לשעת דיבור, בגלל טעויות תמלול. "משטרה" נאמרת גם בשיחה רגילה.</p></div>
+    <div class="card"><p class="k">פחד או שמחה?</p><p class="big">≈0.5</p><p>AUC של 0.53–0.56 בהבחנה בין צעקת פחד לצעקת שמחה, כלומר כמעט ניחוש (0.5).</p></div>
+  </div>
+  <div class="box"><p class="boxtext">המסקנה: הקול לבדו לא מספיק כדי להחליט שיש סכנה. צריך <b style="color:var(--orange)">הקשר</b>, למשל איפה המשתמש נמצא. וזה החלק השני.</p></div>
+  <div class="foot"><span>research/multilingual_audio_eval.md</span><span>7</span></div>
+  <aside>ומה עם דיבור? החדשות הטובות: על 51 שעות של דיבור רגיל בחמש שפות, המודל לא התריע אפילו פעם אחת. אבל זיהוי מילות מצוקה טועה בתמלול, ואף גלאי לא יודע להבדיל בין צעקת פחד לצעקת שמחה. לכן הקול לבד לא מספיק, וצריך הקשר: איפה המשתמש נמצא.</aside>
+</section>
+
+<!-- 8 -->
+<section>
+  <p class="eyebrow">חלק ב · רמת סיכון לפי אזור · הנתונים</p>
+  <h2>האם אזור שהיה מסוכן בשנה שעברה, מסוכן גם השנה?</h2>
+  <table class="results" style="font-size:26px">
+    <tr><th>מקור</th><th>נתונים</th><th>שימוש</th></tr>
+    <tr><td>משטרת ישראל – data.gov.il</td><td>תיקי משטרה, 2024 ו־2025</td><td>חישוב שיעורי פשיעה</td></tr>
+    <tr><td>הלשכה המרכזית לסטטיסטיקה</td><td>אוכלוסייה, מפקד 2022</td><td>שיעור תיקים לכל 1,000 תושבים</td></tr>
+  </table>
+  <div class="formula">high_risk_2025 = 1 if (cases_2025 / population × 1000) / city_median_rate_2025 ≥ 2 else 0</div>
+  <div class="row2">
+    <p class="pt">10 ערים, יחידת ניתוח: אזור סטטיסטי. אחרי ניקוי: <b>530</b> אזורים מתוך 1,126.</p>
+    <p class="pt"><b>78</b> אזורים בסיכון גבוה ו־<b>452</b> לא (14.7%). התשובה נבנית מנוסחה, לא מתיוג אנושי.</p>
+  </div>
+  <div class="fig"><img src="img/g3.png" alt="משמאל: 452 אזורים בסיווג 0 (85%) ו־78 בסיווג 1 (15%). מימין: אחוז האזורים בסיכון גבוה בכל עיר, מאשדוד (כ־23%) ועד חולון (כ־5%)"></div>
+  <div class="foot"><span>README: סעיף 4 · במחברת: סעיפים 1 ו־4</span><span>8</span></div>
+  <aside>החלק השני: רמת הסיכון של האזור. לקחנו תיקי משטרה ציבוריים ומספר תושבים מהלמ״ס, ב־10 ערים. אזור "בסיכון גבוה" הוא אזור עם פי 2 ומעלה מהחציון של העיר שלו. השאלה: האם אפשר לדעת את זה מראש, מנתוני השנה הקודמת.</aside>
+</section>
+
+<!-- 9 -->
+<section class="alt">
+  <p class="eyebrow">חלק ב · ניקוי ומניעת דליפה</p>
+  <h2>מ־1,126 שורות ל־530, ורק מידע מהעבר</h2>
+  <div class="two">
+    <div class="col" style="justify-content:flex-start">
+      <p class="pt"><b>249</b> בלי נתוני אוכלוסייה: הוסרו.</p>
+      <p class="pt"><b>322</b> עם אלפי תושבים ו־0 תיקים: בעיית שיוך, לא אזור בטוח. טופלו כחסרים ו<b>לא</b> סווגו כ"בטוחים".</p>
+      <p class="pt"><b>25</b> עם פחות מ־1,000 תושבים: תיק בודד משנה הכול. הוסרו.</p>
+      <div class="fig"><img src="img/g1.png" alt="עמודות: 530 אזורים תקינים, 322 בלי נתוני משטרה, 249 בלי נתוני אוכלוסייה, 25 עם פחות מ־1,000 תושבים"></div>
+    </div>
+    <div class="col" style="justify-content:flex-start">
+      <p class="pt"><b>9 עמודות הוסרו</b> כי חושבו משתי השנים יחד, כלומר כבר מכילות את התשובה:</p>
+      <div class="chips">
+        <span class="chip out">cases_total</span><span class="chip out">rate_per_1000</span><span class="chip out">ratio_city_median</span><span class="chip out">category_*</span><span class="chip out">…</span>
+      </div>
+      <p class="pt">החיזוי משתמש רק במידע מ־2024:</p>
+      <div class="chips">
+        <span class="chip in">rate_2024</span><span class="chip in">ratio_2024</span><span class="chip in">is_visitor_area</span><span class="chip in">is_small_pop</span>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>README: סעיפים 5 ו־6 · במחברת: סעיפים 3 ו־6</span><span>9</span></div>
+  <aside>ניקינו את הנתונים מ־1,126 ל־530 אזורים. ההחלטה החשובה: אזור עם אלפי תושבים ואפס תיקים הוא לא אזור בטוח, אלא חוסר בנתונים, ולכן לא נציג אותו למשתמש כבטוח. בנוסף הוצאנו 9 עמודות שכבר הכילו את התשובה, כך שהחיזוי משתמש רק במה שהיה ידוע מראש.</aside>
+</section>
+
+<!-- 10 -->
+<section class="dark">
+  <p class="eyebrow">חלק ב · התובנה</p>
+  <div class="two">
+    <div class="col">
+      <p class="statement">גילינו שאזורים מסוכנים <b>כמעט לא מתחלפים</b> משנה לשנה.</p>
+      <p class="forUser">היחס לחציון העירוני ב־2024 מול 2025: קורלציה של <b style="color:var(--orange-light)">0.974</b>. מול עמודת התשובה: <b style="color:var(--orange-light)">0.72</b>.</p>
+      <p class="forUser">המשמעות: אפשר לדעת <b style="color:var(--orange-light)">מראש</b> אילו אזורים דורשים יותר ערנות, ולהשתמש בזה בזמן אמת.</p>
+    </div>
+    <div class="fig" style="flex:0 0 700px"><img src="img/g5.png" alt="גרף פיזור: היחס לחציון העירוני ב־2024 מול 2025, הנקודות על קו כמעט ישר; האזורים בסיכון גבוה ב־2025 בכתום"></div>
+  </div>
+  <div class="foot"><span>README: סעיף 8 · במחברת: התא הראשון וסעיף 5</span><span>10</span></div>
+  <aside>וזו התובנה: אזורים מסוכנים כמעט לא מתחלפים. כל נקודה בגרף היא אזור, והן כמעט על קו ישר. בשביל LifeGuard זה אומר שאפשר לדעת מראש איפה צריך יותר ערנות, עוד לפני שמשהו קורה.</aside>
+</section>
+
+<!-- 11 -->
+<section>
+  <p class="eyebrow">חלק ב · Baseline</p>
+  <h2>כמה טוב "השנה שעברה" מנבא את השנה הזו?</h2>
+  <div class="two">
+    <div class="col" style="flex:0 0 560px">
+      <div class="card hl">
+        <h3>Baseline: תמיד "לא מסוכן"</h3>
+        <p class="big" style="color:var(--orange-light)">85.3%</p>
+        <p>Accuracy, אבל Recall = 0%: לא מוצא אף אזור מסוכן.</p>
+      </div>
+      <p class="pt">לכן המדד החשוב הוא <b>Recall</b>: כמה מהאזורים המסוכנים מצאנו.</p>
+    </div>
+    <div class="col">
+      <p class="pt"><b>כלל ההתמדה:</b> אזור מסוכן אם ratio_2024 ≥ סף</p>
+      <table class="results">
+        <tr><th>סף</th><th>סומנו</th><th>Accuracy</th><th>Recall</th><th>Precision</th></tr>
+        <tr><td class="n">1.5</td><td class="n">131</td><td class="n">90.0%</td><td class="n">100%</td><td class="n">59.5%</td></tr>
+        <tr><td class="n">1.75</td><td class="n">102</td><td class="n">94.0%</td><td class="n">94.9%</td><td class="n">72.5%</td></tr>
+        <tr class="win"><td class="n">2.0</td><td class="n">82</td><td class="n">96.6%</td><td class="n">91.0%</td><td class="n">86.6%</td></tr>
+        <tr><td class="n">2.5</td><td class="n">59</td><td class="n">96.4%</td><td class="n">75.6%</td><td class="n">100%</td></tr>
+      </table>
+      <p class="note">בסף 2 זוהו 71 מתוך 78 האזורים המסוכנים. זו בדיקת סיגנל, לא מודל ML. מודל M3 יצטרך לנצח את ה־Baseline.</p>
+    </div>
+  </div>
+  <div class="foot"><span>README: סעיף 9 · במחברת: סעיף 7</span><span>11</span></div>
+  <aside>ה־Baseline הפשוט, תמיד לענות "לא מסוכן", מקבל 85% דיוק אבל לא מוצא אף אזור. כלל פשוט של "מה שהיה בשנה שעברה" מוצא 91% מהאזורים המסוכנים, ו־87% ממה שהוא מסמן באמת מסוכן. זה הבסיס שהמודל הבא צריך לנצח.</aside>
+</section>
+
+<!-- 12 -->
+<section class="dark">
+  <p class="eyebrow">החיבור</p>
+  <h2>יחד: לחזות אירוע לפני שהוא מסכן חיים</h2>
+  <div class="grid3">
+    <div class="card hl" style="background:#1E2C4D"><p class="k" style="color:var(--orange-light)">1 · לפני</p><h3>המקום</h3><p>המשתמש נכנס בלילה לאזור שהיה בסיכון גבוה בשנה שעברה. האפליקציה מעלה את רמת הערנות.</p></div>
+    <div class="card hl" style="background:#1E2C4D"><p class="k" style="color:var(--orange-light)">2 · עכשיו</p><h3>הקול</h3><p>הטלפון שומע צעקות או שבירת זכוכית. באזור הזה הסימן נשקל ברצינות רבה יותר.</p></div>
+    <div class="card hl" style="background:#1E2C4D"><p class="k" style="color:var(--orange-light)">3 · מוקדם</p><h3>הפעולה</h3><p>"הכול בסדר?" ואם אין תשובה: התראה למעגל הביטחון, ואז SOS עם מיקום.</p></div>
+  </div>
+  <table class="results" style="font-size:26px">
+    <tr><th>רכיב</th><th>מה מצאנו</th><th>איפה זה עומד</th></tr>
+    <tr><td>סיכון לפי אזור</td><td class="n">Recall 91%</td><td>סיגנל חזק, מוכן למודל ב־M3</td></tr>
+    <tr><td>זיהוי מקול</td><td class="n">Recall 19%–53%</td><td>שכבת עזר, לא מספיקה לבדה</td></tr>
+  </table>
+  <div class="foot"><span>README: סעיפים 3 ו־17</span><span>12</span></div>
+  <aside>וכך זה מתחבר: המקום אומר לנו מתי להיות ערניים יותר, והקול אומר לנו מה קורה עכשיו. ביחד אפשר לפעול מוקדם: קודם לשאול את המשתמש, ואם אין תשובה, להזעיק את מעגל הביטחון ואז SOS. הנתונים מראים שהסיכון לפי אזור כבר חזק, והקול עדיין שכבת עזר.</aside>
+</section>
+
+<!-- 13: punchline -->
+<section class="dark center">
+  <p class="eyebrow">השורה התחתונה</p>
+  <p class="statement">הקול לבד לא מספיק.<br><b>הקול + המקום</b> = זיהוי סכנה לפני שהיא מסכנת חיים.</p>
+  <div class="grid3">
+    <div class="card hl" style="background:#1E2C4D"><p class="k" style="color:var(--orange-light)">המקום</p><p class="big" style="color:var(--orange-light)">91%</p><p>מהאזורים המסוכנים זוהו מראש, מנתוני השנה הקודמת.</p></div>
+    <div class="card hl" style="background:#1E2C4D"><p class="k" style="color:var(--orange-light)">הקול</p><p class="big" style="color:var(--orange-light)">6%→15.5%</p><p>זיהוי קול מצוקה אחרי אימון על 8,000 הקלטות, בלי התראות שווא נוספות.</p></div>
+    <div class="card hl" style="background:#1E2C4D"><p class="k" style="color:var(--orange-light)">ביחד</p><h3>הקשר</h3><p>המקום אומר מתי להיות ערניים, הקול אומר מה קורה עכשיו.</p></div>
+  </div>
+  <div class="foot"><span>README: סעיף 9 · מחקר הקול: research/hazard_v3_freesound.md</span><span>13</span></div>
+  <aside>השורה התחתונה: הקול לבד לא מספיק. גם אחרי שאימנו את המודל על 8,000 הקלטות והכפלנו פי 2.5 את זיהוי קולות המצוקה, הוא עדיין מפספס את רוב המקרים. אבל המקום מנבא טוב מאוד: 91% מהאזורים המסוכנים זוהו מראש. ביחד, המקום אומר מתי להיות ערניים והקול אומר מה קורה עכשיו. זה מה שמאפשר לזהות סכנה לפני שהיא מסכנת חיים.</aside>
+</section>
+
+<!-- 14 -->
+<section class="dark">
+  <p class="eyebrow">מגבלות והמשך</p>
+  <h2>מה עוד צריך לזכור</h2>
+  <div class="grid3">
+    <div class="card hl" style="background:#1E2C4D"><h3>אזורים</h3><p>10 ערים ושתי שנים. 47% מהאזורים חסרים נתונים, ואסור להציג אותם כ"בטוחים".</p></div>
+    <div class="card hl" style="background:#1E2C4D"><h3>קול</h3><p>הקלטות ממאגרים, לא טלפון בכיס ברחוב. גלאי הקול מפספס עדיין את רוב המקרים.</p></div>
+    <div class="card hl" style="background:#1E2C4D"><h3>אחריות</h3><p>אזור "מסוכן" לא אומר מסוכן לכל אדם ובכל שעה. המערכת לא מחליפה שירותי חירום.</p></div>
+  </div>
+  <div class="box" style="background:#1E2C4D;border-right-color:var(--orange-light)"><p class="boxtext" style="color:var(--cream)">השלב הבא (M3): מודל לסיכון לפי אזור שינצח את ה־Baseline, ושילוב שלו עם זיהוי הקול להערכת סיכון אחת.</p></div>
+  <p class="lead">תודה! נשמח לשאלות.</p>
+  <div class="foot"><span>README: סעיפים 15 ו־17</span><span>14</span></div>
+  <aside>לסיום, המגבלות: נתוני אזורים מעשר ערים בלבד, הקלטות ממאגרים ולא מהשטח, וחשוב להגיד: אזור מסוכן לא אומר מסוכן לכל אחד ובכל שעה. בשלב הבא נבנה מודל שינצח את ה־Baseline ונחבר אותו לזיהוי הקול. תודה, נשמח לשאלות.</aside>
+</section>
+
+</div></div>
+
+<div id="notes"></div>
+<div id="nav">
+  <button id="prev" aria-label="שקופית קודמת">→</button>
+  <span id="count" dir="ltr">1 / 14</span>
+  <button id="next" aria-label="שקופית הבאה">←</button>
+  <button id="notesBtn">הערות (N)</button>
+</div>
+
+<script>
+  const slides = Array.from(document.querySelectorAll('#deck section'));
+  const deck = document.getElementById('deck');
+  const count = document.getElementById('count');
+  const notes = document.getElementById('notes');
+  let i = 0;
+  try { const saved = parseInt(sessionStorage.getItem('lg-slide3'), 10); if (saved >= 0 && saved < slides.length) i = saved; } catch (e) {}
+  const fromHash = parseInt(location.hash.slice(1), 10);
+  if (fromHash >= 1 && fromHash <= slides.length) i = fromHash - 1;
+
+  function fit() {
+    const s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    deck.style.transform = 'scale(' + s + ')';
+  }
+  function show(n) {
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((el, k) => el.classList.toggle('active', k === i));
+    count.textContent = (i + 1) + ' / ' + slides.length;
+    const a = slides[i].querySelector('aside');
+    notes.textContent = a ? a.textContent : '';
+    try { sessionStorage.setItem('lg-slide3', String(i)); } catch (e) {}
+  }
+  // RTL deck: left arrow / space / click on the left half = next
+  document.addEventListener('keydown', e => {
+    if (['ArrowLeft', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); show(i + 1); }
+    else if (['ArrowRight', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); show(i - 1); }
+    else if (e.key === 'Home') show(0);
+    else if (e.key === 'End') show(slides.length - 1);
+    else if (e.key === 'n' || e.key === 'N' || e.key === 'מ') notes.classList.toggle('show');
+    else if (e.key === 'f' || e.key === 'F' || e.key === 'כ') { if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); else document.exitFullscreen(); }
+  });
+  document.getElementById('next').onclick = e => { e.stopPropagation(); show(i + 1); };
+  document.getElementById('prev').onclick = e => { e.stopPropagation(); show(i - 1); };
+  document.getElementById('notesBtn').onclick = e => { e.stopPropagation(); notes.classList.toggle('show'); };
+  document.getElementById('stage').addEventListener('click', e => { show(e.clientX < window.innerWidth / 2 ? i + 1 : i - 1); });
+  window.addEventListener('resize', fit);
+  fit(); show(i);
+</script>
+</body>
+</html>

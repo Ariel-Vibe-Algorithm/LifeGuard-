@@ -14,7 +14,7 @@
 - **צעקת פחד וצעקת שמחה לא נבדלות** (AUC ≈ 0.54). לכן ההחלטה היא לשאול את המשתמש "הכל בסדר?" ולא להפעיל SOS מצליל.
 - **הפתרון הוא מערכת:** הקול אומר מה קורה עכשיו, רמת הסיכון של האזור אומרת מתי להיות ערניים, והמשתמש מאשר.
 
-דוחות מלאים: `research/hazard_v3_freesound.md`, `research/freesound_dataset_summary.md`, `research/hazard_eval_stream.md`.
+דוחות מלאים: `research/hazard_v3_freesound.md`, `research/freesound_dataset_summary.md`, `research/hazard_eval_stream.md`, ותוכנית ה-70%: `research/audio_70_debate.md`. המצגת: `pitch/LifeGuard_pitch.html` (לפתוח בדפדפן; F = מסך מלא, N = הערות).
 
 ---
 
