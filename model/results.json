@@ -1,0 +1,207 @@
+{
+ "n": 530,
+ "positives": 78,
+ "band_n": 72,
+ "evaluation": "leave-one-city-out; threshold chosen by F2 on the 9 training cities",
+ "features": [
+  "ratio_2023",
+  "ratio_2024",
+  "log_ratio_2023",
+  "log_ratio_2024",
+  "ratio_max",
+  "ratio_min",
+  "ratio_change",
+  "log_pop",
+  "log_cases_2024",
+  "is_visitor_area",
+  "is_small_pop"
+ ],
+ "results": {
+  "always_no": {
+   "all": {
+    "TP": 0,
+    "FN": 78,
+    "FP": 0,
+    "TN": 452,
+    "recall": 0.0,
+    "precision": null,
+    "accuracy": 0.8528301886792453
+   },
+   "near_threshold": {
+    "TP": 0,
+    "FN": 19,
+    "FP": 0,
+    "TN": 53,
+    "recall": 0.0,
+    "precision": null,
+    "accuracy": 0.7361111111111112
+   }
+  },
+  "persistence_2024": {
+   "all": {
+    "TP": 71,
+    "FN": 7,
+    "FP": 11,
+    "TN": 441,
+    "recall": 0.9102564102564102,
+    "precision": 0.8658536585365854,
+    "accuracy": 0.9660377358490566
+   },
+   "near_threshold": {
+    "TP": 12,
+    "FN": 7,
+    "FP": 11,
+    "TN": 42,
+    "recall": 0.631578947368421,
+    "precision": 0.5217391304347826,
+    "accuracy": 0.75
+   }
+  },
+  "either_year_2023_2024": {
+   "all": {
+    "TP": 76,
+    "FN": 2,
+    "FP": 20,
+    "TN": 432,
+    "recall": 0.9743589743589743,
+    "precision": 0.7916666666666666,
+    "accuracy": 0.9584905660377359
+   },
+   "near_threshold": {
+    "TP": 17,
+    "FN": 2,
+    "FP": 17,
+    "TN": 36,
+    "recall": 0.8947368421052632,
+    "precision": 0.5,
+    "accuracy": 0.7361111111111112
+   }
+  },
+  "logistic": {
+   "all": {
+    "TP": 77,
+    "FN": 1,
+    "FP": 30,
+    "TN": 422,
+    "recall": 0.9871794871794872,
+    "precision": 0.719626168224299,
+    "accuracy": 0.9415094339622642
+   },
+   "near_threshold": {
+    "TP": 18,
+    "FN": 1,
+    "FP": 29,
+    "TN": 24,
+    "recall": 0.9473684210526315,
+    "precision": 0.3829787234042553,
+    "accuracy": 0.5833333333333334
+   }
+  },
+  "gradient_boosting": {
+   "all": {
+    "TP": 74,
+    "FN": 4,
+    "FP": 22,
+    "TN": 430,
+    "recall": 0.9487179487179487,
+    "precision": 0.7708333333333334,
+    "accuracy": 0.9509433962264151
+   },
+   "near_threshold": {
+    "TP": 15,
+    "FN": 4,
+    "FP": 22,
+    "TN": 31,
+    "recall": 0.7894736842105263,
+    "precision": 0.40540540540540543,
+    "accuracy": 0.6388888888888888
+   }
+  }
+ },
+ "thresholds": {
+  "logistic": [
+   {
+    "test_city": "אשדוד",
+    "threshold": 0.14
+   },
+   {
+    "test_city": "באר שבע",
+    "threshold": 0.18
+   },
+   {
+    "test_city": "חולון",
+    "threshold": 0.14
+   },
+   {
+    "test_city": "חיפה",
+    "threshold": 0.09
+   },
+   {
+    "test_city": "ירושלים",
+    "threshold": 0.13
+   },
+   {
+    "test_city": "נתניה",
+    "threshold": 0.13
+   },
+   {
+    "test_city": "פתח תקווה",
+    "threshold": 0.13
+   },
+   {
+    "test_city": "ראשון לציון",
+    "threshold": 0.08
+   },
+   {
+    "test_city": "רמת גן",
+    "threshold": 0.11
+   },
+   {
+    "test_city": "תל אביב יפו",
+    "threshold": 0.12
+   }
+  ],
+  "gradient_boosting": [
+   {
+    "test_city": "אשדוד",
+    "threshold": 0.05
+   },
+   {
+    "test_city": "באר שבע",
+    "threshold": 0.08
+   },
+   {
+    "test_city": "חולון",
+    "threshold": 0.09
+   },
+   {
+    "test_city": "חיפה",
+    "threshold": 0.08
+   },
+   {
+    "test_city": "ירושלים",
+    "threshold": 0.06
+   },
+   {
+    "test_city": "נתניה",
+    "threshold": 0.09
+   },
+   {
+    "test_city": "פתח תקווה",
+    "threshold": 0.1
+   },
+   {
+    "test_city": "ראשון לציון",
+    "threshold": 0.05
+   },
+   {
+    "test_city": "רמת גן",
+    "threshold": 0.13
+   },
+   {
+    "test_city": "תל אביב יפו",
+    "threshold": 0.07
+   }
+  ]
+ }
+}
