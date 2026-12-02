@@ -19,8 +19,9 @@ Every team member needs at least one commit under their own GitHub account.
 
 | Path | What |
 |---|---|
-| `research/datasets/crime_by_stat_area_summary.csv` | Raw data (1,126 rows, 19 cols). **Never edit by hand**; it is the cleaning input |
-| `dashboard/clean.py` | Raw → `dashboard/data/cleaned.csv` (530 rows). Every step logged; asserts fail loudly |
+| `research/datasets/crime_by_stat_area_summary.csv` | Raw data 2024–2025 (1,126 rows, 19 cols). **Never edit by hand**; it is the cleaning input |
+| `research/datasets/crime_cases_2023.csv` | 2023 police cases per unit (same pipeline; built by `research_tools/cases_2023.py`, which checks 2024/2025 counts match the raw file). Merged in by `clean.py` |
+| `dashboard/clean.py` | Raw → `dashboard/data/cleaned.csv` (530 rows, 21 cols). Every step logged; asserts fail loudly |
 | `dashboard/data/cleaned.csv` | Cleaned data the dashboard reads. Regenerate with `python dashboard/clean.py`, don't hand-edit |
 | `dashboard/app.py` | Streamlit dashboard, two separate parts: (A) retrospective 2025 – what happened; (B) prediction of 2025 from 2024 features only. 8 metric cards, 4 Plotly charts, filters, baseline table, data table |
 | `dashboard/DATA_CARD.md` | Source, row counts, every cleaning fix + reason, open issues |
@@ -28,6 +29,8 @@ Every team member needs at least one commit under their own GitHub account.
 | `notebook/eda_plan.md`, `notebook/eda_notebook.ipynb` | EDA plan (7 sections) and the notebook that executes it, reading the raw CSV |
 | `notebook/requirements.txt` | Notebook deps (pandas, numpy, matplotlib, jupyter) |
 | `INSIGHTS.md` | The insight + baseline comparison, with numbers |
+| `baseline.md` | The three baselines for M3 (majority, `ratio_2024 ≥ 2`, either-year rule), confusion matrices, split unit |
+| `rule_errors.md` | Where the persistence rule fails (all 18 errors near the threshold) and what that means for M3 |
 
 Commands (from the repo root):
 ```
@@ -45,7 +48,10 @@ Full list, one conclusion per graph: `notebook/conclusions.md`.
 - **The answer is imbalanced:** 78 of 530 (14.7%) are high-risk in 2025, so accuracy alone misleads; recall is the main metric.
 - **The signal is persistence:** ratio-to-city-median 2024 vs 2025 correlates at r ≈ 0.97; `ratio_2024` vs `high_risk_2025` = 0.72.
   The rule `ratio_2024 ≥ 2` gets recall 91.0%, precision 86.6%, accuracy 96.6%.
-- **Baseline for M3 to beat:** majority class ("always no") = accuracy 85.3%, recall 0%.
+- **Rule errors sit at the threshold:** all 18 errors of `ratio_2024 ≥ 2` have `ratio_2024` in 1.67–2.47; the rule is right on every area outside 1.5–2.5 (72 areas inside). See `rule_errors.md`.
+- **2023 helps as a level, not as a trend:** `ratio_2023 ≥ 2 or ratio_2024 ≥ 2` gets recall 97.4% (76/78), precision 79.2%, accuracy 95.8%;
+  the 2023→2024 trend misleads (28 errors vs 18).
+- **Baselines for M3 to beat** (`baseline.md`): majority class ("always no") = accuracy 85.3%, recall 0%; `ratio_2024 ≥ 2`; and the either-year rule.
 - **Raw counts are a trap:** cases 2024 vs 2025 correlate at 0.98 mostly because big areas have more cases.
 - **Visitor areas** (CBD/market/industrial) are 34% high-risk vs 11% elsewhere; the per-resident rate is inflated there.
 - **Concentration differs by city:** > 20% of areas high-risk in Ashdod and Tel Aviv, < 7% in Holon and Petah Tikva.
@@ -62,7 +68,7 @@ Full list, one conclusion per graph: `notebook/conclusions.md`.
 ## Analysis conventions (do not break these)
 
 - **Answer column:** `high_risk_2025` = 1 if the 2025 rate per 1,000 residents is ≥ 2× the median of the same city in 2025.
-- **Features come from 2024 only.** Any column computed from both years (`cases_total`, `rate_per_1000`,
+- **Features come from 2023–2024 only** (`*_2023`, `*_2024`). Any column involving 2025, or computed from the raw file's combined years (`cases_total`, `rate_per_1000`,
   `ratio_city_median`, all `category_*`, flags `high_ratio_check_land_use` / `low_case_count`) is **leakage** and must not be used.
 - **Zero cases in a populated area = missing, not safe.** Never present a dropped area as "safe".
 - Work with **rate per resident / ratio to city median**, not raw counts (counts track area size, r ≈ 0.98 between years).
