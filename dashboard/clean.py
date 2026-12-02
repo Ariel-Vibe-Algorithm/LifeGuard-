@@ -14,6 +14,9 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "research" / "datasets" / "crime_by_stat_area_summary.csv"
+# 2023 case counts, same pipeline as RAW (built by research_tools/cases_2023.py). A feature only:
+# 2023 is before the 2025 answer year, so it does not leak.
+RAW_2023 = ROOT / "research" / "datasets" / "crime_cases_2023.csv"
 OUT = Path(__file__).resolve().parent / "data" / "cleaned.csv"
 
 HIGH_RISK_RATIO = 2.0  # "high risk" = at least 2x the median rate of the same city
@@ -34,7 +37,7 @@ def dedupe_unit(unit: str) -> str:
     return f"{city}:{'+'.join(seen)}"
 
 
-def clean(raw: pd.DataFrame) -> tuple[pd.DataFrame, list[tuple[str, int, int]]]:
+def clean(raw: pd.DataFrame, cases_2023: pd.DataFrame) -> tuple[pd.DataFrame, list[tuple[str, int, int]]]:
     log: list[tuple[str, int, int]] = []  # (step, rows removed, rows left)
     df = raw.copy()
     log.append(("raw file", 0, len(df)))
@@ -73,6 +76,13 @@ def clean(raw: pd.DataFrame) -> tuple[pd.DataFrame, list[tuple[str, int, int]]]:
     assert (df[["cases_2024", "cases_2025"]] >= 0).all().all(), "negative counts"
     assert (raw["cases_total"] == raw["cases_2024"] + raw["cases_2025"]).all(), "cases_total mismatch"
 
+    # 6b. Add 2023 counts (separate input file). Every retained unit must have a 2023 count.
+    assert cases_2023["unit"].is_unique, "duplicate unit codes in the 2023 file"
+    df = df.merge(cases_2023[["unit", "cases_2023"]], on="unit", how="left", validate="one_to_one")
+    assert df["cases_2023"].notna().all(), "unit missing from the 2023 file"
+    assert (df["cases_2023"] >= 0).all(), "negative 2023 counts"
+    log.append(("add cases_2023 from crime_cases_2023.csv (all units matched)", 0, len(df)))
+
     # 7. Drop leakage columns, derive per-year features and the answer column.
     df = df.drop(columns=LEAKY)
     flags = df["flags"].fillna("")
@@ -82,11 +92,12 @@ def clean(raw: pd.DataFrame) -> tuple[pd.DataFrame, list[tuple[str, int, int]]]:
         "unit": df["unit"],
         "area_name": df["area_name"],
         "pop": df["pop"].astype(int),
+        "cases_2023": df["cases_2023"].astype(int),
         "cases_2024": df["cases_2024"],
         "cases_2025": df["cases_2025"],
     })
     # Medians are per city and per year, computed on the retained (post-cleaning) cohort only.
-    for y in (2024, 2025):
+    for y in (2023, 2024, 2025):
         out[f"rate_{y}"] = (out[f"cases_{y}"] / out["pop"] * 1000).round(2)
         out[f"city_median_{y}"] = out.groupby("city")[f"rate_{y}"].transform("median").round(2)
         out[f"ratio_{y}"] = (out[f"rate_{y}"] / out[f"city_median_{y}"]).round(3)
@@ -100,7 +111,7 @@ def clean(raw: pd.DataFrame) -> tuple[pd.DataFrame, list[tuple[str, int, int]]]:
 
 def main() -> None:
     raw = pd.read_csv(RAW)
-    cleaned, log = clean(raw)
+    cleaned, log = clean(raw, pd.read_csv(RAW_2023))
     OUT.parent.mkdir(parents=True, exist_ok=True)
     cleaned.to_csv(OUT, index=False, encoding="utf-8-sig")  # utf-8-sig: Hebrew opens correctly in Excel
 
