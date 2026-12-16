@@ -119,7 +119,7 @@ baseline ומול הכלל הקיים, על test שלא שימש לאימון.</
 אותם קליפי test, כאילו נשמעו באזורים ברמות סיכון שונות (Logistic Regression):</p>
 <h3>הערכת סיכון (רמת "בדיקה")</h3>
 <div class='scroll'><table><tr><th>רמת סיכון של האזור</th><th class='num'>פשיעה ביחס לחציון העיר</th><th class='num'>סף ההתרעה</th><th class='num'>הצלחות</th><th class='num'>פספוסים</th><th class='num'>התראות שווא</th><th class='num'>Recall</th><th class='num'>Precision</th><th class='num'>שווא לשעת אודיו</th></tr><tr><td>לא ידוע / אזור רגיל</td><td class='num'>–</td><td class='num'><b>50%</b></td><td class='num ok'>514</td><td class='num fn'>189</td><td class='num fp'>224</td><td class='num'>73.1%</td><td class='num'>69.6%</td><td class='num'>102.2</td></tr><tr><td>מוגבר</td><td class='num'>פי 1.5</td><td class='num'><b>40%</b></td><td class='num ok'>593</td><td class='num fn'>110</td><td class='num fp'>363</td><td class='num'>84.4%</td><td class='num'>62.0%</td><td class='num'>165.7</td></tr><tr><td>גבוה</td><td class='num'>פי 2.0</td><td class='num'><b>33%</b></td><td class='num ok'>636</td><td class='num fn'>67</td><td class='num fp'>459</td><td class='num'>90.5%</td><td class='num'>58.1%</td><td class='num'>209.5</td></tr><tr><td>גבוה</td><td class='num'>פי 3.0</td><td class='num'><b>25%</b></td><td class='num ok'>679</td><td class='num fn'>24</td><td class='num fp'>583</td><td class='num'>96.6%</td><td class='num'>53.8%</td><td class='num'>266.1</td></tr></table></div>
-<h3>האזנה רציפה (רמת "גבוה")</h3>
+<h3>רמת "גבוה" (החלטה אחת לכל קליפ; לחלונות של 1.5 שניות, כמו בהאזנה הרציפה, ראו סעיף 5)</h3>
 <div class='scroll'><table><tr><th>רמת סיכון של האזור</th><th class='num'>פשיעה ביחס לחציון העיר</th><th class='num'>סף חלון התרעה</th><th class='num'>הצלחות</th><th class='num'>פספוסים</th><th class='num'>התראות שווא</th><th class='num'>Recall</th><th class='num'>Precision</th><th class='num'>שווא לשעת אודיו</th></tr><tr><td>לא ידוע / אזור רגיל</td><td class='num'>–</td><td class='num'><b>88%</b></td><td class='num ok'>168</td><td class='num fn'>535</td><td class='num fp'>8</td><td class='num'>23.9%</td><td class='num'>95.5%</td><td class='num'>3.7</td></tr><tr><td>מוגבר</td><td class='num'>פי 1.5</td><td class='num'><b>83%</b></td><td class='num ok'>218</td><td class='num fn'>485</td><td class='num fp'>16</td><td class='num'>31.0%</td><td class='num'>93.2%</td><td class='num'>7.3</td></tr><tr><td>גבוה</td><td class='num'>פי 2.0</td><td class='num'><b>79%</b></td><td class='num ok'>257</td><td class='num fn'>446</td><td class='num fp'>28</td><td class='num'>36.6%</td><td class='num'>90.2%</td><td class='num'>12.8</td></tr><tr><td>גבוה</td><td class='num'>פי 3.0</td><td class='num'><b>72%</b></td><td class='num ok'>327</td><td class='num fn'>376</td><td class='num fp'>54</td><td class='num'>46.5%</td><td class='num'>85.8%</td><td class='num'>24.6</td></tr><tr class='muted'><td>המנוע של היום (לא תלוי אזור)</td><td class='num'>–</td><td class='num'>–</td><td class='num ok'>84</td><td class='num fn'>619</td><td class='num fp'>46</td><td class='num'>11.9%</td><td class='num'>64.6%</td><td class='num'>21.0</td></tr></table></div>
 <p class="small">ברמת הקליפ, גם באזור רגיל המודל תופס 168 צלילי סכנה עם 8 התראות שווא, והמנוע
 של היום תופס 84 עם 46. כלומר המודל טוב יותר בשני הכיוונים: יותר הצלחות וגם פחות שווא.</p>
@@ -132,7 +132,9 @@ baseline ומול הכלל הקיים, על test שלא שימש לאימון.</
 <p>המספרים למעלה הם החלטה אחת לכל קליפ. אבל ההאזנה הרציפה מחליטה על <b>כל חלון של 1.5 שניות בנפרד</b>, וקליפ של 30
 שניות צחוק הוא 20 החלטות, לא אחת. כאן חתכנו כל קליפ לחלונות בדיוק כמו <code>hazard_monitor.py</code>, הרצנו YAMNet על
 כל חלון לבד (37,838 חלונות), ומדדנו: <b>תפיסה</b> = קליפ סכנה שלפחות חלון אחד שלו סומן; <b>שווא לשעה</b> =
-חלונות של רעש רגיל שסומנו, לשעת רעש רגיל. "5 קיפולים" = כל קליפ נבדק במודל שלא ראה את המעלה שלו (בלי ה־test).</p>
+חלונות של רעש רגיל שסומנו, לשעת רעש רגיל. "5 קיפולים" = כל קליפ נבדק במודל שלא ראה את המעלה שלו (בלי ה־test).
+שימו לב: "תפיסה" כאן לא שווה ל־recall בטבלאות למעלה. קליפ סכנה ארוך מקבל כמה חלונות, כלומר כמה הזדמנויות, ולכן
+המספר כאן גבוה יותר מההחלטה לכל קליפ.</p>
 <div class='scroll'><table><tr><th>אזור</th><th>רמה</th><th class='num'>סף</th>
 <th class='num'>תפיסה<br><span class='small'>5 קיפולים</span></th><th class='num'>שווא לשעה<br><span class='small'>5 קיפולים</span></th>
 <th class='num'>תפיסה<br><span class='small'>test</span></th><th class='num'>שווא לשעה<br><span class='small'>test</span></th></tr>
@@ -190,8 +192,9 @@ baseline ומול הכלל הקיים, על test שלא שימש לאימון.</
 <li>כמה קבצים בודדים לא נקראו (כותרת WAV פגומה) והושמטו. המספר מודפס בסוף הרצת החילוץ.</li>
 </ul>
 <h3>להריץ מחדש</h3>
-<pre>python m3/audio_extract.py --data &lt;research_data&gt; --out features.npz   # Python 3.11 + ai_edge_litert
-python m3/compare_audio_models.py --features features.npz</pre>
+<pre>python m3/audio_extract.py --data &lt;research_data&gt; --out features.npz          # Python 3.11 + ai_edge_litert
+python m3/audio_windows.py --data &lt;research_data&gt; --features features.npz --out windows.npz
+python m3/compare_audio_models.py --features features.npz --windows windows.npz</pre>
 <p class="small">כל המספרים בדף מחושבים מהסקריפטים, ואין מספר שהוקלד ידנית. עמוד נוסף:
 <a href="crime.html">שלושה מודלים לסיכון פשיעה לפי אזור</a>.</p>
 </div>

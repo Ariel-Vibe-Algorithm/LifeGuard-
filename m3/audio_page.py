@@ -59,7 +59,9 @@ def windows_section(o, NAMES, ch):
 <p>המספרים למעלה הם החלטה אחת לכל קליפ. אבל ההאזנה הרציפה מחליטה על <b>כל חלון של 1.5 שניות בנפרד</b>, וקליפ של 30
 שניות צחוק הוא 20 החלטות, לא אחת. כאן חתכנו כל קליפ לחלונות בדיוק כמו <code>hazard_monitor.py</code>, הרצנו YAMNet על
 כל חלון לבד ({Wv['n_windows']:,} חלונות), ומדדנו: <b>תפיסה</b> = קליפ סכנה שלפחות חלון אחד שלו סומן; <b>שווא לשעה</b> =
-חלונות של רעש רגיל שסומנו, לשעת רעש רגיל. "5 קיפולים" = כל קליפ נבדק במודל שלא ראה את המעלה שלו (בלי ה־test).</p>
+חלונות של רעש רגיל שסומנו, לשעת רעש רגיל. "5 קיפולים" = כל קליפ נבדק במודל שלא ראה את המעלה שלו (בלי ה־test).
+שימו לב: "תפיסה" כאן לא שווה ל־recall בטבלאות למעלה. קליפ סכנה ארוך מקבל כמה חלונות, כלומר כמה הזדמנויות, ולכן
+המספר כאן גבוה יותר מההחלטה לכל קליפ.</p>
 <div class='scroll'><table><tr><th>אזור</th><th>רמה</th><th class='num'>סף</th>
 <th class='num'>תפיסה<br><span class='small'>5 קיפולים</span></th><th class='num'>שווא לשעה<br><span class='small'>5 קיפולים</span></th>
 <th class='num'>תפיסה<br><span class='small'>test</span></th><th class='num'>שווא לשעה<br><span class='small'>test</span></th></tr>
@@ -151,7 +153,7 @@ def area_section(o, crime, NAMES, ch):
 אותם קליפי test, כאילו נשמעו באזורים ברמות סיכון שונות ({esc(NAMES[ch])}):</p>
 <h3>הערכת סיכון (רמת "בדיקה")</h3>
 {sens}
-<h3>האזנה רציפה (רמת "גבוה")</h3>
+<h3>רמת "גבוה" (החלטה אחת לכל קליפ; לחלונות של 1.5 שניות, כמו בהאזנה הרציפה, ראו סעיף 5)</h3>
 {live}
 <p class="small">ברמת הקליפ, גם באזור רגיל המודל תופס {h0['tp']} צלילי סכנה עם {h0['fp']} התראות שווא, והמנוע
 של היום תופס {app['tp']} עם {app['fp']}. כלומר המודל טוב יותר בשני הכיוונים: יותר הצלחות וגם פחות שווא.</p>
@@ -406,8 +408,9 @@ baseline ומול הכלל הקיים, על test שלא שימש לאימון.</
 <li>כמה קבצים בודדים לא נקראו (כותרת WAV פגומה) והושמטו. המספר מודפס בסוף הרצת החילוץ.</li>
 </ul>
 <h3>להריץ מחדש</h3>
-<pre>python m3/audio_extract.py --data &lt;research_data&gt; --out features.npz   # Python 3.11 + ai_edge_litert
-python m3/compare_audio_models.py --features features.npz</pre>
+<pre>python m3/audio_extract.py --data &lt;research_data&gt; --out features.npz          # Python 3.11 + ai_edge_litert
+python m3/audio_windows.py --data &lt;research_data&gt; --features features.npz --out windows.npz
+python m3/compare_audio_models.py --features features.npz --windows windows.npz</pre>
 <p class="small">כל המספרים בדף מחושבים מהסקריפטים, ואין מספר שהוקלד ידנית. עמוד נוסף:
 <a href="crime.html">שלושה מודלים לסיכון פשיעה לפי אזור</a>.</p>
 </div>
