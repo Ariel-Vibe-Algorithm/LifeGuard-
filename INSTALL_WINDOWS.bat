@@ -13,6 +13,9 @@ if errorlevel 1 goto failed
 rem On-device Hebrew speech model (~72 MB, CC-BY-4.0, checksum-verified). Voice commands stay offline.
 python speech_local.py --download he
 if errorlevel 1 echo WARNING: speech model download failed - voice commands disabled until: python speech_local.py --download he
+rem On-device sound detection model (YAMNet, ~16 MB, Apache-2.0, checksum-verified).
+python tools\get_yamnet.py
+if errorlevel 1 echo WARNING: YAMNet download failed - danger-sound detection disabled until: python tools\get_yamnet.py
 echo Setup complete.
 echo Double-click RUN_LIFEGUARD_WINDOWS.bat to start.
 pause

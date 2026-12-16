@@ -305,6 +305,8 @@ def analyze(audio, sr, log_callback=None, area_ratio=None):
     report["category_scores"] = {r["category"]: r["score"] for r in rows}
     report["events"] = [r for r in rows if r["detected"]]
     report["top"] = rows[:3]
+    # מתחת לסף הרגיל - לרגישות לפי אזור (area_risk.apply_to_report). לא נשמר בפנקס (compact)
+    report["candidates"] = [r for r in rows if not r["detected"]]
     report["anomaly"] = anomaly(emb)
     for cat, u in card.get("unvalidated", {}).items():
         s = float(np.asarray(scores)[:, u["yam_idx"]].max())

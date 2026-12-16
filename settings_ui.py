@@ -256,6 +256,14 @@ class SettingsWindow(tk.Toplevel):
                        activebackground=T.BG, anchor="e").pack(fill="x", padx=20)
         tk.Checkbutton(f, text="רטט (לא נתמך במחשב - קיים רק בטלפונים)", state="disabled", font=T.F(10), bg=T.BG,
                        fg=T.TEXT_MUTED, anchor="e").pack(fill="x", padx=20)
+        import area_risk
+        self.hz_area = tk.BooleanVar(value=area_risk.enabled(self.username))
+        tk.Checkbutton(f, text="רגישות לפי אזור: זיהוי רגיש יותר באזורים מסוכנים יותר", variable=self.hz_area,
+                       font=T.F(10), bg=T.BG, fg=T.TEXT, selectcolor=T.CARD_BG_ALT, activebackground=T.BG,
+                       anchor="e").pack(fill="x", padx=20)
+        tk.Label(f, text=("משתמש במיקום במחשב בלבד, בלי לשמור או לשלוח אותו. באזור מסוכן יותר יהיו גם יותר התראות שווא. "
+                          "יש נתונים ל-10 ערים; בכל מקום אחר הרגישות רגילה, וזה לא אומר שהמקום בטוח."),
+                 font=T.F(9), fg=T.TEXT_MUTED, bg=T.BG, anchor="e", justify="right", wraplength=480).pack(fill="x", padx=20)
         row = tk.Frame(f, bg=T.BG)
         row.pack(fill="x", padx=20, pady=(2, 0))
         tk.Label(row, text="להציג מ:", font=T.F(10), fg=T.TEXT_SECONDARY, bg=T.BG).pack(side="right")
@@ -283,6 +291,8 @@ class SettingsWindow(tk.Toplevel):
                                           "min_severity": sev, "language": lang,
                                           "danger_sound_listen": bool(self.hz_danger_listen.get()),
                                           "gunshot_listen": bool(self.hz_gunshot_listen.get())})
+            import area_risk
+            area_risk.set_enabled(self.username, bool(self.hz_area.get()))
             self.hz_status.configure(text="✅ נשמר", fg=T.GREEN)
         except Exception as exc:  # noqa: BLE001
             self.hz_status.configure(text=f"❌ השמירה נכשלה: {exc}", fg=T.RED)

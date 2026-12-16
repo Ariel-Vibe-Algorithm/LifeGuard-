@@ -22,7 +22,7 @@ area's crime ratio (sound_danger.threshold). The test is re-scored as if every c
 1 (or unknown), 1.5, 2 and 3, to show what the extra sensitivity buys and costs.
 
 Usage: python m3/compare_audio_models.py --features <features.npz from audio_extract.py>
-Writes m3/audio_results.json, models/sound_danger.npz and docs/index.html
+Writes m3/audio_results.json, models/sound_danger.npz and docs/sound.html (docs/index.html is model/build_page.py)
 """
 import argparse
 import json
@@ -44,7 +44,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 import sound_danger  # noqa: E402  (the app's own threshold rule, so the page shows exactly what the app does)
 OUT_JSON = ROOT / "m3" / "audio_results.json"
-OUT_HTML = ROOT / "docs" / "index.html"
+OUT_HTML = ROOT / "docs" / "sound.html"
 OUT_MODEL = ROOT / "models" / "sound_danger.npz"
 OUT_IMPROVE = ROOT / "m3" / "audio_improve.json"
 BASE_THRESHOLD = 0.5            # the models' default threshold (class_weight="balanced"), not tuned
@@ -108,7 +108,7 @@ def export_model(est, kind, high_t, inf, n_features):
             "features": "YAMNet embeddings mean(1024) + max(1024) over the clip / 1.5 s window",
             "base_threshold": BASE_THRESHOLD, "high_threshold": high_t, "params": inf["params"],
             "trained_on": "Freesound API collection (research_data/audio/freesound), train+val, uploader-disjoint",
-            "danger_groups": ["scream", "blow"], "evaluated_on": "docs/index.html (test split)"}
+            "danger_groups": ["scream", "blow"], "evaluated_on": "docs/sound.html (test split)"}
     arrays = {"info": np.array([json.dumps(meta)])}
     if kind == "logreg":
         sc, lr = est.steps[0][1], est.steps[-1][1]
@@ -135,7 +135,7 @@ def export_model(est, kind, high_t, inf, n_features):
 
 
 def write_page(out=None, improve=None):
-    """docs/index.html from m3/audio_results.json (+ m3/audio_improve.json, the improvement round, if built)."""
+    """docs/sound.html from m3/audio_results.json (+ m3/audio_improve.json, the improvement round, if built)."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from audio_page import render_page
     out = out or json.loads(OUT_JSON.read_text(encoding="utf-8"))

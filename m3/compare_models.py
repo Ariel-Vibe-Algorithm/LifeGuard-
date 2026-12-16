@@ -21,7 +21,7 @@ Protocol (split, features, tuning and threshold were fixed before looking at tes
   that never saw its city; hyperparameters stay the ones chosen on the train split).
 
 Run from anywhere:  python m3/compare_models.py
-Writes: m3/results.json and docs/crime.html (the audio model is the main page, docs/index.html)
+Writes: m3/results.json and docs/crime.html (the audio model page is docs/sound.html)
 """
 import html
 import json

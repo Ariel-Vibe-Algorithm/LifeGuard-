@@ -160,7 +160,7 @@ def assess_risk(is_rapid_retrigger=False, log_callback=None, sensor_signals=None
     # סף נמוך יותר. אין נתונים -> None = רגישות בסיס (לא "בטוח").
     try:
         import area_risk
-        area_ratio = area_risk.ratio_at(location)
+        area_ratio = area_risk.ratio_at(location, username=username)   # off in settings -> base
     except Exception:  # noqa: BLE001 - הקשר אזורי הוא תוספת
         area_ratio = None
 

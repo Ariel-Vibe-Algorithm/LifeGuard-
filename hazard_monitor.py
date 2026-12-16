@@ -5,6 +5,7 @@ hazard_monitor.py - זיהוי סכנה ברקע מתוך מקטעי הקול ש
 - לא פותח את המיקרופון בפעם השנייה: מקבל את אותם מקטעים (VAD - רק כשיש קול), ומריץ עליהם את audio_intel
   בתהליכון נפרד. תור באורך 1: אם הניתוח עסוק - המקטע מדולג (אסור לעכב את זיהוי מילות הקוד).
 - זמין רק כשהמאזין הקולי פעיל. כשהוא כבוי - אין זיהוי ברקע (status() אומר זאת במפורש).
+- רגישות לפי אזור (area_risk): באזור מסוכן יותר הסף לצלילים נמוך יותר. בלי צליל אין התראה, ובלי נתוני אזור - סף רגיל.
 - אין שמירת אודיו. רק מטא-דאטה של הזיהוי עוברת ל-hazard_alerts.
 - תוצאה -> AlertManager -> on_alert(kind, alert) לממשק, או רישום בלבד (חלונות כבויים / מצב לא מתאים).
 """
@@ -12,6 +13,7 @@ import queue
 import threading
 import time
 
+import area_risk
 import hazard_alerts as HA
 
 MIN_SECONDS = 0.5
@@ -35,12 +37,13 @@ def load_sequence_rule():
 
 
 class HazardMonitor:
-    def __init__(self, username, can_show=lambda: True, on_alert=None, analyze=None, prefs_fn=None):
+    def __init__(self, username, can_show=lambda: (True, None), on_alert=None, analyze=None, prefs_fn=None, area_fn=None):
         self.username = username
         self.can_show = can_show                 # () -> (bool, סיבה) - מצב המנוע (SOS/שקט/כיבוי מדומה)
         self.on_alert = on_alert or (lambda kind, alert: None)
         self.prefs_fn = prefs_fn or (lambda: HA.load_prefs(username))
         self._analyze = analyze
+        self.area_fn = area_fn or (lambda: None)  # () -> area_risk.lookup(...) או None (סף רגיל)
         self.manager = HA.AlertManager()
         self._q = queue.Queue(maxsize=1)
         self._stop = threading.Event()
@@ -83,13 +86,12 @@ class HazardMonitor:
             except Exception:  # noqa: BLE001 - כשל בניתוח לא מפיל את המאזין
                 pass
 
-    def _run_analyze(self, x, sr):
+    def _run_analyze(self, x, sr, area=None):
         if self._analyze is not None:
             return self._analyze(x, sr)
-        import area_risk
         import audio_intel
-        # האזור האחרון שידוע (מהערכת הסיכון / המיקום); לא ידוע -> רגישות בסיס
-        return audio_intel.analyze(x, sr, area_ratio=area_risk.current_ratio())
+        # the sound-danger model's threshold follows the same area as the YAMNet categories (area_fn); unknown -> base
+        return audio_intel.analyze(x, sr, area_ratio=area_risk.sound_ratio(area))
 
     def process(self, audio_data, now=None):
         """מקטע אחד -> אפס או יותר החלטות. מחזיר רשימת (kind, alert) לבדיקות."""
@@ -104,13 +106,14 @@ class HazardMonitor:
         if len(wins) > 1 and len(wins[-1]) < n // 2:
             wins.pop()
         now = time.time() if now is None else now
+        area = self._area()
         reps = []
         for j, w in enumerate(wins):
-            r = self._run_analyze(w, sr)
+            r = self._run_analyze(w, sr, area)
             self.stats["analyzed"] += 1
             if not r or (r.get("quality") or {}).get("status") == "unavailable":
                 continue
-            reps.append(r)
+            reps.append(area_risk.apply_to_report(r, area))
             self._note_soft(r, now - (len(wins) - 1 - j) * WINDOW_S)
         if not reps:
             return []
@@ -131,13 +134,15 @@ class HazardMonitor:
                          "meta": {"score": e.get("score"), "threshold": e.get("threshold"), "model": e.get("model"),
                                   "model_version": rep.get("model_version"),
                                   "quality": (rep.get("quality") or {}).get("status"),
-                                  "near_threshold": bool(e.get("near_threshold"))}})
+                                  "near_threshold": bool(e.get("near_threshold")),
+                                  "area_lowered": bool(e.get("area_lowered"))}})
         d = rep.get("distress") or {}
         if d.get("detected"):
             dets.append({"category": "distress_voice", "severity": "medium",
                          "confidence": float(d.get("probability") or 0.0), "label_he": "קול מצוקה (צרחה / צעקה / בכי)",
                          "explanation": "צליל שדומה לצרחה, צעקה או בכי. צעקות שמחה ומשחק נשמעות דומה.",
-                         "meta": {"score": d.get("score"), "model_version": rep.get("model_version")}})
+                         "meta": {"score": d.get("score"), "model_version": rep.get("model_version"),
+                                  "area_lowered": bool(d.get("area_lowered"))}})
         # האזנה רציפה = רק רמת "high" של מודל הסכנה הקולי (בבדיקת קיפולים: 95%+ מההתרעות אמיתיות, ולא יותר התראות
         # שווא לשעה מהמודל הקודם). רמת "check" (85% מהסכנות) רגישה מדי להאזנה רציפה (מאות שווא לשעה על רעשים קשים)
         # ומשמשת רק בהערכת סיכון.
@@ -155,7 +160,9 @@ class HazardMonitor:
                          "explanation": "צליל שדומה לצרחה או למכה. צחוק, קהל וספורט נשמעים לפעמים דומה." + area_txt,
                          "meta": {"model": sd.get("model"), "threshold": sd.get("high_threshold"),
                                   "area_ratio": sd.get("area_ratio"), "area_tier": sd.get("area_tier"),
-                                  "model_version": rep.get("model_version")}})
+                                  "model_version": rep.get("model_version"),
+                                  # its threshold already dropped with the area: don't raise its severity again
+                                  "area_lowered": bool(sd.get("area_tier") in ("elevated", "high"))}})
         if not d.get("detected") and self._sequence_fired(now):
             k = self.sequence_rule["k"]
             dets.append({"category": "distress_voice", "severity": "medium", "confidence": self._seq_conf,
@@ -166,6 +173,7 @@ class HazardMonitor:
         prefs = self.prefs_fn()
         for det in dets:
             self.stats["detections"] += 1
+            self._apply_area(det, area)
             kind, alert = self.manager.decide(det)
             if alert is None:
                 continue                                    # שקט אחרי תגובה / הגבלת קצב - לא נרשם שוב
@@ -187,6 +195,24 @@ class HazardMonitor:
                     self.on_alert(kind, alert)
             out.append((kind, alert, show, why))
         return out
+
+    def _area(self):
+        try:
+            return self.area_fn()
+        except Exception:  # noqa: BLE001 - כשל במיקום/בנתוני אזור = סף רגיל, לא השבתת הזיהוי
+            return None
+
+    @staticmethod
+    def _apply_area(det, area):
+        """רמת הסכנה = הצליל ואז האזור. ברשומה נשמרת רק הרמה - בלי שם אזור ובלי מיקום."""
+        if not area or not area.get("known"):
+            return
+        meta = det["meta"]
+        sound = det["severity"]
+        det["severity"] = area_risk.danger_level(sound, area, meta.get("area_lowered"))
+        meta.update(sound_severity=sound, area_level=area["level"])
+        if meta.get("area_lowered") or det["severity"] != sound:
+            det["explanation"] = f"{det['explanation'].rstrip('.')}. {area_risk.NOTE_HE}."
 
     def _note_soft(self, rep, ts):
         rule = self.sequence_rule

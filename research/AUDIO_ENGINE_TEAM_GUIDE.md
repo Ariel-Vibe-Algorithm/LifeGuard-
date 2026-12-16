@@ -33,7 +33,11 @@
 **לא נכנס עדיין – בענף `wip-audio-checkin` (לא נבדק!):** חיבור הקול ל"הכל בסדר?" (`wellness_check.py`, `engine.py`, `hazard_monitor.py`, `main.py`).
 העבודה נעצרה באמצע, והבודק לא אישר אותה. לא למזג בלי בדיקה והרצת `tests/test_wellness_check.py tests/test_risk_module.py`.
 
-**עוד לא נעשה:** שילוב רמת הסכנה של האזור עם המיקום (ערנות גבוהה יותר בלילה באזור בסיכון גבוה – האזור לבד לעולם לא מתריע), ומחקר "2 מתוך 6 חלונות".
+**רגישות לפי אזור (נוסף 16.12.2026, Windows בלבד):** `area_risk.py` מוריד את סף הזיהוי ככל שהאזור מסוכן יותר. האזור לבד לעולם לא מתריע. כיול ומדידה: `research/area_sensitivity.md`. אחרי החלפת מודל חובה להריץ שוב `research_tools/area_sensitivity.py`.
+
+**התקנה:** זיהוי הצלילים ב-Windows דורש LiteRT ו-YAMNet. `INSTALL_WINDOWS.bat` מתקין את שניהם; ידנית: `pip install ai-edge-litert` ואז `python tools/get_yamnet.py`.
+
+**עוד לא נעשה:** התאמת הרגישות לשעות הלילה, רגישות לפי אזור ב-Android וב-Web, ומחקר "2 מתוך 6 חלונות".
 המודלים באפליקציה (`models/`) **לא השתנו**.
 
 ---

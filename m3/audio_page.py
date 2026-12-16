@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Renders docs/index.html (the audio danger model) from compare_audio_models.py results. Every number comes from `o`."""
+"""Renders docs/sound.html (the audio danger model) from compare_audio_models.py results. Every number comes from `o`."""
 import html
 import math
 
@@ -122,7 +122,7 @@ def area_section(o, crime, NAMES, ch):
         crime_html = f"""
 <p>המודל הקולי יודע <i>מה</i> נשמע. שכבת האזור יודעת <i>איפה</i>: האם האזור הסטטיסטי היה מסוכן גם בשנים הקודמות.
 גם כאן השווינו שלושה מודלים מול baseline וכלל, על {crime['data']['test_rows']} אזורים שלא שימשו לאימון
-(פירוט מלא: <a href="crime.html">עמוד מודלי האזור</a>).</p>
+(פירוט מלא: <a href="crime.html">עמוד מודלי האזור</a>. דף ההגשה הראשי, עם ניתוח האזורים של הצוות: <a href="index.html">כאן</a>).</p>
 <div class='scroll'><table><tr><th>מודל / כלל</th><th class='num'>הצלחות</th><th class='num'>פספוסים</th>
 <th class='num'>התראות שווא</th><th class='num'>Recall</th><th class='num'>Precision</th></tr>{crows}</table></div>
 <p class="small">בשכבה הזו הכלל הפשוט נבחר: אף מודל לא ניצח אותו בבירור, ועץ ההחלטה למד בעצמו את אותו כלל
@@ -375,14 +375,15 @@ baseline ומול הכלל הקיים, על test שלא שימש לאימון.</
 <div class="card"><ul>
 <li><b>הקול קודם:</b> {'המודל שנבחר' if not improve else 'המודל המשופר (סעיף 0)'} יוצא לקובץ <code>models/sound_danger.npz</code>. הוא רץ על אותו מעבר YAMNet
 שהאפליקציה כבר עושה (<code>audio_intel.py</code>), בלי עלות חישוב נוספת משמעותית.</li>
-<li><b>הרגישות לפי המקום:</b> <code>area_risk.py</code> מוצא את יחס הפשיעה של האזור לחציון העירוני לפי המיקום.
+<li><b>הרגישות לפי המקום:</b> <code>area_risk.py</code> מוצא את יחס הפשיעה של האזור לחציון העירוני לפי המיקום: האזורים הסטטיסטיים של הלמ"ס (2022) והיחס הגבוה מבין שתי השנים האחרונות (<code>models/area_risk.json.gz</code>). אותו יחס מוריד גם את הספים של קטגוריות הצליל האחרות.
 <code>sound_danger.py</code> מוריד את סף ההתרעה לפי הכלל שבסעיף 4. בהערכת הסיכון (<code>risk_module.py</code>) זה
 מוסיף נקודות סיכון: רמת "בדיקה" נקודה אחת (גם עם רעש חזק היא לא מקצרת לבד את הספירה לאחור של SOS), רמת "גבוה"
 שלוש. בהאזנה הרציפה (<code>hazard_monitor.py</code>) רמת "גבוה" פותחת חלון "צליל סכנה" <b>רק אם הופעלה בהגדרות</b>
 ("ניסיוני", כבוי כברירת מחדל), כי שיעור השווא בחלונות של 1.5 שניות גבוה מדי להפעלה אוטומטית (סעיף 5).</li>
-<li><b>בלי נתוני אזור אין התאמה:</b> מפת האזורים (<code>models/risk_factors_grid.json.gz</code>) נבנית בכלי המחקר
-ולא נמצאת ב־git. כשהיא חסרה, או כשאין מיקום, הרגישות נשארת בסיסית. בהאזנה הרציפה האזור מתעדכן רק אחרי הערכת סיכון
-(15 דקות לכל היותר), כך שבפועל ההתאמה פועלת בעיקר בהערכת הסיכון.</li>
+<li><b>בלי מיקום טוב אין התאמה:</b> בלי מיקום מדויק ועדכני, או באזור בלי נתונים, הרגישות נשארת בסיסית ולעולם
+לא "בטוח". המתג "רגישות לפי אזור" בהגדרות מכבה את ההתאמה גם במודל הקולי. בהאזנה הרציפה האזור נבדק כל 2 דקות.
+בסעיף 4 היחס חושב עם החלקה (empirical Bayes) על אזורי 2011, ובאפליקציה הוא מגיע ממפת 2022. זה אותו סולם
+(יחס לחציון העיר), אבל לא בדיוק אותם מספרים.</li>
 <li><b>זה עדיין לא מוכן לשטח.</b> הנתונים כאן הם קליפים קצרים וברורים מ־Freesound. ברחוב יש שעות של רקע, ושם
 אפילו שיעור שווא קטן לקליפ הופך להרבה התראות ביום. הצעד הבא: הקלטת רקע אמיתי מהטלפון (בלי לשמור אודיו) ומדידת התראות
 שווא לשעה, לפני שהמודל מחליף את הקיים.</li>
@@ -415,8 +416,8 @@ python m3/audio_windows.py --data &lt;research_data&gt; --features features.npz 
 python m3/compare_audio_models.py --features features.npz --windows windows.npz
 python m3/improve_audio_model.py --features features.npz --windows windows.npz \
     --fresh-features features_fresh.npz --fresh-windows windows_fresh.npz   # סבב השיפור + הסט החדש</pre>
-<p class="small">כל המספרים בדף מחושבים מהסקריפטים, ואין מספר שהוקלד ידנית. עמוד נוסף:
-<a href="crime.html">שלושה מודלים לסיכון פשיעה לפי אזור</a>.</p>
+<p class="small">כל המספרים בדף מחושבים מהסקריפטים, ואין מספר שהוקלד ידנית. דף ההגשה הראשי:
+<a href="index.html">הכלל הפשוט מול שלושה מודלים</a>. עמוד נוסף: <a href="crime.html">שלושה מודלים לסיכון פשיעה לפי אזור</a>.</p>
 </div>
 </main>
 </body>

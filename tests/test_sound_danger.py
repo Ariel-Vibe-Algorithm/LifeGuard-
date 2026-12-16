@@ -13,10 +13,8 @@ import sound_danger as SD
 @pytest.fixture(autouse=True)
 def _reset():
     SD._reset_for_tests()
-    area_risk._reset_for_tests()
     yield
     SD._reset_for_tests()
-    area_risk._reset_for_tests()
 
 
 # ------------------------------------------------------------------ the sensitivity rule
@@ -135,24 +133,23 @@ def test_shipped_model_loads_if_present():
 
 
 # ------------------------------------------------------------------ area_risk
-class _Grid:
-    def __init__(self, ratio):
-        self.ratio = ratio
-
-    def area_context(self, lat, lon):
-        return None if self.ratio is None else {"eb_ratio": self.ratio}
-
-
-def test_area_ratio_from_grid_and_cache():
-    r = area_risk.ratio_at({"lat": 32.0, "lon": 34.8}, grid=_Grid(2.4), now=1000.0)
-    assert r == pytest.approx(2.4)
-    assert area_risk.current_ratio(now=1000.0 + 60) == pytest.approx(2.4)
-    assert area_risk.current_ratio(now=1000.0 + area_risk.LAST_MAX_AGE_S + 1) is None   # stale -> base
+def test_sound_ratio_comes_from_the_area_lookup():
+    assert area_risk.sound_ratio({"known": True, "ratio": 2.4, "level": "high", "sensitivity": 0.7}) == pytest.approx(2.4)
 
 
 def test_area_unknown_is_none_not_safe():
-    assert area_risk.ratio_at(None, grid=_Grid(2.0)) is None
-    assert area_risk.ratio_at({"lat": 32.0, "lon": 34.8}, grid=_Grid(None)) is None
+    assert area_risk.sound_ratio(None) is None
+    assert area_risk.sound_ratio(dict(area_risk.UNKNOWN)) is None
+    assert area_risk.ratio_at(None) is None                          # no location -> base threshold
+
+
+def test_area_switch_off_means_base_threshold(monkeypatch):
+    monkeypatch.setattr(area_risk, "lookup", lambda loc, now=None: {"known": True, "ratio": 3.0, "level": "high",
+                                                                    "sensitivity": 1.0})
+    monkeypatch.setattr(area_risk, "enabled", lambda u: False)
+    assert area_risk.ratio_at({"lat": 32.0, "lon": 34.8}, username="u") is None
+    monkeypatch.setattr(area_risk, "enabled", lambda u: True)
+    assert area_risk.ratio_at({"lat": 32.0, "lon": 34.8}, username="u") == pytest.approx(3.0)
 
 
 # ------------------------------------------------------------------ in the risk assessment
@@ -185,13 +182,6 @@ def test_bad_area_data_is_unknown_not_detection_off():
     for bad in (float("nan"), float("inf"), float("-inf")):
         assert SD.threshold(0.5, bad) == pytest.approx(0.5)
         assert SD.area_tier(bad) == "unknown"
-
-
-def test_area_lookup_clears_old_area_and_rejects_nan():
-    area_risk.ratio_at({"lat": 32.0, "lon": 34.8}, grid=_Grid(2.5), now=1000.0)
-    assert area_risk.ratio_at({"lat": 31.0, "lon": 34.7}, grid=_Grid(None), now=1010.0) is None
-    assert area_risk.current_ratio(now=1011.0) is None                # moved to an area without data
-    assert area_risk.ratio_at({"lat": 32.0, "lon": 34.8}, grid=_Grid(float("nan")), now=1020.0) is None
 
 
 def _assess_with(sd, rms):

@@ -128,7 +128,8 @@ class LifeGuardEngine:
         self.on_hazard_alert = lambda kind, alert: None      # main.py מחבר לחלון ההתראה
         self.hazard_monitor = hazard_monitor.HazardMonitor(
             self.username, can_show=self._hazard_can_show,
-            on_alert=lambda kind, alert: self.on_hazard_alert(kind, alert))
+            on_alert=lambda kind, alert: self.on_hazard_alert(kind, alert), area_fn=self._hazard_area)
+        self._hz_area = {"checked": 0.0, "located": 0.0, "area": None}
         self._escort_for_incident = None     # ליווי שהטיימר שלו פג - לקישור לאירוע שנפתח
 
         self._recover_interrupted_incidents()
@@ -1466,6 +1467,26 @@ class LifeGuardEngine:
         if self.state != State.IDLE:
             return False, "event_active"
         return True, None
+
+    HAZARD_AREA_TTL_S = 120          # אזור מוכר: בדיקה חוזרת כל 2 דק'
+    HAZARD_AREA_RETRY_S = 30         # עדיין אין מיקום (שירות המיקום עונה ברקע)
+
+    def _hazard_area(self):
+        """רמת הסיכון של האזור הנוכחי (area_risk), רק לרגישות הצלילים. רץ ב-thread של hazard_monitor.
+        מיקום IP לא משמש. כשאין עדכון רגעי - האזור האחרון נשאר עד FRESH_SECONDS, ואז "לא ידוע"."""
+        import area_risk
+        if not area_risk.enabled(self.username):
+            return None
+        c, now = self._hz_area, time.time()
+        known = bool(c["area"] and c["area"]["known"])
+        if now - c["checked"] >= (self.HAZARD_AREA_TTL_S if known else self.HAZARD_AREA_RETRY_S):
+            c["checked"] = now
+            loc = location_module.get_location(allow_ip_fallback=False) or {}
+            if loc.get("available"):
+                c.update(area=area_risk.lookup(loc, now), located=float(loc.get("timestamp") or now))
+        if now - c["located"] > area_risk.FRESH_SECONDS:
+            c["area"] = None
+        return c["area"]
 
     def hazard_respond(self, alert, response, reason=None):
         """רישום תגובת המשתמש/ת וסגירת האירוע (שקט לפי סוג התגובה). לא מבצע את הפעולה עצמה."""
