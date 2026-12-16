@@ -47,7 +47,8 @@ OUT_JSON = ROOT / "m3" / "audio_results.json"
 OUT_HTML = ROOT / "docs" / "index.html"
 OUT_MODEL = ROOT / "models" / "sound_danger.npz"
 BASE_THRESHOLD = 0.5            # the models' default threshold (class_weight="balanced"), not tuned
-HIGH_PRECISION = 0.95           # "high" level: the val threshold where >= 95% of alerts are real danger
+HIGH_PRECISION = 0.95           # "high" level: lowest threshold where >= 95% of out-of-fold CV alerts are real danger
+WIN_S = 1.5                     # the continuous listener decides on every 1.5 s window (m3/audio_windows.py)
 AREA_RATIOS = [None, 1.5, 2.0, 3.0]
 SEED = 42
 SAMPLE_ROWS = 30
@@ -103,7 +104,7 @@ MODELS = ["logreg", "tree", "forest"]
 def export_model(est, kind, high_t, inf, n_features):
     """The chosen model -> models/sound_danger.npz in the numpy format sound_danger.py reads (no sklearn in the app)."""
     meta = {"kind": kind, "version": f"sound_danger_{kind}_v1", "n_features": int(n_features),
-            "features": "YAMNet embeddings mean(1024) + max(1024) over the clip, peak dBFS, loudest 1.5 s RMS dBFS",
+            "features": "YAMNet embeddings mean(1024) + max(1024) over the clip / 1.5 s window",
             "base_threshold": BASE_THRESHOLD, "high_threshold": high_t, "params": inf["params"],
             "trained_on": "Freesound API collection (research_data/audio/freesound), train+val, uploader-disjoint",
             "danger_groups": ["scream", "blow"], "evaluated_on": "docs/index.html (test split)"}
@@ -135,10 +136,19 @@ def export_model(est, kind, high_t, inf, n_features):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--features", required=True)
+    ap.add_argument("--windows", help="windows.npz from m3/audio_windows.py: per-1.5 s-window evaluation")
     a = ap.parse_args()
     d = np.load(a.features, allow_pickle=False)
-    X = np.concatenate([d["feat"], d["loud"][:, :2]], axis=1).astype(np.float32)
+    # YAMNet embeddings only (mean + max, 2048). The two loudness numbers were dropped: in grouped CV they added
+    # nothing (F2 0.704 with, 0.700 without) but made the model depend on microphone gain and distance.
+    X = d["feat"].astype(np.float32)
     y, split, group = d["y"].astype(int), d["split"], d["group"]
+    W = None
+    if a.windows:
+        w = np.load(a.windows, allow_pickle=False)
+        pos = {str(c): i for i, c in enumerate(d["id"])}
+        clip_of = np.repeat([pos[str(c)] for c in w["id"]], w["n_windows"])
+        W = {"X": w["win"].astype(np.float32), "clip": clip_of}
     tr, va, te = split == "train", split == "val", split == "test"
     trva = tr | va
     dur = d["loud"][:, 2]
@@ -188,11 +198,21 @@ def main():
     # robustness: grouped CV by uploader on train+val (same hyperparameters)
     sgkf = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=SEED)
     cv = {k: {"recall": [], "precision": [], "fn": 0, "fp": 0, "tp": 0, "tn": 0} for k in ["app"] + MODELS}
+    oof = {k: np.full(len(y), np.nan) for k in MODELS}
+    oof_win = {k: np.full(len(W["X"]), np.nan) for k in MODELS} if W else None
     idx = np.where(trva)[0]
     for f_tr, f_te in sgkf.split(X[idx], y[idx], groups=d["uploader"][idx]):
         a_tr, a_te = idx[f_tr], idx[f_te]
         for k in ["app"] + MODELS:
-            p = d["app_any"][a_te].astype(int) if k == "app" else clone(fitted[k]).fit(X[a_tr], y[a_tr]).predict(X[a_te])
+            if k == "app":
+                p = d["app_any"][a_te].astype(int)
+            else:
+                e = clone(fitted[k]).fit(X[a_tr], y[a_tr])
+                oof[k][a_te] = e.predict_proba(X[a_te])[:, 1]
+                p = (oof[k][a_te] >= BASE_THRESHOLD).astype(int)
+                if W:
+                    wm = np.isin(W["clip"], a_te)
+                    oof_win[k][wm] = e.predict_proba(W["X"][wm])[:, 1]
             c = counts(y[a_te], p)
             cv[k]["recall"].append(c["recall"]); cv[k]["precision"].append(c["precision"] or 0.0)
             for z in ("tp", "fn", "fp", "tn"):
@@ -205,16 +225,43 @@ def main():
 
     chosen = max(MODELS, key=lambda m: cv[m]["f2"])
 
-    # high level threshold: on val, with the chosen setting fit on train only (no test, no in-sample val)
-    best_est = next(c for c in grids()[chosen] if describe(c) == describe(fitted[chosen]))
-    p_val = clone(best_est).fit(X[tr], y[tr]).predict_proba(X[va])[:, 1]
-    high_t = 0.95
-    for t in np.unique(np.round(p_val, 3)):
+    # high level threshold: from the out-of-fold CV probabilities on train+val (every clip scored by a model that
+    # did not see its uploader; no test)
+    p_oof, y_oof = oof[chosen][trva], y[trva]
+    high_t, high_n, high_prec = 0.95, 0, None
+    for t in np.unique(np.round(p_oof, 3)):
         if t >= BASE_THRESHOLD:
-            sel = p_val >= t
-            if sel.sum() >= 10 and y[va][sel].mean() >= HIGH_PRECISION:
-                high_t = float(t)
+            sel = p_oof >= t
+            if sel.sum() >= 10 and y_oof[sel].mean() >= HIGH_PRECISION:
+                high_t, high_n, high_prec = float(t), int(sel.sum()), float(y_oof[sel].mean())
                 break
+
+    # the way the app listens: every 1.5 s window decides on its own. False alarms per hour = flagged windows of
+    # everyday sounds / hours of those windows; a danger clip counts as caught if any of its windows is flagged.
+    def win_eval(pw, clips, t):
+        neg = y[clips] == 0
+        fp = int((pw[neg] >= t).sum())
+        hours = neg.sum() * WIN_S / 3600
+        caught = {}
+        for c, p in zip(clips[~neg], pw[~neg]):
+            caught[c] = caught.get(c, False) or bool(p >= t)
+        return {"fp_windows": fp, "neg_hours": float(hours), "fp_per_hour": fp / hours if hours else None,
+                "pos_clips": len(caught), "caught": int(sum(caught.values())),
+                "recall": sum(caught.values()) / len(caught) if caught else None}
+
+    windows_eval = None
+    if W:
+        m_cv = np.isin(W["clip"], np.where(trva)[0])
+        final_win = fitted[chosen].predict_proba(W["X"])[:, 1]
+        m_te = np.isin(W["clip"], np.where(te)[0])
+        windows_eval = {"n_windows": int(len(W["X"])), "rows": []}
+        for r in AREA_RATIOS:
+            row = {"ratio": r, "tier": sound_danger.area_tier(r)}
+            for lvl, t0 in (("check", BASE_THRESHOLD), ("high", high_t)):
+                t = sound_danger.threshold(t0, r)
+                row[lvl] = {"threshold": t, "cv": win_eval(oof_win[chosen][m_cv], W["clip"][m_cv], t),
+                            "test": win_eval(final_win[m_te], W["clip"][m_te], t)}
+            windows_eval["rows"].append(row)
 
     # the same test clips, as if they happened in areas of different risk (the app's rule, sound_danger.threshold)
     p_te = proba[chosen]
@@ -253,7 +300,9 @@ def main():
                     "features": int(X.shape[1]), "loud_threshold_db": float(best_t)},
            "test": res, "per_group": per_group, "cv": cv, "models": info, "chosen": chosen,
            "chosen_by_val": chosen_by_val,
+           "windows": windows_eval,
            "area": {"eval": area_eval, "base_threshold": BASE_THRESHOLD, "high_threshold": high_t,
+                    "high_oof_n": high_n, "high_oof_precision": high_prec,
                     "ratio_cap": sound_danger.RATIO_CAP},
            "sample": {"rows": rows, "counts": sc, "errors": s_err, "expected": full_rate * SAMPLE_ROWS,
                       "ci": wilson(s_err, SAMPLE_ROWS), "full_rate": full_rate}}

@@ -54,21 +54,20 @@ def _emb(n=4, val=0.0):
     return np.full((n, 1024), val, np.float32)
 
 
-def test_clip_features_shape_and_loudness():
-    x = np.zeros(32000, np.float32)
-    x[16000:16100] = 0.5
-    f = SD.clip_features(_emb(), x)
-    assert f.shape == (2050,)
-    assert f[-2] == pytest.approx(20 * math.log10(0.5), abs=1e-3)       # peak dBFS
-    assert f[-1] < f[-2]                                                 # windowed RMS below the peak
+def test_clip_features_are_mean_and_max_without_loudness():
+    e = np.zeros((3, 1024), np.float32)
+    e[1, 0] = 3.0
+    f = SD.clip_features(e, np.ones(32000, np.float32))
+    assert f.shape == (2048,) and f[0] == pytest.approx(1.0) and f[1024] == pytest.approx(3.0)
+    assert np.array_equal(f, SD.clip_features(e, np.zeros(32000, np.float32) + 0.001))   # volume does not matter
 
 
 def _write_logreg(tmp_path, w_mean=1.0, intercept=0.0, base=0.5, high=0.9):
-    coef = np.zeros(2050)
+    coef = np.zeros(2048)
     coef[0] = w_mean                                  # only the first mean-embedding dimension matters
     info = {"kind": "logreg", "version": "test", "base_threshold": base, "high_threshold": high}
     p = tmp_path / "sd.npz"
-    np.savez(p, info=np.array([json.dumps(info)]), mean=np.zeros(2050), scale=np.ones(2050), coef=coef,
+    np.savez(p, info=np.array([json.dumps(info)]), mean=np.zeros(2048), scale=np.ones(2048), coef=coef,
              intercept=np.array([intercept]))
     return str(p)
 
@@ -201,3 +200,12 @@ def test_check_level_plus_loud_noise_stays_low():
     sd = {"detected": True, "level": "check", "points": SD.POINTS["check"], "reasons": [], "probability": 0.3}
     res = _assess_with(sd, rms=config.LOUD_NOISE_RMS_THRESHOLD + 0.1)
     assert res["level"] == "LOW" and not res["automatic_sos_eligible"]
+
+
+def test_model_for_other_features_is_refused(tmp_path, monkeypatch):
+    info = {"kind": "logreg", "version": "old", "base_threshold": 0.5, "high_threshold": 0.9, "n_features": 2050}
+    p = tmp_path / "old.npz"
+    np.savez(p, info=np.array([json.dumps(info)]), mean=np.zeros(2050), scale=np.ones(2050), coef=np.zeros(2050),
+             intercept=np.array([0.0]))
+    monkeypatch.setattr(SD, "MODEL_PATH", str(p))
+    assert SD.assess(_emb(), np.zeros(16000, np.float32)) is None and not SD.status()["available"]

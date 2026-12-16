@@ -4,7 +4,8 @@ sound_danger.py - "is there danger in the sound around me?", with sensitivity th
 
 Sound first: a model trained on the Freesound API collection (m3/compare_audio_models.py) tells a scream or a blow
 apart from everyday sounds that sound alike (laughter, children, cheering, clapping, drums, door slam, sports,
-kitchen). Input = the YAMNet embeddings audio_intel already computes + two loudness numbers (no second YAMNet pass).
+kitchen). Input = the YAMNet embeddings audio_intel already computes, mean + max (no second YAMNet pass). No loudness
+feature on purpose: it added nothing in cross-validation and would tie the decision to microphone gain and distance.
 
 Then the area: the riskier the area, the less acoustic evidence is needed before LifeGuard asks "are you OK?".
 Bayes in one line: an area with twice the city's crime rate has (roughly) twice the prior odds of a real incident,
@@ -28,7 +29,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(HERE, "models", "sound_danger.npz")
-WIN = 24000                    # 1.5 s at 16 kHz (the app's runtime window) for the loudness feature
+N_FEATURES = 2048
 RATIO_CAP = 3.0
 TIER_LIMITS = ((2.0, "high"), (1.5, "elevated"))
 TIER_HE = {"unknown": "אין נתוני אזור", "normal": "אזור רגיל", "elevated": "אזור עם פשיעה גבוהה מהחציון",
@@ -75,21 +76,10 @@ def threshold(base, ratio):
 
 
 # ------------------------------------------------------------------ features (identical to m3/audio_extract.py)
-def loudness(x16):
-    x = np.asarray(x16, np.float32)
-    peak = float(np.max(np.abs(x))) if len(x) else 0.0
-    if len(x) <= WIN:
-        rms = float(np.sqrt(np.mean(x ** 2))) if len(x) else 0.0
-    else:
-        hop = WIN // 2
-        rms = max(float(np.sqrt(np.mean(x[s:s + WIN] ** 2))) for s in range(0, len(x) - WIN + 1, hop))
-    return 20 * math.log10(max(peak, 1e-9)), 20 * math.log10(max(rms, 1e-9))
-
-
-def clip_features(emb, x16):
+def clip_features(emb, x16=None):
+    """mean + max of the YAMNet frame embeddings (2 x 1024). x16 is unused (kept for the call signature)."""
     e = np.asarray(emb, np.float32)
-    peak_db, rms_db = loudness(x16)
-    return np.concatenate([e.mean(axis=0), e.max(axis=0), [peak_db, rms_db]]).astype(np.float32)
+    return np.concatenate([e.mean(axis=0), e.max(axis=0)]).astype(np.float32)
 
 
 # ------------------------------------------------------------------ model
@@ -100,6 +90,8 @@ def load(path=None):
     try:
         d = np.load(path or MODEL_PATH, allow_pickle=False)
         info = json.loads(str(d["info"][0]))
+        if int(info.get("n_features", N_FEATURES)) != N_FEATURES:     # a model built for other features: refuse
+            raise ValueError(f"model expects {info.get('n_features')} features, this code builds {N_FEATURES}")
         if info["kind"] == "logreg":
             model = {"mean": d["mean"], "scale": d["scale"], "coef": d["coef"], "intercept": float(d["intercept"][0])}
         elif info["kind"] == "forest":
