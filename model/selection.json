@@ -1,0 +1,82 @@
+{
+ "chosen": "rule_either_year",
+ "best_model": "gradient_boosting",
+ "metric": "F2, training areas only",
+ "train_cv": {
+  "always_no": {
+   "TP": 0,
+   "FN": 60,
+   "FP": 0,
+   "TN": 356,
+   "recall": 0.0,
+   "precision": null,
+   "accuracy": 0.8557692307692307,
+   "f2": 0.0,
+   "kind": "rule"
+  },
+  "rule_2024": {
+   "TP": 56,
+   "FN": 4,
+   "FP": 9,
+   "TN": 347,
+   "recall": 0.9333333333333333,
+   "precision": 0.8615384615384616,
+   "accuracy": 0.96875,
+   "f2": 0.9180327868852459,
+   "kind": "rule"
+  },
+  "rule_either_year": {
+   "TP": 58,
+   "FN": 2,
+   "FP": 15,
+   "TN": 341,
+   "recall": 0.9666666666666667,
+   "precision": 0.7945205479452054,
+   "accuracy": 0.9591346153846154,
+   "f2": 0.9265175718849841,
+   "kind": "rule"
+  },
+  "logistic": {
+   "TP": 57.4,
+   "FN": 2.6,
+   "FP": 17.4,
+   "TN": 338.6,
+   "recall": 0.9566666666666667,
+   "precision": 0.7700881953867028,
+   "accuracy": 0.951923076923077,
+   "f2": 0.9115847877565267,
+   "kind": "model",
+   "f2_min": 0.8957654723127035,
+   "f2_max": 0.921875,
+   "threshold": 0.26
+  },
+  "random_forest": {
+   "TP": 55.6,
+   "FN": 4.4,
+   "FP": 11.8,
+   "TN": 344.2,
+   "recall": 0.9266666666666667,
+   "precision": 0.8261763198061216,
+   "accuracy": 0.9610576923076923,
+   "f2": 0.9041750050302066,
+   "kind": "model",
+   "f2_min": 0.8794788273615635,
+   "f2_max": 0.9354838709677419,
+   "threshold": 0.22
+  },
+  "gradient_boosting": {
+   "TP": 56.6,
+   "FN": 3.4,
+   "FP": 12.4,
+   "TN": 343.6,
+   "recall": 0.9433333333333334,
+   "precision": 0.8227415107415108,
+   "accuracy": 0.9620192307692308,
+   "f2": 0.9158021469699571,
+   "kind": "model",
+   "f2_min": 0.8986928104575164,
+   "f2_max": 0.9394904458598726,
+   "threshold": 0.06
+  }
+ }
+}
