@@ -621,6 +621,8 @@ export function createHazard(ctx) {
     const [listen, listenRow] = sw('hz-listen', 'hz-listen', p.listen && S.listen.state !== 'error', 'האזנה לסכנה כשהאפליקציה פתוחה');
     const listenStatus = h('p', { class: 'small', 'data-test': 'hz-listen-status', role: 'status', 'aria-live': 'polite' });
     const [popups, popupsRow] = sw('hz-popups', 'hz-popups', p.popups, 'חלונות קופצים על סכנה שזוהתה');
+    const [gunshot, gunshotRow] = sw('hz-gunshot-listen', 'hz-gunshot-listen', p.gunshot_listen,
+      'ניסיוני: חלון על ירי גם בהאזנה ברקע (זיקוקים ותופים מזוהים לפעמים כירי)');
     const [sound, soundRow] = sw('hz-sound', 'hz-sound', p.sound, 'צליל התראה');
     const [vib, vibRow] = sw('hz-vibration', 'hz-vibration', p.vibration && CAN_VIBRATE, 'רטט', !CAN_VIBRATE);
     const sevSel = h('select', { id: 'hz-min-sev', 'data-test': 'hz-min-sev' },
@@ -630,7 +632,7 @@ export function createHazard(ctx) {
     langSel.value = p.language;
     const saved = h('p', { class: 'small', 'data-test': 'hz-saved', role: 'status' });
     const ok = () => { saved.className = 'okmsg small'; saved.textContent = '✅ נשמר במכשיר הזה'; };
-    for (const [el, key] of [[popups, 'popups'], [sound, 'sound'], [vib, 'vibration']]) el.addEventListener('change', () => { savePrefs({ [key]: el.checked }); ok(); });
+    for (const [el, key] of [[popups, 'popups'], [gunshot, 'gunshot_listen'], [sound, 'sound'], [vib, 'vibration']]) el.addEventListener('change', () => { savePrefs({ [key]: el.checked }); ok(); });
     sevSel.addEventListener('change', () => { savePrefs({ min_severity: sevSel.value }); ok(); });
     langSel.addEventListener('change', () => { savePrefs({ language: langSel.value }); ok(); });
     listen.addEventListener('change', async () => {
@@ -686,7 +688,7 @@ export function createHazard(ctx) {
       h('p', { class: 'help', 'data-test': 'hz-listen-note' }, 'עובד רק כשהאפליקציה פתוחה על המסך והמסך דולק. דפדפנים (ובמיוחד באייפון) לא מאפשרים לאפליקציית רשת להאזין ברקע או כשהמסך נעול - ואז אין זיהוי. ההפעלה הראשונה מורידה מודל זיהוי (~15MB). הניתוח נעשה במכשיר; שום דבר לא מוקלט, לא נשמר ולא נשלח.'),
       listenStatus,
       h('hr'),
-      popupsRow, soundRow, vibRow,
+      popupsRow, gunshotRow, soundRow, vibRow,
       CAN_VIBRATE ? null : h('p', { class: 'help', 'data-test': 'hz-vibration-note' }, IS_IOS ? 'באייפון אין רטט לאפליקציות רשת (Safari לא תומך ב-Vibration API).' : 'הדפדפן הזה לא תומך ברטט.'),
       h('label', { for: 'hz-min-sev' }, 'להציג מ:'), sevSel,
       h('label', { for: 'hz-lang' }, 'שפת החלון'), langSel,

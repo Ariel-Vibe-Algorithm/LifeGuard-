@@ -152,7 +152,7 @@ try {
     if (caches.keys.includes('lg-hazard-models-v1')) throw new Error('model cache exists before opt-in');
     if (!caches.shell.includes('/app/hazard.js') || caches.shell.some((p) => p.startsWith('/app/models/'))) throw new Error('shell cache ' + caches.shell.join(','));
     const swc = (await (await fetch(BASE + '/app/sw.js')).text()).match(/const CACHE = '([^']+)'/)[1];
-    if (swc === 'lg-shell-v7') throw new Error('SW cache version not bumped');
+    if (['lg-shell-v7', 'lg-shell-v8'].includes(swc)) throw new Error('SW cache version not bumped');
     const csp = (await fetch(BASE + '/app/')).headers.get('content-security-policy');
     return { model_requests: 0, caches: caches.keys, sw_cache: swc, csp };
   });
@@ -162,10 +162,10 @@ try {
     await pa.waitForSelector('[data-test=hz-settings]');
     const d = await T(pa, () => {
       const q = (t) => document.querySelector(`[data-test=${t}]`);
-      return { listen: q('hz-listen').checked, popups: q('hz-popups').checked, sound: q('hz-sound').checked, vib: q('hz-vibration').checked,
+      return { listen: q('hz-listen').checked, popups: q('hz-popups').checked, gunshot: q('hz-gunshot-listen').checked, sound: q('hz-sound').checked, vib: q('hz-vibration').checked,
         sev: q('hz-min-sev').value, lang: q('hz-lang').value, always: q('hz-always').textContent, note: q('hz-listen-note').textContent };
     });
-    if (d.listen || !d.popups || !d.sound || d.sev !== 'medium' || d.lang !== 'he') throw new Error('defaults ' + JSON.stringify(d));
+    if (d.listen || !d.popups || d.gunshot || !d.sound || d.sev !== 'medium' || d.lang !== 'he') throw new Error('defaults ' + JSON.stringify(d));
     if (!/נשארות פעילות תמיד/.test(d.always) || !/רק כשהאפליקציה פתוחה/.test(d.note)) throw new Error('honest texts missing');
     await pa.select('[data-test=hz-min-sev]', 'high');
     await pa.select('[data-test=hz-lang]', 'en');
@@ -183,6 +183,28 @@ try {
     await pa.select('[data-test=hz-lang]', 'he');
     await click(pa, '[data-test=hz-popups]');
     return { stored };
+  });
+
+  await step('gunshot window while listening is opt-in: hidden by default, shown once the switch is on', async () => {
+    await go(pa, '#profile');
+    await pa.waitForSelector('[data-test=hz-gunshot-listen]');
+    await fresh(pa);
+    const off = await hz(pa, 'event', 'gunshot', 'high', 0.9);
+    const other = await hz(pa, 'event', 'explosion', 'high', 0.9);
+    await sleep(200);
+    if (off.length !== 0 || other.length !== 1 || !other[0].show) throw new Error(JSON.stringify({ off, other }));
+    await click(pa, '[data-test=hz-dismiss]');
+    await click(pa, '[data-test=hz-gunshot-listen]');
+    await waitText(pa, '[data-test=hz-saved]', /נשמר/, 3000);
+    const stored = await T(pa, (u) => JSON.parse(localStorage.getItem('lg.hazardPrefs.' + u)), A.username);
+    if (stored.gunshot_listen !== true) throw new Error('storage ' + JSON.stringify(stored));
+    await fresh(pa);
+    const on = await hz(pa, 'event', 'gunshot', 'high', 0.9);
+    if (on.length !== 1 || on[0].kind !== 'new' || !on[0].show) throw new Error(JSON.stringify(on));
+    await pa.waitForSelector('[data-test=hz-modal]', { visible: true, timeout: 5000 });
+    await click(pa, '[data-test=hz-dismiss]');
+    await fresh(pa);
+    return { default_hidden: true, stored: stored.gunshot_listen };   // left ON: the steps below use gunshot as their example
   });
 
   await step('alert sheet: severity chip, confidence, explanation, sound-only note, location, six actions', async () => {

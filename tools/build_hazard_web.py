@@ -233,6 +233,7 @@ def analyze_cases(M, W):
         x = np.asarray(x, np.float32)
         fake.next = (s, e)
         rep = audio_intel.analyze(x, sr)
+        rep.pop("sound_danger", None)     # desktop-only model (sound_danger.py); not shipped to the PWA
         x16 = Y.to_16k(x, sr)
         internals = {"v1_frames": {}, "v2": {}}
         if rep["quality"]["status"] != "unavailable":
@@ -283,14 +284,16 @@ def monitor_cases(reports, rule):
             {"now": 1600.0, "reports": [rep["glass_v2"]]},
             {"now": 1500.0 + HA.COOLDOWN_FALSE_S + 1, "reports": [rep["glass_v2"]]},
         ]},
+        "gunshot_listen_on": {"prefs": dict(HA.DEFAULTS, gunshot_listen=True), "can": [True, None], "rule": rule, "steps": [
+            {"now": 50.0, "reports": [rep["gunshot_v2"]]}, {"now": 80.0, "reports": [rep["explosion_v2"]]}]},
         "popups_off": {"prefs": dict(HA.DEFAULTS, popups=False), "can": [True, None], "rule": rule, "steps": [
-            {"now": 50.0, "reports": [rep["gunshot_v2"]]}]},
+            {"now": 50.0, "reports": [rep["explosion_v2"]]}]},
         "min_high": {"prefs": dict(HA.DEFAULTS, min_severity="high"), "can": [True, None], "rule": rule, "steps": [
-            {"now": 50.0, "reports": [rep["alarm_v1"]]}, {"now": 80.0, "reports": [rep["gunshot_v2"]]}]},
+            {"now": 50.0, "reports": [rep["alarm_v1"]]}, {"now": 80.0, "reports": [rep["explosion_v2"]]}]},
         "min_low": {"prefs": dict(HA.DEFAULTS, min_severity="low"), "can": [True, None], "rule": rule, "steps": [
             {"now": 50.0, "reports": [rep["impact_low"]]}, {"now": 75.0, "reports": [rep["fireworks_zero_shot"]]}]},
         "during_sos": {"prefs": dict(HA.DEFAULTS), "can": [False, "event_active"], "rule": rule, "steps": [
-            {"now": 50.0, "reports": [rep["gunshot_v2"]]}]},
+            {"now": 50.0, "reports": [rep["explosion_v2"]]}]},
         "silent_tracking": {"prefs": dict(HA.DEFAULTS), "can": [False, "silent_tracking"], "rule": rule, "steps": [
             {"now": 50.0, "reports": [rep["distress_head"]]}]},
         "shout_sequence_real_rule": {"prefs": dict(HA.DEFAULTS), "can": [True, None], "rule": rule, "steps": [
