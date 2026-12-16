@@ -110,6 +110,21 @@ def test_forest_format(tmp_path, monkeypatch):
     assert SD.assess(_emb(val=-1.0), np.zeros(16000, np.float32))["probability"] == pytest.approx(0.1)
 
 
+def test_multiclass_format_sums_the_danger_types(tmp_path, monkeypatch):
+    # 3 sound types (0 = clap, 1 = scream, 2 = blow); head 0 on sqrt features, head 1 on raw features.
+    # Only feature 0 matters. f0 = 4 -> head 0 sees 2, head 1 sees 4.
+    info = {"kind": "multiclass", "version": "t", "n_heads": 2, "base_threshold": 0.5, "high_threshold": 0.9}
+    W = np.zeros((SD.N_FEATURES, 3)); W[0] = [0.0, 1.0, 0.0]
+    p = tmp_path / "m.npz"
+    np.savez(p, info=np.array([json.dumps(info)]), danger_idx=np.array([1, 2]), power=np.array([0.5, 1.0]),
+             W0=W, b0=np.zeros(3), W1=W, b1=np.array([0.0, 0.0, -100.0]))
+    monkeypatch.setattr(SD, "MODEL_PATH", str(p))
+    emb = np.zeros((3, 1024), np.float32); emb[:, 0] = 4.0           # mean = max = 4 -> feature 0 = 4
+    e2, e4 = np.exp(2.0), np.exp(4.0)
+    want = 0.5 * ((e2 + 1) / (e2 + 2)) + 0.5 * (e4 / (e4 + 1))        # head 1: blow suppressed by its bias
+    assert SD.assess(emb, None)["probability"] == pytest.approx(want, abs=1e-4)
+
+
 def test_shipped_model_loads_if_present():
     import os
     if not os.path.exists(SD.MODEL_PATH):

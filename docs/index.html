@@ -51,7 +51,7 @@ baseline ומול הכלל הקיים, על test שלא שימש לאימון.</
 <div class="kpi"><b>7,921</b><span>קליפים מ־Freesound API (2,615 מעלים)</span></div>
 <div class="kpi"><b>5,265 / 999 / 1,657</b><span>train / val / test (לפי מעלה)</span></div>
 <div class="kpi"><b>703</b><span>קליפי סכנה ב־test (3.4 שעות אודיו בכל ה־test)</span></div>
-<div class="kpi"><b>Logistic Regression</b><span>המודל שבחרנו</span></div>
+<div class="kpi"><b>10 סוגי צלילים</b><span>המודל באפליקציה (סבב השיפור, סעיף 0)</span></div>
 </div>
 
 <div class="card">
@@ -64,6 +64,59 @@ baseline ומול הכלל הקיים, על test שלא שימש לאימון.</
 <b>הטעות היקרה היא פספוס</b>: צרחה שלא זוהתה היא אדם שלא קיבל עזרה. גם התראות שווא חשובות, כי הן גורמות למשתמשים
 לכבות את הזיהוי.
 </div>
+
+
+<h2>0. סבב שיפור (16.12): המטרה היא לזהות יותר מ־85% מהסכנות</h2>
+<div class="card verdict">
+<p><strong>מה השתנה:</strong> המודל באפליקציה לומד עכשיו את <b>10 סוגי הצלילים</b> (צרחה, מכה, מחיאות כפיים, חבטה
+במטבח, מכה בספורט, צחוק, ילדים, קהל, תופים, טריקת דלת) במקום רק "סכנה / לא סכנה", והסיכוי לסכנה הוא סכום הסיכויים
+של צרחה ומכה. כשהמודל יודע איך נשמעות מחיאות כפיים, קל לו יותר לא לבלבל אותן עם מכה. ממוצע של שני ראשים כאלה. זה
+רץ על אותו מעבר YAMNet, בלי מודל נוסף.</p>
+<p><strong>רמת "בדיקה" חדשה:</strong> הסף נקבע כך שבבדיקת 5 הקיפולים (מעלים שהמודל לא ראה) <b>85.0%</b>
+מקליפי הסכנה נתפסים (סף 0.161). רמת "גבוה" נשארת שמרנית: precision של 95% לפחות, <b>ולא יותר התראות שווא
+לשעה מהמודל של M3</b> (19 לשעה על רעשים קשים), כדי שהחלון בהאזנה ברקע לא יהיה
+רועש יותר (סף 0.681). את הכלל הזה קבע סוכן "המנהל" לפני הבדיקה על הסט החדש.</p>
+</div>
+<h3>מה ניסינו (5 סוכנים, כולם על 5 קיפולים לפי מעלה, בלי לגעת ב־test)</h3>
+<ul>
+<li><b>מסווגים אחרים</b> על אותן תכונות (MLP, SVM, ראשים נפרדים לצרחה ולמכה, נרמולים): כולם הגיעו לאותה עקומה בערך.
+מה שעזר: אימון על 10 סוגי הצלילים, וממוצע של שני מודלים. זה מה שנכנס לאפליקציה.</li>
+<li><b>ציר הזמן</b> (מודל לכל חלון של 1.5 שנ', MIL, צבירה לאורך הקליפ): לא שיפר.</li>
+<li><b>ניקוי תוויות לפי כותרות</b> (<code>m3/label_rules.py</code>): בערך חמישית מקליפי ה"סכנה" הם בכלל לא קרב או
+צרחה לפי הכותרת שלהם (בעיטת תוף ממוזיקה, פיצוץ רימון, שדרן אגרוף, ספר שנחבט בשולחן). לכן הדף מראה כל מספר גם מול
+התוויות המקוריות וגם מול התוויות המנוקות. הכללים נקבעו מהכותרות בלבד, בלי ציוני מודל.</li>
+<li><b>הגברת נתונים</b> (שינוי עוצמה, ערבוב עם רעש, שינוי קצב) ו<b>הוספת נתונים חיצוניים</b> (FSD50K): לא שיפרו, וחלקם הזיקו.</li>
+<li><b>רשת חזקה יותר</b> (PANNs MobileNetV2): שיפור דומה לשיפור של 10 הסוגים, אבל דורשת רשת שנייה באפליקציה. לא נכנסה.</li>
+</ul>
+<h3>בדיקת 5 הקיפולים (train+val, 6,264 קליפים)</h3>
+<div class='scroll'><table><tr><th>מודל</th><th class='num'>AUC</th><th class='num'>AP</th><th class='num'>Precision כש־Recall 85%</th><th class='num'>AUC<br><span class='small'>תוויות מנוקות</span></th><th class='num'>Precision כש־Recall 85%<br><span class='small'>תוויות מנוקות</span></th></tr><tr><td><b>Logistic Regression (המודל מ־M3)</b></td><td class='num'>0.827</td><td class='num'>0.764</td><td class='num'>56.4%</td><td class='num'>0.853</td><td class='num'>51.9%</td></tr><tr><td><b>המודל המשופר: 10 סוגי צלילים</b></td><td class='num'>0.853</td><td class='num'>0.797</td><td class='num'>59.0%</td><td class='num'>0.874</td><td class='num'>55.5%</td></tr></table></div>
+<p class="small">Precision כש־Recall 85% = אם מכוונים את הסף כך ש־85% מהסכנות נתפסות, איזה חלק מההתראות הן סכנה אמיתית.
+התוויות המנוקות: 1,872 קליפי סכנה מתוך 6,157 שנשארו.</p>
+<div class='scroll'><table><tr><th>מודל / רמה</th><th class='num'>הצלחות<br>(TP)</th><th class='num'>פספוסים<br>(FN)</th><th class='num'>התראות שווא<br>(FP)</th><th class='num'>TN</th><th class='num'>Recall</th><th class='num'>Precision</th><th class='num'>Recall<br><span class='small'>תוויות מנוקות</span></th><th class='num'>Precision<br><span class='small'>תוויות מנוקות</span></th><th class='num'>אירועים שנתפסו<br><span class='small'>בחלונות 1.5 שנ'</span></th><th class='num'>התראות שווא לשעה<br><span class='small'>בחלונות, רעשים קשים</span></th></tr><tr><td><b>Logistic Regression (המודל מ־M3)</b><div class='small'>רמת "בדיקה"</div></td><td class='num ok'>1676</td><td class='num fn'>641</td><td class='num fp'>964</td><td class='num'>2983</td><td class='num'><b>72.3%</b><div class='small'>70.5%–74.1%</div></td><td class='num'>63.5%</td><td class='num'><b>78.5%</b></td><td class='num'>56.7%</td><td class='num'>84.9%</td><td class='num'>676</td></tr><tr><td><b>Logistic Regression (המודל מ־M3)</b><div class='small'>רמת "גבוה"</div></td><td class='num ok'>484</td><td class='num fn'>1833</td><td class='num fp'>20</td><td class='num'>3927</td><td class='num'><b>20.9%</b><div class='small'>19.3%–22.6%</div></td><td class='num'>96.0%</td><td class='num'><b>25.5%</b></td><td class='num'>94.8%</td><td class='num'>27.4%</td><td class='num'>19</td></tr><tr><td><b>המודל המשופר: 10 סוגי צלילים</b><div class='small'>רמת "בדיקה"</div></td><td class='num ok'>1970</td><td class='num fn'>347</td><td class='num fp'>1368</td><td class='num'>2579</td><td class='num'><b>85.0%</b><div class='small'>83.5%–86.4%</div></td><td class='num'>59.0%</td><td class='num'><b>89.5%</b></td><td class='num'>51.4%</td><td class='num'>92.5%</td><td class='num'>955</td></tr><tr><td><b>המודל המשופר: 10 סוגי צלילים</b><div class='small'>רמת "גבוה"</div></td><td class='num ok'>490</td><td class='num fn'>1827</td><td class='num fp'>23</td><td class='num'>3924</td><td class='num'><b>21.1%</b><div class='small'>19.5%–22.9%</div></td><td class='num'>95.5%</td><td class='num'><b>25.7%</b></td><td class='num'>94.1%</td><td class='num'>28.7%</td><td class='num'>19</td></tr></table></div>
+<p class="small">מודל M3 מוצג בספים שלו (0.5 ו"גבוה"). המודל המשופר בספים שנקבעו מבדיקת הקיפולים. "התראות שווא לשעה"
+נמדדו על חלונות של קליפי רעש קשה (מחיאות כפיים, טריקות, חבטות) ולא על רקע רגיל של רחוב או בית, ולכן הן פסימיות.</p>
+<div class="card"><b>כמה לסמוך על השיפור:</b><ul>
+<li>השיפור ב־Precision כש־Recall 85%: +2.6 נקודות, רווח סמך 95% מ־+1.0 עד
++4.7 (bootstrap לפי מעלה).</li>
+<li>בכל קיפול בנפרד (מעלים שונים): 58% → 61% · 61% → 67% · 56% → 59% · 49% → 53% · 58% → 57%. בקיפול 1 מתוך 5 המודל המשופר דווקא נמוך יותר.</li>
+<li>Recall בסף "בדיקה" הקבוע, בכל קיפול: 88.6% · 88.6% · 83.6% · 81.2% · 83.2%. כלומר ה־85% הוא ממוצע, ובקבוצת מעלים מסוימת הוא יכול לצאת כמה
+נקודות למטה או למעלה.</li>
+<li>נוסו בערך 75 תצורות על אותה בדיקת קיפולים. לפי בדיקת הסוקר זה מנפח את התוצאה של הזוכה בפחות מחצי נקודה.</li>
+<li><b>Precision תלוי בכמה סכנה יש בנתונים:</b> כאן 37% מהקליפים הם סכנה. בחיים האמיתיים סכנה נדירה בהרבה, ולכן
+גם ה־95% של רמת "גבוה" יהיה נמוך יותר בשטח. Recall (כמה מהסכנות נתפסות) לא תלוי בזה.</li>
+<li>בערך חמישית מקליפי ה"מכה" שנשארו אחרי הניקוי עדיין לא נשמעים כמו קרב לפי הכותרת (בדיקה ידנית של הסוקר על 40).</li>
+</ul></div>
+
+<div class="card"><b>מה זה אומר באפליקציה:</b><ul>
+<li><b>רמת "בדיקה" (85%)</b> נכנסת להערכת הסיכון אחרי טריגר (<code>risk_module.py</code>) כנקודת ראיה אחת. היא לא פותחת
+לבד חלון ולא מקצרת את הספירה לאחור של SOS. ככה היא יכולה להיות רגישה: התראת שווא כאן עולה מעט.</li>
+<li><b>רמת "גבוה"</b> (precision 95%) = שלוש נקודות, ובהאזנה ברקע היא פותחת חלון רק אם הופעל בהגדרות.
+בבדיקת הקיפולים היא תופסת 21.1% מהסכנות, כמו המודל של M3.</li>
+<li><b>האזנה רציפה ב־85% לא אפשרית היום:</b> בחלונות של 1.5 שנ' זה 955 התראות שווא לשעה על
+רעשים קשים. לכן 85% הוא שיעור הזיהוי של <b>הערכת הסיכון</b>, לא של התראה קופצת.</li>
+<li>אזור מסוכן מוריד את שני הספים עוד יותר (סעיף 4).</li>
+</ul></div>
+
 
 <h2>1. הקול: שלושה מודלים מול ה־baseline והכלל, על ה־test</h2>
 <p>1,657 קליפים של מעלים שלא הופיעו ב־train או ב־val. <span class="fn">פספוס</span> = צליל סכנה
@@ -155,7 +208,7 @@ baseline ומול הכלל הקיים, על test שלא שימש לאימון.</
 
 <h2>מה שינינו באפליקציה</h2>
 <div class="card"><ul>
-<li><b>הקול קודם:</b> המודל שנבחר יוצא לקובץ <code>models/sound_danger.npz</code>. הוא רץ על אותו מעבר YAMNet
+<li><b>הקול קודם:</b> המודל המשופר (סעיף 0) יוצא לקובץ <code>models/sound_danger.npz</code>. הוא רץ על אותו מעבר YAMNet
 שהאפליקציה כבר עושה (<code>audio_intel.py</code>), בלי עלות חישוב נוספת משמעותית.</li>
 <li><b>הרגישות לפי המקום:</b> <code>area_risk.py</code> מוצא את יחס הפשיעה של האזור לחציון העירוני לפי המיקום.
 <code>sound_danger.py</code> מוריד את סף ההתרעה לפי הכלל שבסעיף 4. בהערכת הסיכון (<code>risk_module.py</code>) זה
@@ -194,7 +247,8 @@ baseline ומול הכלל הקיים, על test שלא שימש לאימון.</
 <h3>להריץ מחדש</h3>
 <pre>python m3/audio_extract.py --data &lt;research_data&gt; --out features.npz          # Python 3.11 + ai_edge_litert
 python m3/audio_windows.py --data &lt;research_data&gt; --features features.npz --out windows.npz
-python m3/compare_audio_models.py --features features.npz --windows windows.npz</pre>
+python m3/compare_audio_models.py --features features.npz --windows windows.npz
+python m3/improve_audio_model.py --features features.npz --windows windows.npz     --fresh-features features_fresh.npz --fresh-windows windows_fresh.npz   # סבב השיפור + הסט החדש</pre>
 <p class="small">כל המספרים בדף מחושבים מהסקריפטים, ואין מספר שהוקלד ידנית. עמוד נוסף:
 <a href="crime.html">שלושה מודלים לסיכון פשיעה לפי אזור</a>.</p>
 </div>

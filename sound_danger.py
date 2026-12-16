@@ -35,7 +35,8 @@ TIER_LIMITS = ((2.0, "high"), (1.5, "elevated"))
 TIER_HE = {"unknown": "אין נתוני אזור", "normal": "אזור רגיל", "elevated": "אזור עם פשיעה גבוהה מהחציון",
            "high": "אזור עם פשיעה פי 2 ומעלה מהחציון העירוני"}
 # "check" = 1: even with loud noise (1) it stays below RISK_THRESHOLD_MEDIUM (3), so the more sensitive level never
-# shortens the SOS countdown on its own (one microphone). "high" (>= 95% precision on val) = 3, like a high audio event.
+# shortens the SOS countdown on its own (one microphone). "check" is set so 85% of danger clips reach it, "high" so that
+# >= 95% of its alerts are real (both from out-of-fold CV, m3/improve_audio_model.py) = 3, like a high audio event.
 POINTS = {"none": 0, "check": 1, "high": 3}
 
 _STATE = {"loaded": False, "model": None, "info": None, "error": None}
@@ -94,6 +95,11 @@ def load(path=None):
             raise ValueError(f"model expects {info.get('n_features')} features, this code builds {N_FEATURES}")
         if info["kind"] == "logreg":
             model = {"mean": d["mean"], "scale": d["scale"], "coef": d["coef"], "intercept": float(d["intercept"][0])}
+        elif info["kind"] == "multiclass":
+            # average of softmax heads over the 10 sound types; P(danger) = sum of the danger types' probabilities
+            heads = [(d[f"W{i}"].astype(np.float64), d[f"b{i}"].astype(np.float64), float(d["power"][i]))
+                     for i in range(int(info["n_heads"]))]
+            model = {"heads": heads, "danger": np.asarray(d["danger_idx"], int)}
         elif info["kind"] == "forest":
             model = {k: d[k] for k in ("feature", "threshold", "left", "right", "value", "roots")}
         else:
@@ -111,6 +117,14 @@ def probability(feat):
     f = np.asarray(feat, np.float64)
     if kind == "logreg":
         return _sigmoid(float(((f - m["mean"]) / m["scale"]) @ m["coef"] + m["intercept"]))
+    if kind == "multiclass":
+        ps = []
+        for W, b, power in m["heads"]:
+            x = np.sign(f) * np.abs(f) ** power if power != 1.0 else f
+            z = x @ W + b
+            e = np.exp(z - z.max())
+            ps.append(float(e[m["danger"]].sum() / e.sum()))
+        return float(np.mean(ps))
     ps = []
     for root in m["roots"]:                     # forest: average of the trees' leaf probabilities
         n = int(root)

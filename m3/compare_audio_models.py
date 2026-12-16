@@ -46,6 +46,7 @@ import sound_danger  # noqa: E402  (the app's own threshold rule, so the page sh
 OUT_JSON = ROOT / "m3" / "audio_results.json"
 OUT_HTML = ROOT / "docs" / "index.html"
 OUT_MODEL = ROOT / "models" / "sound_danger.npz"
+OUT_IMPROVE = ROOT / "m3" / "audio_improve.json"
 BASE_THRESHOLD = 0.5            # the models' default threshold (class_weight="balanced"), not tuned
 HIGH_PRECISION = 0.95           # "high" level: lowest threshold where >= 95% of out-of-fold CV alerts are real danger
 WIN_S = 1.5                     # the continuous listener decides on every 1.5 s window (m3/audio_windows.py)
@@ -131,6 +132,19 @@ def export_model(est, kind, high_t, inf, n_features):
         return
     OUT_MODEL.parent.mkdir(exist_ok=True)
     np.savez_compressed(OUT_MODEL, **arrays)
+
+
+def write_page(out=None, improve=None):
+    """docs/index.html from m3/audio_results.json (+ m3/audio_improve.json, the improvement round, if built)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from audio_page import render_page
+    out = out or json.loads(OUT_JSON.read_text(encoding="utf-8"))
+    if improve is None and OUT_IMPROVE.exists():
+        improve = json.loads(OUT_IMPROVE.read_text(encoding="utf-8"))
+    OUT_HTML.parent.mkdir(parents=True, exist_ok=True)
+    crime_path = ROOT / "m3" / "results.json"           # the area-risk models (m3/compare_models.py), if built
+    crime = json.loads(crime_path.read_text(encoding="utf-8")) if crime_path.exists() else None
+    OUT_HTML.write_text(render_page(out, NAMES, KIND, ORDER, GROUP_HE, crime, improve), encoding="utf-8")
 
 
 def main():
@@ -275,7 +289,10 @@ def main():
                  high_threshold=th, high={**h, "fp_per_hour": h["fp"] / neg_hours})
         area_eval.append(c)
 
-    export_model(fitted[chosen], chosen, high_t, info[chosen], X.shape[1])
+    if OUT_IMPROVE.exists():        # m3/improve_audio_model.py owns the app's model since the improvement round
+        print("models/sound_danger.npz left as is (exported by m3/improve_audio_model.py)")
+    else:
+        export_model(fitted[chosen], chosen, high_t, info[chosen], X.shape[1])
 
     # 30 random test rows
     rng = np.random.default_rng(SEED)
@@ -307,13 +324,7 @@ def main():
            "sample": {"rows": rows, "counts": sc, "errors": s_err, "expected": full_rate * SAMPLE_ROWS,
                       "ci": wilson(s_err, SAMPLE_ROWS), "full_rate": full_rate}}
     OUT_JSON.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
-    import sys
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from audio_page import render_page
-    OUT_HTML.parent.mkdir(parents=True, exist_ok=True)
-    crime_path = ROOT / "m3" / "results.json"           # the area-risk models (m3/compare_models.py), if built
-    crime = json.loads(crime_path.read_text(encoding="utf-8")) if crime_path.exists() else None
-    OUT_HTML.write_text(render_page(out, NAMES, KIND, ORDER, GROUP_HE, crime), encoding="utf-8")
+    write_page(out)
     for k in ORDER:
         r = res[k]
         print(f"{k:9s} tp={r['tp']:4d} fn={r['fn']:4d} fp={r['fp']:4d} tn={r['tn']:4d} rec={r['recall'] or 0:.3f} "

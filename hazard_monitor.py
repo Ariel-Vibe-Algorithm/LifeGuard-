@@ -138,8 +138,9 @@ class HazardMonitor:
                          "confidence": float(d.get("probability") or 0.0), "label_he": "קול מצוקה (צרחה / צעקה / בכי)",
                          "explanation": "צליל שדומה לצרחה, צעקה או בכי. צעקות שמחה ומשחק נשמעות דומה.",
                          "meta": {"score": d.get("score"), "model_version": rep.get("model_version")}})
-        # האזנה רציפה = רק רמת "high" של מודל הסכנה הקולי (סף שנבחר כך שלפחות 95% מההתרעות ב-val אמיתיות).
-        # רמת "check" רגישה מדי להאזנה רציפה (עשרות שווא לשעה על רעשים קשים) ומשמשת רק בהערכת סיכון.
+        # האזנה רציפה = רק רמת "high" של מודל הסכנה הקולי (בבדיקת קיפולים: 95%+ מההתרעות אמיתיות, ולא יותר התראות
+        # שווא לשעה מהמודל הקודם). רמת "check" (85% מהסכנות) רגישה מדי להאזנה רציפה (מאות שווא לשעה על רעשים קשים)
+        # ומשמשת רק בהערכת סיכון.
         # מופעל רק אם המשתמש/ת הפעיל/ה את זה בהגדרות (danger_sound_listen, כבוי כברירת מחדל)
         listen = bool(prefs0.get("danger_sound_listen", False))
         sds = [r.get("sound_danger") for r in reps if (r.get("sound_danger") or {}).get("level") == "high"] if listen else []

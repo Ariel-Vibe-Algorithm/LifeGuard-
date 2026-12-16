@@ -1,0 +1,322 @@
+{
+ "preregistered": [
+  "Primary: on the fresh set, recall of the new model at its 'check' threshold (fixed from OOF, recall 85%) is >= 85% of danger clips, with the title-cleaned labels; also reported with the original labels.",
+  "Secondary: at equal recall (85%) the new model has higher precision than the shipped LR on the fresh set, and a higher ROC-AUC (both label sets, same clips, same run).",
+  "Secondary: precision at the 'high' threshold on the fresh set is >= 90%.",
+  "Decision rule (manager, fixed before the run): all pass -> ship. Primary passes, a secondary fails -> ship and say which failed. Primary fails -> thresholds stay (no tuning on fresh data); ship only if the new model still beats the M3 LR on fresh P@R85 and AUC (original labels), with the honest recall and no '>85%' claim; otherwise restore the M3 LR. The fresh set is spent after this run.",
+  "Reported, not judged: per-group flag rates; precision reweighted to the train+val sound-type mix (the fresh set has 25% danger and 40% drums vs 37% / 14% in train+val, so its raw precision is expected near 0.47 even with no degradation); window false alarms per hour; the app engine before M3 on the same clips."
+ ],
+ "target_recall": 0.85,
+ "high_precision": 0.95,
+ "groups": [
+  "blow",
+  "children",
+  "clap",
+  "crowd_cheer",
+  "door_slam",
+  "drums_music",
+  "kitchen_thud",
+  "laughter",
+  "scream",
+  "sports_hit"
+ ],
+ "cv": {
+  "high_rule": {
+   "fa_cap_per_hour": 18.74367256423854,
+   "t_high_precision_only": 0.6014220741093912
+  },
+  "lr": {
+   "orig": {
+    "auc": 0.8272573401628548,
+    "ap": 0.7635378489690989,
+    "p_at_r85": 0.5643082211400745,
+    "t_r85": 0.3843190290206201,
+    "t_high": 0.8746737290071305
+   },
+   "clean": {
+    "auc": 0.853001550828272,
+    "ap": 0.7556602509612443,
+    "p_at_r85": 0.5192433137638617,
+    "t_r85": 0.4340128154631323,
+    "t_high": 0.8933953801753655
+   },
+   "thresholds": {
+    "check": 0.5,
+    "high": 0.883
+   },
+   "levels": {
+    "check": {
+     "orig": {
+      "tp": 1676,
+      "fn": 641,
+      "fp": 964,
+      "tn": 2983,
+      "recall": 0.7233491583944757,
+      "precision": 0.6348484848484849,
+      "recall_ci": [
+       0.7047756220765274,
+       0.7411832921380402
+      ],
+      "threshold": 0.5
+     },
+     "clean": {
+      "tp": 1470,
+      "fn": 402,
+      "fp": 1123,
+      "tn": 3162,
+      "recall": 0.7852564102564102,
+      "precision": 0.5669109139992287,
+      "recall_ci": [
+       0.7660797010926284,
+       0.8032647467541407
+      ],
+      "threshold": 0.5
+     },
+     "windows": {
+      "event_recall": 0.8493741907639188,
+      "fa_per_hour": 676.2763341850263,
+      "neg_hours": 8.642916666666666
+     },
+     "per_group": {
+      "blow": 0.5754414125200642,
+      "children": 0.36574074074074076,
+      "clap": 0.42105263157894735,
+      "crowd_cheer": 0.07393715341959335,
+      "door_slam": 0.19661016949152543,
+      "drums_music": 0.13683010262257697,
+      "kitchen_thud": 0.4013840830449827,
+      "laughter": 0.3142361111111111,
+      "scream": 0.8954248366013072,
+      "sports_hit": 0.29850746268656714
+     }
+    },
+    "high": {
+     "orig": {
+      "tp": 484,
+      "fn": 1833,
+      "fp": 20,
+      "tn": 3927,
+      "recall": 0.20889080707811825,
+      "precision": 0.9603174603174603,
+      "recall_ci": [
+       0.19282657658104735,
+       0.22591876131706679
+      ],
+      "threshold": 0.883
+     },
+     "clean": {
+      "tp": 477,
+      "fn": 1395,
+      "fp": 26,
+      "tn": 4259,
+      "recall": 0.2548076923076923,
+      "precision": 0.94831013916501,
+      "recall_ci": [
+       0.2355838225233509,
+       0.2750358374735273
+      ],
+      "threshold": 0.883
+     },
+     "windows": {
+      "event_recall": 0.27406128614587827,
+      "fa_per_hour": 18.74367256423854,
+      "neg_hours": 8.642916666666666
+     },
+     "per_group": {
+      "blow": 0.048154093097913325,
+      "children": 0.023148148148148147,
+      "clap": 0.0021929824561403508,
+      "crowd_cheer": 0.0036968576709796672,
+      "door_slam": 0.001694915254237288,
+      "drums_music": 0.0,
+      "kitchen_thud": 0.0,
+      "laughter": 0.017361111111111112,
+      "scream": 0.39589169000933705,
+      "sports_hit": 0.0024875621890547263
+     }
+    }
+   },
+   "per_fold": [
+    {
+     "p_at_r85": 0.5751824817518248,
+     "recall_at_check": 0.7602591792656588
+    },
+    {
+     "p_at_r85": 0.6086286594761171,
+     "recall_at_check": 0.7112068965517241
+    },
+    {
+     "p_at_r85": 0.5634807417974322,
+     "recall_at_check": 0.6896551724137931
+    },
+    {
+     "p_at_r85": 0.48702101359703337,
+     "recall_at_check": 0.7019438444924406
+    },
+    {
+     "p_at_r85": 0.5837037037037037,
+     "recall_at_check": 0.7537796976241901
+    }
+   ]
+  },
+  "mc": {
+   "orig": {
+    "auc": 0.8528120601858964,
+    "ap": 0.7968875426343429,
+    "p_at_r85": 0.5901737567405632,
+    "t_r85": 0.1610522626630131,
+    "t_high": 0.6014220741093912
+   },
+   "clean": {
+    "auc": 0.8741110163659755,
+    "ap": 0.7865599467922506,
+    "p_at_r85": 0.5554780181437544,
+    "t_r85": 0.1894929460332132,
+    "t_high": 0.7123163137930173
+   },
+   "thresholds": {
+    "check": 0.1610522626630131,
+    "high": 0.6808474619092217
+   },
+   "levels": {
+    "check": {
+     "orig": {
+      "tp": 1970,
+      "fn": 347,
+      "fp": 1368,
+      "tn": 2579,
+      "recall": 0.8502373759171342,
+      "precision": 0.5901737567405632,
+      "recall_ci": [
+       0.8351281262874344,
+       0.8641871565823658
+      ],
+      "threshold": 0.1610522626630131
+     },
+     "clean": {
+      "tp": 1676,
+      "fn": 196,
+      "fp": 1583,
+      "tn": 2702,
+      "recall": 0.8952991452991453,
+      "precision": 0.5142681804234428,
+      "recall_ci": [
+       0.8806106285262262,
+       0.9083685688644277
+      ],
+      "threshold": 0.1610522626630131
+     },
+     "windows": {
+      "event_recall": 0.9249028916702633,
+      "fa_per_hour": 954.6545822687171,
+      "neg_hours": 8.642916666666666
+     },
+     "per_group": {
+      "blow": 0.7712680577849117,
+      "children": 0.33796296296296297,
+      "clap": 0.6052631578947368,
+      "crowd_cheer": 0.12939001848428835,
+      "door_slam": 0.2983050847457627,
+      "drums_music": 0.25997719498289623,
+      "kitchen_thud": 0.4913494809688581,
+      "laughter": 0.3628472222222222,
+      "scream": 0.942110177404295,
+      "sports_hit": 0.48258706467661694
+     }
+    },
+    "high": {
+     "orig": {
+      "tp": 490,
+      "fn": 1827,
+      "fp": 23,
+      "tn": 3924,
+      "recall": 0.21148036253776434,
+      "precision": 0.9551656920077972,
+      "recall_ci": [
+       0.1953370602918103,
+       0.2285788157421249
+      ],
+      "threshold": 0.6808474619092217
+     },
+     "clean": {
+      "tp": 482,
+      "fn": 1390,
+      "fp": 30,
+      "tn": 4255,
+      "recall": 0.25747863247863245,
+      "precision": 0.94140625,
+      "recall_ci": [
+       0.23818192618699144,
+       0.2777686743327966
+      ],
+      "threshold": 0.6808474619092217
+     },
+     "windows": {
+      "event_recall": 0.28744065602071645,
+      "fa_per_hour": 18.74367256423854,
+      "neg_hours": 8.642916666666666
+     },
+     "per_group": {
+      "blow": 0.04253611556982344,
+      "children": 0.018518518518518517,
+      "clap": 0.0,
+      "crowd_cheer": 0.009242144177449169,
+      "door_slam": 0.001694915254237288,
+      "drums_music": 0.0011402508551881414,
+      "kitchen_thud": 0.0,
+      "laughter": 0.019097222222222224,
+      "scream": 0.4080298786181139,
+      "sports_hit": 0.0024875621890547263
+     }
+    }
+   },
+   "per_fold": [
+    {
+     "p_at_r85": 0.6127527216174183,
+     "recall_at_check": 0.8855291576673866
+    },
+    {
+     "p_at_r85": 0.6672297297297297,
+     "recall_at_check": 0.8857758620689655
+    },
+    {
+     "p_at_r85": 0.5877976190476191,
+     "recall_at_check": 0.8362068965517241
+    },
+    {
+     "p_at_r85": 0.5331529093369418,
+     "recall_at_check": 0.8120950323974082
+    },
+    {
+     "p_at_r85": 0.5743440233236151,
+     "recall_at_check": 0.8315334773218143
+    }
+   ]
+  },
+  "gain_p_at_r85": {
+   "point": 0.025865535600488654,
+   "ci95": [
+    0.009553999123587146,
+    0.04745668474274886
+   ]
+  }
+ },
+ "n_trainval": 6264,
+ "n_danger": 2317,
+ "n_clean_kept": 6157,
+ "n_clean_danger": 1872,
+ "relabel_counts": {
+  "S2_nonvocal_in_scream": 44,
+  "B8_vocal_regroup(y kept 1)": 78,
+  "N1_help_call": 8,
+  "N3_fight_title_in_negative": 3,
+  "B7_belt_meat_thud_ambiguous_removed": 18,
+  "B5_object_nonfight": 177,
+  "B3_announcer_speech": 28,
+  "B4_clap": 38,
+  "B6_bare_kick_ambiguous_removed": 40,
+  "B1_music_kick": 62,
+  "B2_weapon_explosion_removed": 49
+ },
+ "export_in_sample_recall_at_check": 0.8869227449287872
+}

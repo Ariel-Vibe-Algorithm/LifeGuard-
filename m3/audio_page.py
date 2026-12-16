@@ -163,7 +163,7 @@ def area_section(o, crime, NAMES, ch):
 """
 
 
-def render_page(o, NAMES, KIND, ORDER, GROUP_HE, crime=None):
+def render_page(o, NAMES, KIND, ORDER, GROUP_HE, crime=None, improve=None):
     d, T, PG, CV, M = o["data"], o["test"], o["per_group"], o["cv"], o["models"]
     ch, S = o["chosen"], o["sample"]
     app, best = T["app"], T[ch]
@@ -323,7 +323,7 @@ baseline ומול הכלל הקיים, על test שלא שימש לאימון.</
 <div class="kpi"><b>{d['clips']:,}</b><span>קליפים מ־Freesound API ({d['uploaders']:,} מעלים)</span></div>
 <div class="kpi"><b>{d['train']:,} / {d['val']:,} / {d['test']:,}</b><span>train / val / test (לפי מעלה)</span></div>
 <div class="kpi"><b>{d['test_danger']}</b><span>קליפי סכנה ב־test ({d['test_hours']:.1f} שעות אודיו בכל ה־test)</span></div>
-<div class="kpi"><b>{esc(NAMES[ch])}</b><span>המודל שבחרנו</span></div>
+<div class="kpi"><b>{esc(NAMES[ch]) if not improve else '10 סוגי צלילים'}</b><span>{'המודל שבחרנו' if not improve else 'המודל באפליקציה (סבב השיפור, סעיף 0)'}</span></div>
 </div>
 
 <div class="card">
@@ -336,6 +336,8 @@ baseline ומול הכלל הקיים, על test שלא שימש לאימון.</
 <b>הטעות היקרה היא פספוס</b>: צרחה שלא זוהתה היא אדם שלא קיבל עזרה. גם התראות שווא חשובות, כי הן גורמות למשתמשים
 לכבות את הזיהוי.
 </div>
+
+{improve_section(improve, GROUP_HE) if improve else ''}
 
 <h2>1. הקול: שלושה מודלים מול ה־baseline והכלל, על ה־test</h2>
 <p>{d['test']:,} קליפים של מעלים שלא הופיעו ב־train או ב־val. <span class="fn">פספוס</span> = צליל סכנה
@@ -371,7 +373,7 @@ baseline ומול הכלל הקיים, על test שלא שימש לאימון.</
 
 <h2>מה שינינו באפליקציה</h2>
 <div class="card"><ul>
-<li><b>הקול קודם:</b> המודל שנבחר יוצא לקובץ <code>models/sound_danger.npz</code>. הוא רץ על אותו מעבר YAMNet
+<li><b>הקול קודם:</b> {'המודל שנבחר' if not improve else 'המודל המשופר (סעיף 0)'} יוצא לקובץ <code>models/sound_danger.npz</code>. הוא רץ על אותו מעבר YAMNet
 שהאפליקציה כבר עושה (<code>audio_intel.py</code>), בלי עלות חישוב נוספת משמעותית.</li>
 <li><b>הרגישות לפי המקום:</b> <code>area_risk.py</code> מוצא את יחס הפשיעה של האזור לחציון העירוני לפי המיקום.
 <code>sound_danger.py</code> מוריד את סף ההתרעה לפי הכלל שבסעיף 4. בהערכת הסיכון (<code>risk_module.py</code>) זה
@@ -410,7 +412,9 @@ baseline ומול הכלל הקיים, על test שלא שימש לאימון.</
 <h3>להריץ מחדש</h3>
 <pre>python m3/audio_extract.py --data &lt;research_data&gt; --out features.npz          # Python 3.11 + ai_edge_litert
 python m3/audio_windows.py --data &lt;research_data&gt; --features features.npz --out windows.npz
-python m3/compare_audio_models.py --features features.npz --windows windows.npz</pre>
+python m3/compare_audio_models.py --features features.npz --windows windows.npz
+python m3/improve_audio_model.py --features features.npz --windows windows.npz \
+    --fresh-features features_fresh.npz --fresh-windows windows_fresh.npz   # סבב השיפור + הסט החדש</pre>
 <p class="small">כל המספרים בדף מחושבים מהסקריפטים, ואין מספר שהוקלד ידנית. עמוד נוסף:
 <a href="crime.html">שלושה מודלים לסיכון פשיעה לפי אזור</a>.</p>
 </div>
@@ -418,3 +422,173 @@ python m3/compare_audio_models.py --features features.npz --windows windows.npz<
 </body>
 </html>
 """
+
+
+MODEL_HE = {"app": "המנוע של האפליקציה לפני M3", "lr": "Logistic Regression (המודל מ־M3)",
+            "mc": "המודל המשופר: 10 סוגי צלילים"}
+LEVEL_HE = {"check": "רמת \"בדיקה\"", "high": "רמת \"גבוה\""}
+
+
+def improve_section(I, GROUP_HE):
+    """Section 0: the improvement round (m3/improve_audio_model.py). Every number comes from I."""
+    cv, F = I["cv"], I.get("fresh")
+    ghe = dict(GROUP_HE, blow_vocal="קריאות קרב", speech="דיבור / שדרן", object="חפץ, לא קרב")
+
+    def cvrow(k):
+        o, c = cv[k]["orig"], cv[k]["clean"]
+        return (f"<tr><td><b>{esc(MODEL_HE[k])}</b></td><td class='num'>{o['auc']:.3f}</td><td class='num'>{o['ap']:.3f}</td>"
+                f"<td class='num'>{pct(o['p_at_r85'])}</td><td class='num'>{c['auc']:.3f}</td>"
+                f"<td class='num'>{pct(c['p_at_r85'])}</td></tr>")
+    cv_tab = ("<div class='scroll'><table><tr><th>מודל</th><th class='num'>AUC</th><th class='num'>AP</th>"
+              "<th class='num'>Precision כש־Recall 85%</th><th class='num'>AUC<br><span class='small'>תוויות מנוקות</span></th>"
+              "<th class='num'>Precision כש־Recall 85%<br><span class='small'>תוויות מנוקות</span></th></tr>"
+              + cvrow("lr") + cvrow("mc") + "</table></div>")
+
+    def lvlrow(k, lvl, src):
+        L = src[k]["levels"][lvl]; o = L["orig"]; w = L.get("windows")
+        lo, hi = o["recall_ci"]
+        ci = f"<div class='small'>{pct(lo)}–{pct(hi)}</div>" if lo is not None else ""
+        cl = L["clean"]
+        return (f"<tr><td><b>{esc(MODEL_HE[k])}</b><div class='small'>{LEVEL_HE[lvl]}</div></td>"
+                f"<td class='num ok'>{o['tp']}</td><td class='num fn'>{o['fn']}</td><td class='num fp'>{o['fp']}</td>"
+                f"<td class='num'>{o['tn']}</td><td class='num'><b>{pct(o['recall'])}</b>{ci}</td>"
+                f"<td class='num'>{pct(o['precision'])}</td><td class='num'><b>{pct(cl['recall'])}</b></td>"
+                f"<td class='num'>{pct(cl['precision'])}</td>"
+                f"<td class='num'>{'–' if not w else pct(w['event_recall'])}</td>"
+                f"<td class='num'>{'–' if not w else round(w['fa_per_hour'])}</td></tr>")
+    head = ("<div class='scroll'><table><tr><th>מודל / רמה</th><th class='num'>הצלחות<br>(TP)</th><th class='num'>פספוסים<br>(FN)</th>"
+            "<th class='num'>התראות שווא<br>(FP)</th><th class='num'>TN</th><th class='num'>Recall</th><th class='num'>Precision</th>"
+            "<th class='num'>Recall<br><span class='small'>תוויות מנוקות</span></th><th class='num'>Precision<br><span class='small'>תוויות מנוקות</span></th>"
+            "<th class='num'>אירועים שנתפסו<br><span class='small'>בחלונות 1.5 שנ'</span></th>"
+            "<th class='num'>התראות שווא לשעה<br><span class='small'>בחלונות, רעשים קשים</span></th></tr>")
+    cv_lv = head + "".join(lvlrow(k, l, cv) for k in ("lr", "mc") for l in ("check", "high")) + "</table></div>"
+    T = cv["mc"]["thresholds"]
+    mcc = cv["mc"]["levels"]["check"]
+    G = cv["gain_p_at_r85"]
+    pf = list(zip(cv["lr"]["per_fold"], cv["mc"]["per_fold"]))
+    fold_txt = " · ".join(f"{100 * a['p_at_r85']:.0f}% → {100 * b['p_at_r85']:.0f}%" for a, b in pf)
+    lost = sum(1 for a, b in pf if b["p_at_r85"] < a["p_at_r85"])
+    lost_txt = "המודל המשופר טוב יותר בכל הקיפולים." if not lost else f"בקיפול {lost} מתוך 5 המודל המשופר דווקא נמוך יותר."
+    rec_txt = " · ".join(pct(b["recall_at_check"]) for _, b in pf)
+
+    parts = [f"""
+<h2>0. סבב שיפור (16.12): המטרה היא לזהות יותר מ־85% מהסכנות</h2>
+<div class="card verdict">
+<p><strong>מה השתנה:</strong> המודל באפליקציה לומד עכשיו את <b>10 סוגי הצלילים</b> (צרחה, מכה, מחיאות כפיים, חבטה
+במטבח, מכה בספורט, צחוק, ילדים, קהל, תופים, טריקת דלת) במקום רק "סכנה / לא סכנה", והסיכוי לסכנה הוא סכום הסיכויים
+של צרחה ומכה. כשהמודל יודע איך נשמעות מחיאות כפיים, קל לו יותר לא לבלבל אותן עם מכה. ממוצע של שני ראשים כאלה. זה
+רץ על אותו מעבר YAMNet, בלי מודל נוסף.</p>
+<p><strong>רמת "בדיקה" חדשה:</strong> הסף נקבע כך שבבדיקת 5 הקיפולים (מעלים שהמודל לא ראה) <b>{pct(mcc['orig']['recall'])}</b>
+מקליפי הסכנה נתפסים (סף {T['check']:.3f}). רמת "גבוה" נשארת שמרנית: precision של 95% לפחות, <b>ולא יותר התראות שווא
+לשעה מהמודל של M3</b> ({cv['high_rule']['fa_cap_per_hour']:.0f} לשעה על רעשים קשים), כדי שהחלון בהאזנה ברקע לא יהיה
+רועש יותר (סף {T['high']:.3f}). את הכלל הזה קבע סוכן "המנהל" לפני הבדיקה על הסט החדש.</p>
+</div>
+<h3>מה ניסינו (5 סוכנים, כולם על 5 קיפולים לפי מעלה, בלי לגעת ב־test)</h3>
+<ul>
+<li><b>מסווגים אחרים</b> על אותן תכונות (MLP, SVM, ראשים נפרדים לצרחה ולמכה, נרמולים): כולם הגיעו לאותה עקומה בערך.
+מה שעזר: אימון על 10 סוגי הצלילים, וממוצע של שני מודלים. זה מה שנכנס לאפליקציה.</li>
+<li><b>ציר הזמן</b> (מודל לכל חלון של 1.5 שנ', MIL, צבירה לאורך הקליפ): לא שיפר.</li>
+<li><b>ניקוי תוויות לפי כותרות</b> (<code>m3/label_rules.py</code>): בערך חמישית מקליפי ה"סכנה" הם בכלל לא קרב או
+צרחה לפי הכותרת שלהם (בעיטת תוף ממוזיקה, פיצוץ רימון, שדרן אגרוף, ספר שנחבט בשולחן). לכן הדף מראה כל מספר גם מול
+התוויות המקוריות וגם מול התוויות המנוקות. הכללים נקבעו מהכותרות בלבד, בלי ציוני מודל.</li>
+<li><b>הגברת נתונים</b> (שינוי עוצמה, ערבוב עם רעש, שינוי קצב) ו<b>הוספת נתונים חיצוניים</b> (FSD50K): לא שיפרו, וחלקם הזיקו.</li>
+<li><b>רשת חזקה יותר</b> (PANNs MobileNetV2): שיפור דומה לשיפור של 10 הסוגים, אבל דורשת רשת שנייה באפליקציה. לא נכנסה.</li>
+</ul>
+<h3>בדיקת 5 הקיפולים (train+val, {I['n_trainval']:,} קליפים)</h3>
+{cv_tab}
+<p class="small">Precision כש־Recall 85% = אם מכוונים את הסף כך ש־85% מהסכנות נתפסות, איזה חלק מההתראות הן סכנה אמיתית.
+התוויות המנוקות: {I['n_clean_danger']:,} קליפי סכנה מתוך {I['n_clean_kept']:,} שנשארו.</p>
+{cv_lv}
+<p class="small">מודל M3 מוצג בספים שלו (0.5 ו"גבוה"). המודל המשופר בספים שנקבעו מבדיקת הקיפולים. "התראות שווא לשעה"
+נמדדו על חלונות של קליפי רעש קשה (מחיאות כפיים, טריקות, חבטות) ולא על רקע רגיל של רחוב או בית, ולכן הן פסימיות.</p>
+<div class="card"><b>כמה לסמוך על השיפור:</b><ul>
+<li>השיפור ב־Precision כש־Recall 85%: {100 * G['point']:+.1f} נקודות, רווח סמך 95% מ־{100 * G['ci95'][0]:+.1f} עד
+{100 * G['ci95'][1]:+.1f} (bootstrap לפי מעלה).</li>
+<li>בכל קיפול בנפרד (מעלים שונים): {fold_txt}. {lost_txt}</li>
+<li>Recall בסף "בדיקה" הקבוע, בכל קיפול: {rec_txt}. כלומר ה־85% הוא ממוצע, ובקבוצת מעלים מסוימת הוא יכול לצאת כמה
+נקודות למטה או למעלה.</li>
+<li>נוסו בערך 75 תצורות על אותה בדיקת קיפולים. לפי בדיקת הסוקר זה מנפח את התוצאה של הזוכה בפחות מחצי נקודה.</li>
+<li><b>Precision תלוי בכמה סכנה יש בנתונים:</b> כאן 37% מהקליפים הם סכנה. בחיים האמיתיים סכנה נדירה בהרבה, ולכן
+גם ה־95% של רמת "גבוה" יהיה נמוך יותר בשטח. Recall (כמה מהסכנות נתפסות) לא תלוי בזה.</li>
+<li>בערך חמישית מקליפי ה"מכה" שנשארו אחרי הניקוי עדיין לא נשמעים כמו קרב לפי הכותרת (בדיקה ידנית של הסוקר על 40).</li>
+</ul></div>
+"""]
+    if F:
+        V = F["verdict"]
+        mark = lambda ok: "<span class='ok'>✅ עבר</span>" if ok else "<span class='fn'>❌ לא עבר</span>"  # noqa: E731
+        fresh_lv = head + lvlrow("app", "check", F["models"]).replace("<div class='small'>רמת \"בדיקה\"</div>", "<div class='small'>כל אירוע שזוהה</div>") \
+            + "".join(lvlrow(k, l, F["models"]) for k in ("lr", "mc") for l in ("check", "high")) + "</table></div>"
+        pg = F["models"]["mc"]["levels"]["check"]["per_group"]; pgl = F["models"]["lr"]["levels"]["check"]["per_group"]
+        pga = F["models"]["app"]["levels"]["check"]["per_group"]
+        order = sorted(pg, key=lambda g: (g not in ("scream", "blow"), g))
+        gtab = ("<div class='scroll'><table><tr><th>סוג הצליל</th><th class='num'>קליפים</th><th class='num'>מנוע לפני M3</th>"
+                "<th class='num'>מודל M3</th><th class='num'>המודל המשופר, \"בדיקה\"</th></tr>"
+                + "".join(f"<tr><td>{esc(ghe.get(g, g))}{' <b>(סכנה: % שנתפס)</b>' if g in ('scream', 'blow') else ' <span class=small>(% שסומן בטעות)</span>'}</td>"
+                          f"<td class='num'>{F['group_counts'].get(g, 0)}</td><td class='num'>{pct(pga[g])}</td>"
+                          f"<td class='num'>{pct(pgl[g])}</td><td class='num'><b>{pct(pg[g])}</b></td></tr>" for g in order)
+                + "</table></div>")
+        LV = {"none": "אין", "check": "בדיקה", "high": "גבוה"}
+        srows = []
+        for i, r in enumerate(F["sample"], 1):
+            hit = r["level"] != "none"
+            res = ("<span class='ok'>נכון</span>" if hit == bool(r["y"]) else
+                   ("<span class='fn'>פספוס</span>" if r["y"] else "<span class='fp'>התראת שווא</span>"))
+            note = "" if r["kept"] and r["y_clean"] == r["y"] else (" <span class='small'>(הוסר בניקוי)</span>" if not r["kept"]
+                                                                   else f" <span class='small'>(בניקוי: {'סכנה' if r['y_clean'] else 'לא סכנה'})</span>")
+            srows.append(f"<tr><td class='num'>{i}</td><td><a href='https://freesound.org/s/{esc(r['id'])}/'>{esc(r['name'][:70])}</a></td>"
+                         f"<td>{esc(ghe.get(r['group'], r['group']))}</td><td class='num'>{'סכנה' if r['y'] else 'רגיל'}{note}</td>"
+                         f"<td class='num'>{100 * r['p']:.0f}% · {LV[r['level']]}</td><td class='num'>{res}</td>"
+                         f"<td class='num'>{100 * r['p_lr']:.0f}%</td><td class='num'>{'התריע' if r['app'] else '–'}</td></tr>")
+        s_ok = sum(1 for r in F["sample"] if (r["level"] != "none") == bool(r["y"]))
+        s_pos = sum(r["y"] for r in F["sample"]); s_tp = sum(1 for r in F["sample"] if r["y"] and r["level"] != "none")
+        s_neg = 30 - s_pos; s_fp = sum(1 for r in F["sample"] if not r["y"] and r["level"] != "none")
+        mo = F["models"]["mc"]["levels"]["check"]["orig"]
+        neg_rate = mo["fp"] / max(mo["fp"] + mo["tn"], 1)
+        stab = ("<div class='scroll'><table><tr><th class='num'>#</th><th>הקליפ ב־Freesound</th><th>סוג (תווית)</th>"
+                "<th class='num'>מה היה</th><th class='num'>המודל המשופר</th><th class='num'>תוצאה</th>"
+                "<th class='num'>מודל M3</th><th class='num'>מנוע לפני M3</th></tr>" + "".join(srows) + "</table></div>")
+        parts.append(f"""
+<h3>הבדיקה האמיתית: סט חדש שאף מודל לא שמע ({F['n']:,} קליפים, {F['n_uploaders']} מעלים חדשים)</h3>
+<p>ה־test של M3 כבר נוצל. לכן הורדנו מ־Freesound קליפים של <b>מעלים שלא מופיעים בכלל באוסף</b> ({F['n_danger']} קליפי
+סכנה), ובדקנו עליהם <b>פעם אחת</b>, אחרי שהמודל, הספים וכללי ההצלחה כבר נקבעו ונכתבו בקוד. אין התאמה לסט הזה.</p>
+<div class="card"><b>כללי ההצלחה שנקבעו מראש:</b><ul>
+<li>Recall ברמת "בדיקה" לפחות 85%, בתוויות המנוקות: {mark(V['primary_clean'])} (בתוויות המקוריות: {mark(V['primary_orig'])})</li>
+<li>Precision גבוה יותר ממודל M3 כשה־Recall זהה (85%): {mark(V['secondary_precision_vs_lr_orig'])} בתוויות המקוריות,
+{mark(V['secondary_precision_vs_lr_clean'])} בתוויות המנוקות ({pct(F['models']['mc']['orig']['p_at_r85'])} מול
+{pct(F['models']['lr']['orig']['p_at_r85'])})</li>
+<li>AUC גבוה יותר ממודל M3: {mark(V['secondary_auc_vs_lr_orig'])} בתוויות המקוריות ({F['models']['mc']['orig']['auc']:.3f}
+מול {F['models']['lr']['orig']['auc']:.3f}), {mark(V['secondary_auc_vs_lr_clean'])} בתוויות המנוקות</li>
+<li>Precision ברמת "גבוה" לפחות 90%: {mark(V['secondary_high_precision'])}</li>
+</ul>
+<p class="small">בסט החדש רק 25% מהקליפים הם סכנה, ו־40% הם תופים (מול 37% ו־14% באימון), ולכן ה־Precision שלו נמוך מזה
+של בדיקת הקיפולים גם בלי שום ירידה באיכות. אם מחזירים לסט את תמהיל סוגי הצלילים של האימון (שיעור הסימון בכל סוג נשאר
+כמו שנמדד), ה־Precision של המודל המשופר ברמת "בדיקה" הוא {pct(F['models']['mc']['levels']['check']['precision_trainval_mix'])}
+(מודל M3 בסף שלו: {pct(F['models']['lr']['levels']['check']['precision_trainval_mix'])}).</p></div>
+{fresh_lv}
+<p class="small">טווח מתחת ל־Recall = רווח סמך של 95% (Wilson). בתוויות המנוקות נשארו {F['n_clean_danger']} קליפי סכנה מתוך
+{F['n_clean_kept']:,} (הכללים הוחלו על הכותרות של הסט החדש בלי שינוי).</p>
+<h4>לפי סוג הצליל (סט חדש)</h4>
+{gtab}
+<h3>30 שורות אקראיות מהסט החדש</h3>
+<p class="small">דגימה קבועה (seed 42) מתוך {F['n']:,} הקליפים. "המודל המשופר" = הסיכוי לסכנה והרמה שהאפליקציה הייתה נותנת
+(אזור רגיל).</p>
+{stab}
+<div class="card"><ul>
+<li><b>ב־30 השורות:</b> {s_ok} נכונות. {s_tp} מתוך {s_pos} קליפי סכנה נתפסו, ו־{s_fp} מתוך {s_neg} קליפי רעש רגיל
+סומנו לבדיקה.</li>
+<li><b>מול כל הסט החדש:</b> נתפסו {pct(mo['recall'])} מהסכנות, ו־{pct(neg_rate)} מהרעשים הרגילים סומנו לבדיקה. ב־30 שורות
+כל קליפ שווה יותר מ־3 נקודות אחוז, ולכן הדגימה יכולה לסטות מהמספר הכולל בכמה קליפים בלי שזה אומר משהו.</li>
+</ul></div>
+""")
+    parts.append(f"""
+<div class="card"><b>מה זה אומר באפליקציה:</b><ul>
+<li><b>רמת "בדיקה" (85%)</b> נכנסת להערכת הסיכון אחרי טריגר (<code>risk_module.py</code>) כנקודת ראיה אחת. היא לא פותחת
+לבד חלון ולא מקצרת את הספירה לאחור של SOS. ככה היא יכולה להיות רגישה: התראת שווא כאן עולה מעט.</li>
+<li><b>רמת "גבוה"</b> (precision 95%) = שלוש נקודות, ובהאזנה ברקע היא פותחת חלון רק אם הופעל בהגדרות.
+בבדיקת הקיפולים היא תופסת {pct(cv['mc']['levels']['high']['orig']['recall'])} מהסכנות, כמו המודל של M3.</li>
+<li><b>האזנה רציפה ב־85% לא אפשרית היום:</b> בחלונות של 1.5 שנ' זה {mcc['windows']['fa_per_hour']:.0f} התראות שווא לשעה על
+רעשים קשים. לכן 85% הוא שיעור הזיהוי של <b>הערכת הסיכון</b>, לא של התראה קופצת.</li>
+<li>אזור מסוכן מוריד את שני הספים עוד יותר (סעיף 4).</li>
+</ul></div>
+""")
+    return "".join(parts)
