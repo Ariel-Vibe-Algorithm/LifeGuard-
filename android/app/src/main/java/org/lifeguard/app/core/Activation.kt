@@ -80,6 +80,7 @@ object ActivationPolicy {
     /** status=null -> שגיאת רשת. */
     fun classifyCreateError(status: Int?, code: String?): CreateFailure = when {
         status == null -> CreateFailure.Retry
+        code == "no_token" -> CreateFailure.Retry          // טוקן לא נקרא כרגע (Keystore) - לא דחייה של השרת
         status == 422 && code == "low_confidence" -> CreateFailure.LowConfidence
         status >= 500 || status == 429 || status == 408 || status == 401 -> CreateFailure.Retry
         else -> CreateFailure.Rejected(status, code ?: "http_$status")

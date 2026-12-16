@@ -413,7 +413,10 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val r = withContext(Dispatchers.IO) { runCatching { LG.api().inbox() } }
             r.onSuccess { inbox = it; LG.connectivity.onSuccess(LG.nowSec()) }
-            r.exceptionOrNull()?.let { if (it is ApiException && it.isAuth) { FcmManager.onLogout(); LG.store.clearSession(); openLogin() } }
+            r.exceptionOrNull()?.let { if (it is ApiException && it.isAuth) {
+                withContext(Dispatchers.IO) { IncidentManager.onSessionLost(this@MainActivity) }
+                FcmManager.onLogout(); LG.store.clearSession(keepPendingSos = true); openLogin()
+            } }
             renderInbox()
         }
     }

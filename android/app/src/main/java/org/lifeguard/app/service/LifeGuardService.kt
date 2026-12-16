@@ -82,7 +82,7 @@ class LifeGuardService : Service() {
         // לשירות לקבל את סוג ה-microphone. ננסה מיד (בלי להמתין לניסיון החוזר).
         hazardRetryAt = 0L
         startInForeground(keepMic = (micForeground && (audio.isRecording || hazard.isRunning)) || hazardWanted())
-        if (!LG.store.isLoggedIn) { stopSelf(); return START_NOT_STICKY }
+        if (!LG.store.isLoggedIn) { IncidentManager.onSessionLost(this); stopSelf(); return START_NOT_STICKY }
         if (intent?.action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
         if (!started) {
             started = true
@@ -260,7 +260,7 @@ class LifeGuardService : Service() {
     private suspend fun pollLoop() {
         var backoff = 1L
         while (scope.isActive) {
-            if (!LG.store.isLoggedIn) { stopSelf(); return }
+            if (!LG.store.isLoggedIn) { IncidentManager.onSessionLost(this); stopSelf(); return }
             try {
                 val api = LG.api()
                 // התקנה חדשה / התחברות: לא "משחזרים" היסטוריה - רק מה שעוד לא התקבל באף מכשיר
@@ -365,8 +365,10 @@ class LifeGuardService : Service() {
     }
 
     private fun onAuthLost() {
+        // 401 בזמן SOS (למשל הסיסמה הוחלפה ממכשיר אחר) לא מבטל אותו: SMS ישיר עכשיו, וה-SOS נשמר לשליחה אחרי התחברות
+        IncidentManager.onSessionLost(this)
         FcmManager.onLogout()
-        LG.store.clearSession()
+        LG.store.clearSession(keepPendingSos = true)
         LG.emit(UiEvent.LoggedOut)
         stopSelf()
     }

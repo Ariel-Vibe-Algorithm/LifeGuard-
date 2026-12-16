@@ -20,6 +20,7 @@ import org.lifeguard.app.wearlink.WearProtocol.PhoneState
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * ה-SOS של המשתמש/ת (בעל/ת האירוע):
@@ -35,6 +36,8 @@ object IncidentManager {
     private var lastLocationFixTime = 0.0
     /** processOutbox רץ גם מהשירות וגם מיד כשמגיע SOS מהשעון - לא במקביל (SMS כפול) */
     private val outboxBusy = AtomicBoolean(false)
+    /** client_id של בקשת יצירה שנמצאת עכשיו בדרך לשרת: ביטול באמצע חייב לסגור את מה שאולי נפתח */
+    private val createInFlight = AtomicReference<String?>(null)
 
     val isActive get() = LG.store.activeIncidentId != null || LG.store.pendingSos != null
     val activeMode: String? get() = LG.store.pendingSos?.mode ?: LG.store.activeIncidentMode
@@ -93,9 +96,30 @@ object IncidentManager {
         val now = LG.nowSec()
         if (NoSignalPolicy.shouldAttemptCreate(p, now)) {
             try {
-                val v = LG.api().createIncident(p.clientId, p.mode, emergencyType = "unknown", severity = "high",
-                    location = p.location ?: LG.lastFix, risk = p.risk(), escortId = p.escortId, trigger = p.trigger)
+                createInFlight.set(p.clientId)
+                val v = try {
+                    LG.api().createIncident(p.clientId, p.mode, emergencyType = "unknown", severity = "high",
+                        location = p.location ?: LG.lastFix, risk = p.risk(), escortId = p.escortId, trigger = p.trigger)
+                } finally {
+                    createInFlight.set(null)
+                }
                 LG.connectivity.onSuccess(LG.nowSec())
+                var cancelledMeanwhile = false
+                synchronized(lock) {
+                    if (LG.store.pendingSos?.clientId != p.clientId) {
+                        // "אני בטוח/ה" נלחץ בזמן שהבקשה הייתה בדרך, והשרת כן פתח את האירוע: סוגרים אותו לפי המזהה,
+                        // אחרת הוא נשאר פתוח אצל אנשי הקשר בלי שום סגירה
+                        val ref = LG.store.pendingResolveId
+                        if (ref == null || ref.startsWith("client:" + p.clientId + "|")) LG.store.pendingResolveId = v.id
+                        cancelledMeanwhile = true
+                    }
+                }
+                if (cancelledMeanwhile) {
+                    if (LG.store.pendingResolveId == v.id) processPendingResolve()
+                    else try { LG.api().setIncidentStatus(v.id, LG.store.pendingResolveStatus) } catch (_: Exception) { }
+                    Evidence.record("sos_closed_after_cancel", JSONObject().put("incident_id", v.id))
+                    return
+                }
                 synchronized(lock) {
                     if (LG.store.pendingSos?.clientId != p.clientId) return     // בוטל בינתיים ("אני בטוח/ה")
                     LG.store.activeIncidentId = v.id
@@ -158,11 +182,13 @@ object IncidentManager {
         LG.emit(UiEvent.StateChanged)
     }
 
-    private fun maybeSendSms(ctx: Context) {
+    /** serverReachable=false: אין דרך לשרת (ההתחברות אבדה) - המדיניות מתנהגת כמו "אין רשת" ושולחת SMS מיד. */
+    private fun maybeSendSms(ctx: Context, serverReachable: Boolean = true) {
         val p = LG.store.pendingSos ?: return
         val numbers = LG.store.emergencyNumbers
         val now = LG.nowSec()
-        if (!NoSignalPolicy.shouldSendSms(p, now, LG.networkAvailable(ctx), numbers.isNotEmpty(), SmsSender.hasPermission(ctx))) return
+        val network = serverReachable && LG.networkAvailable(ctx)
+        if (!NoSignalPolicy.shouldSendSms(p, now, network, numbers.isNotEmpty(), SmsSender.hasPermission(ctx))) return
         val name = LG.store.displayName ?: LG.store.username ?: ""
         val text = SmsComposer.help(name, LG.lastFix ?: p.location, System.currentTimeMillis())
         mutatePending { it.copy(smsState = SmsState.SENDING, smsAttempts = it.smsAttempts + 1, lastSmsAt = now) }
@@ -176,6 +202,26 @@ object IncidentManager {
             JSONObject().put("channel", "sms").put("sms_submitted", sent).put("trigger", p.trigger).put("mode", p.mode)
                 .put("client_id", p.clientId), deviceTs = p.createdAt)
         LG.emit(UiEvent.StateChanged)
+    }
+
+    /**
+     * ההתחברות אבדה (401 / הטוקן לא נקרא) בזמן שיש SOS בתור. הדרך לשרת סגורה עד התחברות מחדש, ולכן גיבוי ה-SMS
+     * לאנשי הקשר יוצא עכשיו. ה-SOS עצמו נשאר בתור (clearSession(keepPendingSos = true)) ויישלח אחרי התחברות.
+     */
+    fun onSessionLost(ctx: Context) {
+        val p = LG.store.pendingSos ?: return
+        // לא במקביל ל-processOutbox (SMS כפול): ממתינים קצרות אם הוא רץ עכשיו
+        var acquired = false
+        for (i in 0 until 20) {
+            if (outboxBusy.compareAndSet(false, true)) { acquired = true; break }
+            Thread.sleep(100)
+        }
+        try {
+            Evidence.record("sos_session_lost", JSONObject().put("client_id", p.clientId))
+            maybeSendSms(ctx, serverReachable = false)
+        } finally {
+            if (acquired) outboxBusy.set(false)
+        }
     }
 
     /** כל שנייה מהשירות: מיקום חי לאירוע פעיל כל 15 שנ'. */
@@ -212,7 +258,8 @@ object IncidentManager {
             LG.store.pendingSos = null
             // SOS שעוד לא הגיע לשרת: אולי הגיע ותשובתו אבדה - סוגרים לפי client_id בניסיון הבא
             if (id != null) LG.store.pendingResolveId = id
-            else if (pending != null && pending.attempts > 0) LG.store.pendingResolveId = "client:" + pending.clientId +
+            else if (pending != null && (pending.attempts > 0 || createInFlight.get() == pending.clientId))
+                LG.store.pendingResolveId = "client:" + pending.clientId +
                 "|" + pending.mode + "|" + pending.trigger + "|" + (pending.confidence ?: "")
             LG.store.activeIncidentId = null
             LG.store.activeIncidentMode = null

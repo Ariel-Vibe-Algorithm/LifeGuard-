@@ -243,10 +243,14 @@ class SecureStore(context: Context) {
         get() = prefs.getBoolean("battery_prompt_shown", false)
         set(v) = prefs.edit().putBoolean("battery_prompt_shown", v).apply()
 
-    /** התנתקות: מוחק טוקן ומצב אירועים. מספרי ה-SMS וההגדרות נשמרים. */
-    fun clearSession() {
+    /**
+     * התנתקות: מוחק טוקן ומצב אירועים. מספרי ה-SMS וההגדרות נשמרים.
+     * keepPendingSos: כשההתחברות אבדה (401) ולא המשתמש/ת התנתק/ה - SOS שממתין לשליחה לא נמחק.
+     * הוא יישלח לשרת אחרי התחברות מחדש (אותו client_id), וה-SMS הישיר כבר יצא (IncidentManager.onSessionLost).
+     */
+    fun clearSession(keepPendingSos: Boolean = false) {
         token = null
-        pendingSos = null
+        if (!keepPendingSos) pendingSos = null
         prefs.edit().remove("username").remove("display_name").remove("last_notification_id")
             .remove("active_incident_id").remove("active_incident_mode").remove("pending_resolve_id")
             .remove("support_incident_id").remove("requested_helper_kinds")

@@ -17,7 +17,12 @@ import java.util.concurrent.TimeUnit
 class ApiException(val status: Int, val code: String, message: String) : Exception(message) {
     val isAuth get() = status == 401
     /** שווה לנסות שוב (שרת עמוס/נפל) - לעומת בקשה שגויה שלא תצליח לעולם */
-    val isRetryable get() = status >= 500 || status == 429 || status == 408
+    val isRetryable get() = status >= 500 || status == 429 || status == 408 || code == NO_TOKEN
+
+    companion object {
+        /** אין טוקן מקומי (או שה-Keystore לא הצליח לפענח אותו כרגע). זה לא 401 מהשרת: לא מתנתקים ולא מוחקים מצב. */
+        const val NO_TOKEN = "no_token"
+    }
 }
 
 /**
@@ -387,7 +392,7 @@ class ApiClient(
         }
         val req = Request.Builder().url(url).method(method, rb).header("Accept", "application/json")
         if (auth) {
-            val t = tokenProvider() ?: throw ApiException(401, "no_token", "נדרשת התחברות")
+            val t = tokenProvider() ?: throw ApiException(0, ApiException.NO_TOKEN, "נדרשת התחברות")
             req.header("Authorization", "Bearer $t")
         }
         client.newCall(req.build()).execute().use { resp -> return handle(resp) }
