@@ -544,6 +544,21 @@ def improve_section(I, GROUP_HE):
         s_neg = 30 - s_pos; s_fp = sum(1 for r in F["sample"] if not r["y"] and r["level"] != "none")
         mo = F["models"]["mc"]["levels"]["check"]["orig"]
         neg_rate = mo["fp"] / max(mo["fp"] + mo["tn"], 1)
+        mcl = F["models"]["mc"]["levels"]["check"]["clean"]
+        lo, hi = mcl["recall_ci"]
+        beats = V["secondary_precision_vs_lr_orig"] and V["secondary_auc_vs_lr_orig"]
+        if V["primary_clean"]:
+            outcome = (f"<strong>המטרה הושגה:</strong> {pct(mcl['recall'])} מהסכנות נתפסו ברמת \"בדיקה\" "
+                       f"(רווח סמך {pct(lo)}–{pct(hi)}).")
+        elif beats:
+            outcome = (f"<strong>המטרה לא הושגה בבדיקה הזו, בפער קטן:</strong> {pct(mcl['recall'])} מהסכנות נתפסו ברמת "
+                       f"\"בדיקה\" (רווח סמך {pct(lo)}–{pct(hi)}; בתוויות המקוריות {pct(mo['recall'])}), מול יעד של 85%. "
+                       "לפי הכלל שנקבע מראש לא הזזנו את הסף אחרי שראינו את התוצאה. המודל המשופר עדיין טוב יותר ממודל M3 "
+                       "על אותם קליפים (Precision ו־AUC), ולכן הוא זה שנכנס לאפליקציה, עם המספר האמיתי ובלי טענה של \"מעל 85%\". "
+                       "הסט החדש נוצל: שינוי סף נוסף יחייב סט חדש נוסף.")
+        else:
+            outcome = ("<strong>המטרה לא הושגה, והמודל המשופר לא עדיף על מודל M3 בסט החדש:</strong> לפי הכלל שנקבע מראש "
+                       "חוזרים למודל M3.")
         stab = ("<div class='scroll'><table><tr><th class='num'>#</th><th>הקליפ ב־Freesound</th><th>סוג (תווית)</th>"
                 "<th class='num'>מה היה</th><th class='num'>המודל המשופר</th><th class='num'>תוצאה</th>"
                 "<th class='num'>מודל M3</th><th class='num'>מנוע לפני M3</th></tr>" + "".join(srows) + "</table></div>")
@@ -551,6 +566,7 @@ def improve_section(I, GROUP_HE):
 <h3>הבדיקה האמיתית: סט חדש שאף מודל לא שמע ({F['n']:,} קליפים, {F['n_uploaders']} מעלים חדשים)</h3>
 <p>ה־test של M3 כבר נוצל. לכן הורדנו מ־Freesound קליפים של <b>מעלים שלא מופיעים בכלל באוסף</b> ({F['n_danger']} קליפי
 סכנה), ובדקנו עליהם <b>פעם אחת</b>, אחרי שהמודל, הספים וכללי ההצלחה כבר נקבעו ונכתבו בקוד. אין התאמה לסט הזה.</p>
+<div class="card verdict"><p>{outcome}</p></div>
 <div class="card"><b>כללי ההצלחה שנקבעו מראש:</b><ul>
 <li>Recall ברמת "בדיקה" לפחות 85%, בתוויות המנוקות: {mark(V['primary_clean'])} (בתוויות המקוריות: {mark(V['primary_orig'])})</li>
 <li>Precision גבוה יותר ממודל M3 כשה־Recall זהה (85%): {mark(V['secondary_precision_vs_lr_orig'])} בתוויות המקוריות,
