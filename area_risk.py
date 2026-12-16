@@ -13,6 +13,7 @@ Rules (the evaluation is on docs/index.html):
   sensitive than the base (sound_danger clamps the ratio at 1.0 from below).
 - The last value is cached for the continuous listener (hazard_monitor), which has no location of its own.
 """
+import math
 import threading
 import time
 
@@ -41,15 +42,16 @@ def ratio_at(location, grid=None, now=None):
         return None
     g = grid if grid is not None else _grid()
     if g is None:
+        set_current(None, now=now)              # no area data where the user is now -> forget the old area
         return None
     try:
         a = g.area_context(float(location["lat"]), float(location["lon"]))
+        r = (a or {}).get("eb_ratio")
+        r = None if r is None else float(r)
     except Exception:  # noqa: BLE001
-        return None
-    r = (a or {}).get("eb_ratio")
-    if r is None:
-        return None
-    r = float(r)
+        r = None
+    if r is not None and not math.isfinite(r):
+        r = None                                # bad data = unknown, not "safe" and not "detection off"
     set_current(r, now=now)
     return r
 

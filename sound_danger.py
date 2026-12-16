@@ -29,12 +29,13 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(HERE, "models", "sound_danger.npz")
 WIN = 24000                    # 1.5 s at 16 kHz (the app's runtime window) for the loudness feature
-MIN_SAMPLES = 15600            # one YAMNet frame (0.975 s); shorter input is padded, as in training
 RATIO_CAP = 3.0
 TIER_LIMITS = ((2.0, "high"), (1.5, "elevated"))
 TIER_HE = {"unknown": "אין נתוני אזור", "normal": "אזור רגיל", "elevated": "אזור עם פשיעה גבוהה מהחציון",
            "high": "אזור עם פשיעה פי 2 ומעלה מהחציון העירוני"}
-POINTS = {"none": 0, "check": 2, "high": 3}
+# "check" = 1: even with loud noise (1) it stays below RISK_THRESHOLD_MEDIUM (3), so the more sensitive level never
+# shortens the SOS countdown on its own (one microphone). "high" (>= 95% precision on val) = 3, like a high audio event.
+POINTS = {"none": 0, "check": 1, "high": 3}
 
 _STATE = {"loaded": False, "model": None, "info": None, "error": None}
 
@@ -50,7 +51,7 @@ def _sigmoid(z):
 
 
 def area_tier(ratio):
-    if ratio is None:
+    if ratio is None or not math.isfinite(float(ratio)):
         return "unknown"
     for lim, name in TIER_LIMITS:
         if ratio >= lim:
@@ -62,7 +63,10 @@ def area_shift(ratio):
     """How much the decision logit moves down in this area (0 for unknown / at or below the city median)."""
     if ratio is None:
         return 0.0
-    return math.log(min(max(float(ratio), 1.0), RATIO_CAP))
+    r = float(ratio)
+    if not math.isfinite(r):                    # NaN / inf from bad data = unknown, never "detection off"
+        return 0.0
+    return math.log(min(max(r, 1.0), RATIO_CAP))
 
 
 def threshold(base, ratio):
@@ -141,6 +145,7 @@ def assess(emb, x16, area_ratio=None):
     if level != "none":
         reasons.append(f"המודל הקולי זיהה צליל שדומה לצרחה או למכה (ציון {p:.0%}, סף באזור הזה {t:.0%}). "
                        "צחוק, קהל וספורט נשמעים לפעמים דומה - זה לא אישור לסכנה")
+    area_ratio = area_ratio if tier != "unknown" else None
     if tier in ("elevated", "high"):
         reasons.append(f"{TIER_HE[tier]} (פי {area_ratio:.1f} מהחציון): הרגישות לזיהוי קולי הוגברה")
     return {"model": info.get("version"), "probability": round(p, 4), "threshold": round(t, 4),

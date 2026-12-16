@@ -87,7 +87,7 @@ def test_same_sound_detected_only_in_riskier_area(tmp_path, monkeypatch):
     risky = SD.assess(e, x, area_ratio=2.0)               # threshold 1/3
     assert normal["probability"] == pytest.approx(0.4, abs=1e-3)
     assert not normal["detected"] and normal["level"] == "none" and normal["points"] == 0
-    assert risky["detected"] and risky["level"] == "check" and risky["points"] == 2
+    assert risky["detected"] and risky["level"] == "check" and risky["points"] == 1
     assert risky["area_tier"] == "high" and any("הרגישות" in r for r in risky["reasons"])
 
 
@@ -165,3 +165,39 @@ def test_sound_model_alone_in_risky_area_is_medium_never_auto_sos():
     assert res["level"] == "MEDIUM" and not res["automatic_sos_eligible"]
     assert res["independent_sources"] == ["acoustic_anomaly"]
     assert any("צרחה או למכה" in r for r in res["reasons"])
+
+
+def test_bad_area_data_is_unknown_not_detection_off():
+    for bad in (float("nan"), float("inf"), float("-inf")):
+        assert SD.threshold(0.5, bad) == pytest.approx(0.5)
+        assert SD.area_tier(bad) == "unknown"
+
+
+def test_area_lookup_clears_old_area_and_rejects_nan():
+    area_risk.ratio_at({"lat": 32.0, "lon": 34.8}, grid=_Grid(2.5), now=1000.0)
+    assert area_risk.ratio_at({"lat": 31.0, "lon": 34.7}, grid=_Grid(None), now=1010.0) is None
+    assert area_risk.current_ratio(now=1011.0) is None                # moved to an area without data
+    assert area_risk.ratio_at({"lat": 32.0, "lon": 34.8}, grid=_Grid(float("nan")), now=1020.0) is None
+
+
+def _assess_with(sd, rms):
+    from unittest import mock
+    import risk_module
+    import sensor_module
+    report = {"engine": "audio_intel_v1", "model_version": "hazard_audio_v1", "quality": {"status": "ok"},
+              "events": [], "suspected_unvalidated": [], "top": [], "distress": None, "sound_danger": sd,
+              "danger_probability": None}
+    sensor_module.clear_sensor_signals()
+    with mock.patch.object(risk_module, "record_audio", lambda *a, **k: (np.full(32000, rms, np.float32), 16000)), \
+         mock.patch.object(risk_module, "analyze_audio_events", return_value=report), \
+         mock.patch.object(risk_module, "classify_distress_audio", return_value=None), \
+         mock.patch.object(risk_module, "detect_dangerous_keywords", return_value=[]), \
+         mock.patch.object(area_risk, "ratio_at", lambda loc, **k: 3.0):
+        return risk_module.assess_risk(sensor_signals=[], location=None)
+
+
+def test_check_level_plus_loud_noise_stays_low():
+    import config
+    sd = {"detected": True, "level": "check", "points": SD.POINTS["check"], "reasons": [], "probability": 0.3}
+    res = _assess_with(sd, rms=config.LOUD_NOISE_RMS_THRESHOLD + 0.1)
+    assert res["level"] == "LOW" and not res["automatic_sos_eligible"]

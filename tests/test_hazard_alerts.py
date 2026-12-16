@@ -135,13 +135,16 @@ def test_danger_sound_model_opens_popup_and_says_area_raised_sensitivity(temp_en
     sd = {"detected": True, "level": "high", "probability": 0.85, "threshold": 0.33, "high_threshold": 0.8,
           "area_ratio": 2.4, "area_tier": "high", "model": "sound_danger_test"}
     rep = dict(_report([]), sound_danger=sd)
-    mon, shown = _monitor("dana", rep)
+    mon0, shown0 = _monitor("noa", rep)                   # default: off in the continuous listener
+    assert mon0.process(_audio()) == [] and shown0 == [] and HA.DEFAULTS["danger_sound_listen"] is False
+    mon, shown = _monitor("dana", rep, prefs=dict(HA.DEFAULTS, danger_sound_listen=True))
     out = mon.process(_audio())
     a = shown[0][1]
     assert [k for k, *_ in out] == ["new"] and a["category"] == "danger_sound" and a["severity"] == "medium"
     assert "פי 2.4" in a["explanation"] and a["meta"]["area_tier"] == "high"
     for lvl in ("none", "check"):                         # "check" is for risk assessment only, no popup
-        mon2, shown2 = _monitor("eli", dict(_report([]), sound_danger=dict(sd, detected=lvl != "none", level=lvl)))
+        mon2, shown2 = _monitor("eli", dict(_report([]), sound_danger=dict(sd, detected=lvl != "none", level=lvl)),
+                                prefs=dict(HA.DEFAULTS, danger_sound_listen=True))
         assert mon2.process(_audio()) == [] and shown2 == []
 
 
@@ -361,3 +364,12 @@ def test_shout_sequence_rule_needs_k_soft_windows(temp_env):
     for t in (0, 3, 6):
         none.process(_audio(1.5), now=float(t))
     assert shown5 == []                                                  # בלי קובץ כלל - כבוי
+
+
+def test_danger_sound_false_alarm_does_not_silence_distress_voice():
+    mgr = HA.AlertManager(clock=lambda: 1000.0)
+    kind, a = mgr.decide({"category": "danger_sound", "severity": "medium", "confidence": 0.9, "label_he": "x"})
+    mgr.close(a, "false_alarm")
+    mgr.clock = lambda: 1000.0 + HA.MIN_GAP_ANY_S + 1
+    kind2, _ = mgr.decide({"category": "distress_voice", "severity": "medium", "confidence": 0.9, "label_he": "y"})
+    assert kind == "new" and kind2 == "new"

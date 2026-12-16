@@ -32,12 +32,15 @@ MIN_GAP_ANY_S = 20
 SEVERITY_RANK = {"info": 0, "low": 1, "medium": 2, "high": 3}
 MIN_SEVERITY_OPTIONS = {"high": "רק סכנה גבוהה", "medium": "בינונית ומעלה (מומלץ)", "low": "כל זיהוי"}
 FAMILY = {"gunshot": "blast", "explosion": "blast", "fireworks": "blast", "scream": "voice",
-          "distress_voice": "voice", "danger_sound": "voice", "glass_break": "break", "impact": "break",
+          "distress_voice": "voice", "danger_sound": "danger_sound", "glass_break": "break", "impact": "break",
           "alarm": "signal", "siren": "signal"}
 FALSE_REASONS = {"music_tv": "מוזיקה / טלוויזיה", "fireworks": "זיקוקים", "horn": "צופר רכב",
                  "construction": "עבודות / בנייה", "other": "אחר"}
 RESPONSES = ("sos", "safe_place", "contacts", "call", "false_alarm", "dismiss")
-DEFAULTS = {"popups": True, "sound": True, "vibration": False, "min_severity": "medium", "language": "he"}
+# danger_sound_listen: חלון "צליל סכנה" מהמודל הקולי בהאזנה הרציפה. כבוי כברירת מחדל: שיעור השווא בחלונות של 1.5 ש'
+# בשטח עוד לא נמדד (docs/index.html). בהערכת סיכון אחרי טריגר המודל רץ תמיד.
+DEFAULTS = {"popups": True, "sound": True, "vibration": False, "min_severity": "medium", "language": "he",
+            "danger_sound_listen": False}
 _KEY = "hazard_alert_prefs"
 
 # מחרוזות ממשק - עברית (RTL) ואנגלית (LTR)
@@ -113,6 +116,7 @@ def save_prefs(username, prefs):
         raise ValueError("רמת חומרה לא מוכרת")
     if clean["language"] not in STRINGS:
         raise ValueError("שפה לא נתמכת")
+    clean["danger_sound_listen"] = bool(clean["danger_sound_listen"])
     clean["vibration"] = False                       # אין רטט ב-Windows - לא שומרים ערך שלא מתבצע
     incident_store.set_setting(username, _KEY, storage.protect_text(json.dumps(clean)))
     return clean

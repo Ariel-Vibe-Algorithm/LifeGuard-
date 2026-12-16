@@ -246,6 +246,10 @@ class SettingsWindow(tk.Toplevel):
         for var, text in ((self.hz_popups, "חלונות קופצים על סכנה שזוהתה"), (self.hz_sound, "צליל התראה")):
             tk.Checkbutton(f, text=text, variable=var, font=T.F(10), bg=T.BG, fg=T.TEXT, selectcolor=T.CARD_BG_ALT,
                            activebackground=T.BG, anchor="e").pack(fill="x", padx=20)
+        self.hz_danger_listen = tk.BooleanVar(value=prefs.get("danger_sound_listen", False))
+        tk.Checkbutton(f, text="ניסיוני: חלון על צרחה / מכה גם בהאזנה ברקע (עלול להתריע על צחוק, קהל וספורט)",
+                       variable=self.hz_danger_listen, font=T.F(10), bg=T.BG, fg=T.TEXT, selectcolor=T.CARD_BG_ALT,
+                       activebackground=T.BG, anchor="e").pack(fill="x", padx=20)
         tk.Checkbutton(f, text="רטט (לא נתמך במחשב - קיים רק בטלפונים)", state="disabled", font=T.F(10), bg=T.BG,
                        fg=T.TEXT_MUTED, anchor="e").pack(fill="x", padx=20)
         row = tk.Frame(f, bg=T.BG)
@@ -272,7 +276,8 @@ class SettingsWindow(tk.Toplevel):
         lang = {"עברית": "he", "English": "en"}[self.hz_lang.get()]
         try:
             HA.save_prefs(self.username, {"popups": bool(self.hz_popups.get()), "sound": bool(self.hz_sound.get()),
-                                          "min_severity": sev, "language": lang})
+                                          "min_severity": sev, "language": lang,
+                                          "danger_sound_listen": bool(self.hz_danger_listen.get())})
             self.hz_status.configure(text="✅ נשמר", fg=T.GREEN)
         except Exception as exc:  # noqa: BLE001
             self.hz_status.configure(text=f"❌ השמירה נכשלה: {exc}", fg=T.RED)
