@@ -1,0 +1,607 @@
+{
+ "data": {
+  "rows": 530,
+  "positives": 78,
+  "train_rows": 371,
+  "test_rows": 159,
+  "train_pos": 55,
+  "test_pos": 23,
+  "test_near_threshold": 26,
+  "seed": 42,
+  "test_size": 0.3
+ },
+ "features": [
+  "log_ratio_2023",
+  "log_ratio_2024",
+  "log_ratio_mean",
+  "log_ratio_max",
+  "ratio_change",
+  "log_pop",
+  "log_cases_2024",
+  "is_visitor_area",
+  "is_small_pop"
+ ],
+ "test": {
+  "majority": {
+   "tp": 0,
+   "fn": 23,
+   "fp": 0,
+   "tn": 136,
+   "n": 159,
+   "flagged": 0,
+   "recall": 0.0,
+   "precision": null,
+   "accuracy": 0.8553459119496856,
+   "errors_near_threshold": 5,
+   "errors_total": 23
+  },
+  "persistence": {
+   "tp": 21,
+   "fn": 2,
+   "fp": 3,
+   "tn": 133,
+   "n": 159,
+   "flagged": 24,
+   "recall": 0.9130434782608695,
+   "precision": 0.875,
+   "accuracy": 0.9685534591194969,
+   "errors_near_threshold": 5,
+   "errors_total": 5
+  },
+  "either": {
+   "tp": 22,
+   "fn": 1,
+   "fp": 7,
+   "tn": 129,
+   "n": 159,
+   "flagged": 29,
+   "recall": 0.9565217391304348,
+   "precision": 0.7586206896551724,
+   "accuracy": 0.949685534591195,
+   "errors_near_threshold": 7,
+   "errors_total": 8
+  },
+  "logreg": {
+   "tp": 22,
+   "fn": 1,
+   "fp": 6,
+   "tn": 130,
+   "n": 159,
+   "flagged": 28,
+   "recall": 0.9565217391304348,
+   "precision": 0.7857142857142857,
+   "accuracy": 0.9559748427672956,
+   "errors_near_threshold": 7,
+   "errors_total": 7
+  },
+  "tree": {
+   "tp": 21,
+   "fn": 2,
+   "fp": 4,
+   "tn": 132,
+   "n": 159,
+   "flagged": 25,
+   "recall": 0.9130434782608695,
+   "precision": 0.84,
+   "accuracy": 0.9622641509433962,
+   "errors_near_threshold": 6,
+   "errors_total": 6
+  },
+  "forest": {
+   "tp": 21,
+   "fn": 2,
+   "fp": 4,
+   "tn": 132,
+   "n": 159,
+   "flagged": 25,
+   "recall": 0.9130434782608695,
+   "precision": 0.84,
+   "accuracy": 0.9622641509433962,
+   "errors_near_threshold": 6,
+   "errors_total": 6
+  }
+ },
+ "loco": {
+  "majority": {
+   "tp": 0,
+   "fn": 78,
+   "fp": 0,
+   "tn": 452,
+   "n": 530,
+   "flagged": 0,
+   "recall": 0.0,
+   "precision": null,
+   "accuracy": 0.8528301886792453
+  },
+  "persistence": {
+   "tp": 71,
+   "fn": 7,
+   "fp": 11,
+   "tn": 441,
+   "n": 530,
+   "flagged": 82,
+   "recall": 0.9102564102564102,
+   "precision": 0.8658536585365854,
+   "accuracy": 0.9660377358490566
+  },
+  "either": {
+   "tp": 76,
+   "fn": 2,
+   "fp": 20,
+   "tn": 432,
+   "n": 530,
+   "flagged": 96,
+   "recall": 0.9743589743589743,
+   "precision": 0.7916666666666666,
+   "accuracy": 0.9584905660377359
+  },
+  "logreg": {
+   "tp": 74,
+   "fn": 4,
+   "fp": 20,
+   "tn": 432,
+   "n": 530,
+   "flagged": 94,
+   "recall": 0.9487179487179487,
+   "precision": 0.7872340425531915,
+   "accuracy": 0.9547169811320755
+  },
+  "tree": {
+   "tp": 73,
+   "fn": 5,
+   "fp": 25,
+   "tn": 427,
+   "n": 530,
+   "flagged": 98,
+   "recall": 0.9358974358974359,
+   "precision": 0.7448979591836735,
+   "accuracy": 0.9433962264150944
+  },
+  "forest": {
+   "tp": 75,
+   "fn": 3,
+   "fp": 20,
+   "tn": 432,
+   "n": 530,
+   "flagged": 95,
+   "recall": 0.9615384615384616,
+   "precision": 0.7894736842105263,
+   "accuracy": 0.9566037735849057
+  }
+ },
+ "models": {
+  "logreg": {
+   "params": {
+    "logisticregression__C": 1
+   },
+   "cv_f2_train": 0.9284914873390372,
+   "coef": {
+    "log_ratio_2023": 1.6542944669916444,
+    "log_ratio_2024": 1.7361250179052612,
+    "log_ratio_mean": 1.7340314589212849,
+    "log_ratio_max": 1.9087699056819376,
+    "ratio_change": 0.3287650213276306,
+    "log_pop": -0.2038776829001276,
+    "log_cases_2024": -0.5054850271378921,
+    "is_visitor_area": -0.14902715532352603,
+    "is_small_pop": 0.03253819513840517
+   }
+  },
+  "tree": {
+   "params": {
+    "max_depth": 1,
+    "min_samples_leaf": 1
+   },
+   "cv_f2_train": 0.9368792744573298,
+   "text": "|--- log_ratio_max <= 0.731\n|   |--- class: 0\n|--- log_ratio_max >  0.731\n|   |--- class: 1\n",
+   "depth": 1,
+   "root_feature": "log_ratio_max",
+   "root_threshold": 0.7306823432445526
+  },
+  "forest": {
+   "params": {
+    "max_depth": 3,
+    "max_features": 0.5,
+    "min_samples_leaf": 10
+   },
+   "cv_f2_train": 0.9315162907268171,
+   "importance": {
+    "log_ratio_2023": 0.10226049860866399,
+    "log_ratio_2024": 0.21503817338758666,
+    "log_ratio_mean": 0.290846131133913,
+    "log_ratio_max": 0.37616235572940726,
+    "ratio_change": 0.0004975538410519906,
+    "log_pop": 0.0012501951912439755,
+    "log_cases_2024": 0.013945092108132835,
+    "is_visitor_area": 1.6460929576432115e-16,
+    "is_small_pop": 1.7011596394049044e-16
+   }
+  }
+ },
+ "chosen": "either",
+ "best_model": "logreg",
+ "rule": "either",
+ "clearly_better": false,
+ "sample": {
+  "rows": [
+   {
+    "city": "נתניה",
+    "area": "רחובות ברודצקי(דרום) הגליל(דרום) הנגב",
+    "pop": 2920,
+    "ratio_2023": 0.692,
+    "ratio_2024": 0.824,
+    "ratio_2025": 0.816,
+    "actual": 0,
+    "said": 0,
+    "said_best_model": 0,
+    "p_best_model": 0.0003661263124901287
+   },
+   {
+    "city": "חיפה",
+    "area": "ורדיה",
+    "pop": 3230,
+    "ratio_2023": 0.598,
+    "ratio_2024": 0.393,
+    "ratio_2025": 0.399,
+    "actual": 0,
+    "said": 0,
+    "said_best_model": 0,
+    "p_best_model": 6.438330216956506e-06
+   },
+   {
+    "city": "חיפה",
+    "area": "מכון הטיהור + אזור מלאכה ומסחר צומת הקריות + אזור תעשייה חוף שמן + נווה גנים (צפון)",
+    "pop": 4420,
+    "ratio_2023": 7.247,
+    "ratio_2024": 6.952,
+    "ratio_2025": 6.889,
+    "actual": 1,
+    "said": 1,
+    "said_best_model": 1,
+    "p_best_model": 0.9999934248078817
+   },
+   {
+    "city": "אשדוד",
+    "area": "רובע ו' (מזרח)",
+    "pop": 4510,
+    "ratio_2023": 1.0,
+    "ratio_2024": 0.81,
+    "ratio_2025": 0.639,
+    "actual": 0,
+    "said": 0,
+    "said_best_model": 0,
+    "p_best_model": 0.0010112126113176894
+   },
+   {
+    "city": "חיפה",
+    "area": "כרמל צרפתי",
+    "pop": 3620,
+    "ratio_2023": 1.43,
+    "ratio_2024": 0.949,
+    "ratio_2025": 0.727,
+    "actual": 0,
+    "said": 0,
+    "said_best_model": 0,
+    "p_best_model": 0.016691444631941048
+   },
+   {
+    "city": "נתניה",
+    "area": "המכללה למנהל בי\"ס ביאליק ח' החשמל",
+    "pop": 3470,
+    "ratio_2023": 1.395,
+    "ratio_2024": 1.519,
+    "ratio_2025": 1.505,
+    "actual": 0,
+    "said": 0,
+    "said_best_model": 0,
+    "p_best_model": 0.11815830655266059
+   },
+   {
+    "city": "ירושלים",
+    "area": "עיר גנים ג'",
+    "pop": 4920,
+    "ratio_2023": 1.059,
+    "ratio_2024": 1.002,
+    "ratio_2025": 0.898,
+    "actual": 0,
+    "said": 0,
+    "said_best_model": 0,
+    "p_best_model": 0.0032287587584637996
+   },
+   {
+    "city": "פתח תקווה",
+    "area": "בת גנים",
+    "pop": 3690,
+    "ratio_2023": 0.242,
+    "ratio_2024": 0.23,
+    "ratio_2025": 0.145,
+    "actual": 0,
+    "said": 0,
+    "said_best_model": 0,
+    "p_best_model": 3.488975003419348e-09
+   },
+   {
+    "city": "ראשון לציון",
+    "area": "מב''ת צפון - אזור תעשייה ישן + קידמת ראשון",
+    "pop": 5230,
+    "ratio_2023": 2.984,
+    "ratio_2024": 2.975,
+    "ratio_2025": 2.875,
+    "actual": 1,
+    "said": 1,
+    "said_best_model": 1,
+    "p_best_model": 0.9766812985741394
+   },
+   {
+    "city": "פתח תקווה",
+    "area": "עיריית פ\"ת בי\"ס נצח ישראל",
+    "pop": 4410,
+    "ratio_2023": 3.168,
+    "ratio_2024": 3.927,
+    "ratio_2025": 3.742,
+    "actual": 1,
+    "said": 1,
+    "said_best_model": 1,
+    "p_best_model": 0.9990218266404092
+   },
+   {
+    "city": "תל אביב יפו",
+    "area": "נחלת יצחק (דרום) + נחלת יצחק (מערב)",
+    "pop": 3910,
+    "ratio_2023": 0.942,
+    "ratio_2024": 0.965,
+    "ratio_2025": 0.961,
+    "actual": 0,
+    "said": 0,
+    "said_best_model": 0,
+    "p_best_model": 0.0012298417718423452
+   },
+   {
+    "city": "ירושלים",
+    "area": "עיר גנים ב'",
+    "pop": 2580,
+    "ratio_2023": 1.046,
+    "ratio_2024": 1.094,
+    "ratio_2025": 1.052,
+    "actual": 0,
+    "said": 0,
+    "said_best_model": 0,
+    "p_best_model": 0.010302272828109927
+   },
+   {
+    "city": "פתח תקווה",
+    "area": "שעריה (מערב)",
+    "pop": 2610,
+    "ratio_2023": 0.76,
+    "ratio_2024": 1.106,
+    "ratio_2025": 1.006,
+    "actual": 0,
+    "said": 0,
+    "said_best_model": 0,
+    "p_best_model": 0.0043104498788321625
+   },
+   {
+    "city": "חולון",
+    "area": "נאות שושנים (צפון)",
+    "pop": 3340,
+    "ratio_2023": 0.832,
+    "ratio_2024": 0.816,
+    "ratio_2025": 0.777,
+    "actual": 0,
+    "said": 0,
+    "said_best_model": 0,
+    "p_best_model": 0.00047865112936184065
+   },
+   {
+    "city": "חולון",
+    "area": "רסקו ג'",
+    "pop": 3180,
+    "ratio_2023": 1.295,
+    "ratio_2024": 1.197,
+    "ratio_2025": 1.119,
+    "actual": 0,
+    "said": 0,
+    "said_best_model": 0,
+    "p_best_model": 0.025030003776174214
+   },
+   {
+    "city": "חולון",
+    "area": "מרכז העיר (דרום)",
+    "pop": 2600,
+    "ratio_2023": 0.475,
+    "ratio_2024": 0.546,
+    "ratio_2025": 0.812,
+    "actual": 0,
+    "said": 0,
+    "said_best_model": 0,
+    "p_best_model": 5.581683051853378e-06
+   },
+   {
+    "city": "חיפה",
+    "area": "קרית חיים מערבית (מרכז)",
+    "pop": 4520,
+    "ratio_2023": 1.874,
+    "ratio_2024": 1.384,
+    "ratio_2025": 1.711,
+    "actual": 0,
+    "said": 0,
+    "said_best_model": 0,
+    "p_best_model": 0.13271743154101062
+   },
+   {
+    "city": "תל אביב יפו",
+    "area": "מרכז ת\"א (5)",
+    "pop": 3410,
+    "ratio_2023": 0.703,
+    "ratio_2024": 0.904,
+    "ratio_2025": 1.026,
+    "actual": 0,
+    "said": 0,
+    "said_best_model": 0,
+    "p_best_model": 0.0002815043514154417
+   },
+   {
+    "city": "באר שבע",
+    "area": "שכ' ו' (דרום - מזרח)",
+    "pop": 3640,
+    "ratio_2023": 0.888,
+    "ratio_2024": 0.788,
+    "ratio_2025": 1.25,
+    "actual": 0,
+    "said": 0,
+    "said_best_model": 0,
+    "p_best_model": 0.00034921548262897633
+   },
+   {
+    "city": "תל אביב יפו",
+    "area": "פלורנטין (דרום - מערב)",
+    "pop": 3860,
+    "ratio_2023": 1.767,
+    "ratio_2024": 1.725,
+    "ratio_2025": 1.85,
+    "actual": 0,
+    "said": 0,
+    "said_best_model": 0,
+    "p_best_model": 0.2666343593913317
+   },
+   {
+    "city": "ראשון לציון",
+    "area": "שיכוני המזרח (צפון)",
+    "pop": 3990,
+    "ratio_2023": 1.065,
+    "ratio_2024": 1.311,
+    "ratio_2025": 0.999,
+    "actual": 0,
+    "said": 0,
+    "said_best_model": 0,
+    "p_best_model": 0.02192612496532414
+   },
+   {
+    "city": "תל אביב יפו",
+    "area": "שפירא (מזרח)",
+    "pop": 2510,
+    "ratio_2023": 2.856,
+    "ratio_2024": 2.545,
+    "ratio_2025": 2.449,
+    "actual": 1,
+    "said": 1,
+    "said_best_model": 1,
+    "p_best_model": 0.9699959167304932
+   },
+   {
+    "city": "באר שבע",
+    "area": "נווה זאב (צפון - מערב)",
+    "pop": 3220,
+    "ratio_2023": 1.095,
+    "ratio_2024": 1.088,
+    "ratio_2025": 0.97,
+    "actual": 0,
+    "said": 0,
+    "said_best_model": 0,
+    "p_best_model": 0.004521073825598746
+   },
+   {
+    "city": "ראשון לציון",
+    "area": "רובע השומר (דרום)",
+    "pop": 4140,
+    "ratio_2023": 1.684,
+    "ratio_2024": 1.873,
+    "ratio_2025": 1.45,
+    "actual": 0,
+    "said": 0,
+    "said_best_model": 0,
+    "p_best_model": 0.4584960089798375
+   },
+   {
+    "city": "ירושלים",
+    "area": "נווה יעקב (מרכז)",
+    "pop": 4360,
+    "ratio_2023": 0.369,
+    "ratio_2024": 0.424,
+    "ratio_2025": 0.327,
+    "actual": 0,
+    "said": 0,
+    "said_best_model": 0,
+    "p_best_model": 3.4529234098906646e-07
+   },
+   {
+    "city": "נתניה",
+    "area": "קרית נורדאו (דרום - מזרח)",
+    "pop": 1720,
+    "ratio_2023": 1.707,
+    "ratio_2024": 1.714,
+    "ratio_2025": 1.142,
+    "actual": 0,
+    "said": 0,
+    "said_best_model": 1,
+    "p_best_model": 0.5555323646389901
+   },
+   {
+    "city": "חיפה",
+    "area": "ואדי ניסנאס (מערב)",
+    "pop": 1420,
+    "ratio_2023": 1.761,
+    "ratio_2024": 1.988,
+    "ratio_2025": 1.74,
+    "actual": 0,
+    "said": 0,
+    "said_best_model": 1,
+    "p_best_model": 0.8517167096259701
+   },
+   {
+    "city": "חיפה",
+    "area": "רמת בגין",
+    "pop": 5100,
+    "ratio_2023": 0.749,
+    "ratio_2024": 0.941,
+    "ratio_2025": 0.8,
+    "actual": 0,
+    "said": 0,
+    "said_best_model": 0,
+    "p_best_model": 0.0006546696836453799
+   },
+   {
+    "city": "פתח תקווה",
+    "area": "קרית אליעזר פרי",
+    "pop": 2850,
+    "ratio_2023": 0.915,
+    "ratio_2024": 0.953,
+    "ratio_2025": 1.374,
+    "actual": 0,
+    "said": 0,
+    "said_best_model": 0,
+    "p_best_model": 0.0022038829763130928
+   },
+   {
+    "city": "באר שבע",
+    "area": "אזורי תעשייה",
+    "pop": 2330,
+    "ratio_2023": 7.49,
+    "ratio_2024": 7.871,
+    "ratio_2025": 8.645,
+    "actual": 1,
+    "said": 1,
+    "said_best_model": 1,
+    "p_best_model": 0.9999986250546962
+   }
+  ],
+  "counts": {
+   "tp": 5,
+   "fn": 0,
+   "fp": 0,
+   "tn": 25,
+   "n": 30,
+   "flagged": 5,
+   "recall": 1.0,
+   "precision": 1.0,
+   "accuracy": 1.0
+  },
+  "errors": 0,
+  "expected_errors": 1.509433962264151,
+  "err_ci": [
+   0.0,
+   0.113517091390478
+  ],
+  "full_err_rate": 0.050314465408805034
+ }
+}
