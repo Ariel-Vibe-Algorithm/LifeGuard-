@@ -1,5 +1,6 @@
 """Build docs/index.html from selection.json and test_results.json:  python model/build_page.py"""
 import json
+import re
 from html import escape
 from pathlib import Path
 
@@ -48,6 +49,19 @@ rows = "".join(
     f'<td>{r["ratio_2023"]:.2f}</td><td>{r["ratio_2024"]:.2f}</td><td>{r["ratio_2025"]:.2f}</td><td>{word(r["high_risk_2025"])}</td>'
     f'<td>{word(r["pred"])}</td><td>{word(r["pred_model"])}</td><td>{verdict(r)}</td></tr>' for i, r in enumerate(res["sample"], 1))
 
+# Audio engine: numbers come from the gate table of the research report (test uploaders unseen in training).
+AUDIO = []
+for line in (HERE.parent / "research" / "hazard_v3_freesound.md").read_text(encoding="utf-8").splitlines():
+    c = [x.strip() for x in line.split("|")[1:-1]]
+    if len(c) == 11 and "%" in c[2]:
+        old, new = re.findall(r"[\d.]+%", c[2])
+        f_old, f_new = re.match(r"(\d+) → (\d+)", c[6]).groups()
+        AUDIO.append((c[0], c[1].split()[0], old, new, f_old, f_new, "✅" in c[10]))
+assert len(AUDIO) == 6 and [a[0] for a in AUDIO if a[6]] == ["קול מצוקה (צרחה / צעקה / בכי)"], "audio report changed: rewrite the text"
+audio = "".join(
+    f'<tr{" class=pick" if ok else ""}><th scope=row>{escape(n)}</th><td>{ev}</td><td>{old}</td><td>{new}</td><td>{fo} ← {fn}</td>'
+    f'<td>{"כן" if ok else "לא"}</td></tr>' for n, ev, old, new, fo, fn, ok in AUDIO)
+
 page = f"""<!DOCTYPE html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LifeGuard: בחירת מודל</title>
@@ -65,8 +79,9 @@ li{{max-width:75ch}}header>p,section>p,section>ul{{margin-inline:auto;max-width:
 .sq b{{width:8px}}#sample td:nth-last-child(-n+4),#sample td:nth-child(2){{white-space:nowrap}}i.hit{{background:var(--hit)}}.sq i.false,.key i.false{{background:#ff7a1a;border-color:#ff7a1a}}.key{{font-size:14px;margin:12px 0 0}}.key i{{vertical-align:-4px;margin-inline:14px 5px}}.key i:first-child{{margin-inline-start:0}}
 .wrap{{overflow-x:auto}}table{{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}}
 th,td{{text-align:start;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}}thead th{{border-bottom:2px solid var(--ink)}}tbody th{{font-weight:500}}
-.pick{{background:var(--sky)}}.pick th,.pick td{{font-weight:700}}.bad{{background:#fff0e6}}.f{{color:var(--or)}}.soft{{background:var(--soft)}}.note{{font-size:15px}}
-@media(max-width:800px){{.row{{grid-template-columns:1fr;gap:6px}}#models table{{min-width:640px}}#sample table{{min-width:860px}}}}
+.pick{{background:var(--sky)}}.pick th,.pick td{{font-weight:700}}.bad{{background:#fff0e6}}.f{{color:var(--or)}}h3{{font-size:21px;margin:32px auto 10px}}.steps{{list-style:none;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;margin-block:24px}}.steps li{{border-top:4px solid var(--ink);padding-top:10px}}.steps strong{{display:block;font-size:21px}}
+.soft{{background:var(--soft)}}.note{{font-size:15px}}
+@media(max-width:800px){{.row{{grid-template-columns:1fr;gap:6px}}.steps{{grid-template-columns:1fr 1fr}}#models table,#audio table{{min-width:640px}}#sample table{{min-width:860px}}}}
 </style></head><body>
 <header><h1>הכלל הפשוט ניצח את שלושת המודלים</h1>
 <p>השאלה: אילו אזורים יהיו מסוכנים ב־2025, לפי נתוני 2023–2024 בלבד? „מסוכן” = שיעור התיקים לתושב הוא לפחות פי 2 מהחציון של אותה עיר. בדקנו על {res['n']} אזורים שהמודלים לא ראו באימון, ו־{res['positives']} מהם היו מסוכנים.</p>
@@ -93,12 +108,27 @@ th,td{{text-align:start;padding:9px 10px;border-bottom:1px solid var(--line);ver
 <li>ב־30 שורות, כל טעות אחת שווה 3.3 נקודות. בכל ה־test היא שווה 0.9. לכן המספר על כל ה־test אמין יותר.</li>
 <li>ב־30 השורות היו {S['TP'] + S['FN']} אזורים מסוכנים, והכלל תפס את כולם. גם gradient boosting תפס את כולם עם {SG['FP']} התראות שווא, כך שמ־30 שורות לבדן אי אפשר היה לדעת מי עדיף.</li></ul></section>
 
-<section><h2>מה המספרים לא מוכיחים</h2>
+<section id="audio"><h2>5. ההאזנה לסביבה: מה קורה עכשיו</h2>
+<p>המודלים למעלה עונים על השאלה <strong>איפה</strong> מסוכן, לפי נתוני עבר. ל־LifeGuard יש גם מנוע שמע, שמנסה לזהות סכנה <strong>בזמן אמת</strong> מהצלילים שמסביב.</p>
+<ol class="steps"><li><strong>מאזין</strong>כשההאזנה הקולית פעילה, המיקרופון קולט קטעי קול מהסביבה.</li>
+<li><strong>מנתח</strong>המודל בודק חלונות של 1.5 שניות, על המחשב עצמו, ומחפש צרחה, קול מצוקה, אזעקה, חבטה ועוד.</li>
+<li><strong>שואל</strong>אם זוהתה סכנה, קופצת התראה. צליל לבדו לא מפעיל SOS: המשתמש צריך לאשר.</li>
+<li><strong>לא שומר</strong>בזיהוי ברקע הקול לא נשמר ולא נשלח. הקלטה נשמרת רק באירוע חירום.</li></ol>
+<h3>כמה הוא מזהה</h3>
+<p>בדקנו על הקלטות מ־Freesound, ממקליטים שלא הופיעו באימון. „היום” הוא המודל שבאפליקציה, ו„חדש” הוא מודל שאימנו מחדש.</p>
+<div class="wrap" tabindex="0"><table><thead><tr><th>צליל</th><th>הקלטות</th><th>זוהו היום</th><th>זוהו בחדש</th><th>חלונות שגויים: היום ← חדש</th><th>עבר את הבדיקה</th></tr></thead><tbody>{audio}</tbody></table></div>
+<p class="note">„עבר” = השיפור מובהק, ואין יותר חלונות שגויים מהמודל הקיים. הבדיקה נפרדת מה־test של האזורים, ואי אפשר להשוות בין המספרים.</p>
+<ul><li><strong>גם כאן שתי הטעויות חשובות.</strong> המנוע עדיין מפספס את רוב אירועי הסכנה. אפשר להוריד את הסף ולתפוס יותר, אבל אז יש הרבה יותר התראות שווא. לכן שקט של המערכת לא אומר שהמקום בטוח.</li>
+<li><strong>קול מצוקה השתפר פי 2.5 בלי חלונות שגויים נוספים.</strong> המודל החדש עוד לא באפליקציה, כי צריך לכייל מחדש את הכלל שמזהה צעקות חוזרות.</li>
+<li><strong>המודל כמעט לא מבדיל בין צעקת פחד לצעקת שמחה.</strong> לכן הוא שואל את המשתמש ולא מפעיל SOS לבד.</li>
+<li><strong>השלב הבא הוא לחבר בין השניים:</strong> באזור שהכלל סימן כמסוכן, המערכת תהיה ערנית יותר לצלילים. החיבור הזה עוד לא קיים. לפניו צריך בדיקת שטח עם טלפונים אמיתיים.</li></ul></section>
+
+<section class="soft"><h2>מה המספרים לא מוכיחים</h2>
 <ul><li><strong>recall של 100% לא אומר שהכלל מושלם.</strong> יש ב־test רק 18 אזורים מסוכנים. 18 מתוך 18 מתאים גם לכלל שתופס בפועל כ־82% (רווח סמך של 95%).</li>
 <li><strong>ההפרש קטן.</strong> מול היער האקראי, הכלל תפס אזור מסוכן אחד יותר ונתן התראת שווא אחת יותר. על test בגודל כזה, הפרש של אזור אחד יכול להיות מקרי.</li>
 <li><strong>לכלל יש יתרון קטן לא הוגן.</strong> ניסחנו אותו ב־2.12 אחרי שראינו את תוצאות 2025 של כל 530 האזורים, כולל אזורי ה־test. לכן המספרים שלו קצת אופטימיים. המבחן הנקי יהיה נתוני 2026.</li>
 <li><strong>הנתונים הם תיקי משטרה ביחס למספר התושבים.</strong> באזורי מסחר ותעשייה יש הרבה מבקרים ומעט תושבים, ולכן היחס שם גבוה. זה לא מדד לסיכון אישי של מי שעובר ברחוב.</li></ul>
-<p class="note">הקוד: <code>model/compare_models.py</code>. הנתונים: <code>dashboard/data/cleaned.csv</code>.</p></section>
+<p class="note">הקוד: <code>model/compare_models.py</code>. הנתונים: <code>dashboard/data/cleaned.csv</code>. מחקר השמע: <code>research/hazard_v3_freesound.md</code>.</p></section>
 </body></html>
 """
 out = HERE.parent / "docs" / "index.html"
