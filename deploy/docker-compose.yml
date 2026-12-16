@@ -9,7 +9,10 @@ services:
     restart: unless-stopped
     environment:
       LIFEGUARD_PUBLIC_URL: https://${LIFEGUARD_DOMAIN}
-      LIFEGUARD_DATA_KEY: ${LIFEGUARD_DATA_KEY}
+      # חובה: בלי מפתח השרת היה יוצר data.key בתוך אותו volume של ה-DB, וכל גיבוי של ה-volume היה מכיל מפתח + נתונים.
+      # שרת שכבר רץ בלי מפתח: להעתיק את התוכן של /data/data.key (כבר base64) ל-LIFEGUARD_DATA_KEY - *אותו* מפתח,
+      # אחרת אי אפשר לפענח את מה שכבר הוצפן - ורק אחרי שהשרת עלה ועובד למחוק את /data/data.key.
+      LIFEGUARD_DATA_KEY: ${LIFEGUARD_DATA_KEY:?set LIFEGUARD_DATA_KEY in deploy/.env (see .env.example)}
       LIFEGUARD_ADMIN_TOKEN: ${LIFEGUARD_ADMIN_TOKEN}
       LIFEGUARD_ACK_TIMEOUT_SECONDS: ${LIFEGUARD_ACK_TIMEOUT_SECONDS:-120}
       LIFEGUARD_TWILIO_ACCOUNT_SID: ${LIFEGUARD_TWILIO_ACCOUNT_SID:-}

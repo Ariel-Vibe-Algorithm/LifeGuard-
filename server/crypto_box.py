@@ -27,9 +27,20 @@ class CryptoBox:
     @classmethod
     def for_db(cls, db_path):
         env = os.environ.get("LIFEGUARD_DATA_KEY")
-        if env:
-            return cls(base64.b64decode(env))
         path = os.path.join(os.path.dirname(os.path.abspath(db_path)), "data.key")
+        if env:
+            key = base64.b64decode(env)
+            if os.path.exists(path):
+                # מעבר מ-data.key למשתנה סביבה: מפתח *אחר* היה הופך את כל המידע שכבר הוצפן לבלתי קריא.
+                # עדיף לסרב לעלות מאשר לעלות "תקין" ולגלות את זה רק אחרי שמחקו את data.key.
+                with open(path, "rb") as fh:
+                    old = base64.b64decode(fh.read().strip())
+                if old != key:
+                    raise RuntimeError(
+                        "LIFEGUARD_DATA_KEY differs from the existing data.key next to the database: data already "
+                        "encrypted with data.key would become unreadable. Put the content of data.key in "
+                        "LIFEGUARD_DATA_KEY (same key), start the server, then delete data.key.")
+            return cls(key)
         if os.path.exists(path):
             with open(path, "rb") as fh:
                 return cls(base64.b64decode(fh.read().strip()))

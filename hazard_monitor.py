@@ -86,11 +86,12 @@ class HazardMonitor:
             except Exception:  # noqa: BLE001 - כשל בניתוח לא מפיל את המאזין
                 pass
 
-    def _run_analyze(self, x, sr):
+    def _run_analyze(self, x, sr, area=None):
         if self._analyze is not None:
             return self._analyze(x, sr)
         import audio_intel
-        return audio_intel.analyze(x, sr)
+        # the sound-danger model's threshold follows the same area as the YAMNet categories (area_fn); unknown -> base
+        return audio_intel.analyze(x, sr, area_ratio=area_risk.sound_ratio(area))
 
     def process(self, audio_data, now=None):
         """מקטע אחד -> אפס או יותר החלטות. מחזיר רשימת (kind, alert) לבדיקות."""
@@ -108,7 +109,7 @@ class HazardMonitor:
         area = self._area()
         reps = []
         for j, w in enumerate(wins):
-            r = self._run_analyze(w, sr)
+            r = self._run_analyze(w, sr, area)
             self.stats["analyzed"] += 1
             if not r or (r.get("quality") or {}).get("status") == "unavailable":
                 continue
@@ -121,9 +122,12 @@ class HazardMonitor:
         if any((r.get("distress") or {}).get("detected") for r in reps):
             rep["distress"] = max(((r.get("distress") or {}) for r in reps), key=lambda d: d.get("score") or -1e9)
         dets = []
+        prefs0 = self.prefs_fn()
         for e in rep.get("events") or []:
             if HA.SEVERITY_RANK.get(e.get("severity_prior"), 0) < HA.SEVERITY_RANK["low"]:
                 continue                                   # "מידע" (סירנה) - לא מקפיץ חלון
+            if e.get("category") == "gunshot" and not prefs0.get("gunshot_listen", False):
+                continue                                   # ירי בהאזנה רציפה: רק אם הופעל בהגדרות (כבוי כברירת מחדל)
             dets.append({"category": e["category"], "severity": e["severity_prior"],
                          "confidence": float(e.get("detection_confidence") or 0.0), "label_he": e.get("label_he"),
                          "explanation": _explain(e),
@@ -139,6 +143,26 @@ class HazardMonitor:
                          "explanation": "צליל שדומה לצרחה, צעקה או בכי. צעקות שמחה ומשחק נשמעות דומה.",
                          "meta": {"score": d.get("score"), "model_version": rep.get("model_version"),
                                   "area_lowered": bool(d.get("area_lowered"))}})
+        # האזנה רציפה = רק רמת "high" של מודל הסכנה הקולי (בבדיקת קיפולים: 95%+ מההתרעות אמיתיות, ולא יותר התראות
+        # שווא לשעה מהמודל הקודם). רמת "check" (85% מהסכנות) רגישה מדי להאזנה רציפה (מאות שווא לשעה על רעשים קשים)
+        # ומשמשת רק בהערכת סיכון.
+        # מופעל רק אם המשתמש/ת הפעיל/ה את זה בהגדרות (danger_sound_listen, כבוי כברירת מחדל)
+        listen = bool(prefs0.get("danger_sound_listen", False))
+        sds = [r.get("sound_danger") for r in reps if (r.get("sound_danger") or {}).get("level") == "high"] if listen else []
+        if sds and not d.get("detected"):
+            # צרחה או מכה מול רעש יומיומי דומה. גם הסף הזה יורד ככל שהאזור מסוכן יותר (sound_danger.threshold)
+            sd = max(sds, key=lambda s: s.get("probability") or 0.0)
+            area_txt = ""
+            if sd.get("area_tier") in ("elevated", "high"):
+                area_txt = f" באזור הזה (פשיעה פי {sd['area_ratio']:.1f} מהחציון) הרגישות מוגברת."
+            dets.append({"category": "danger_sound", "severity": "medium",
+                         "confidence": float(sd.get("probability") or 0.0), "label_he": "צליל סכנה (צרחה / מכה)",
+                         "explanation": "צליל שדומה לצרחה או למכה. צחוק, קהל וספורט נשמעים לפעמים דומה." + area_txt,
+                         "meta": {"model": sd.get("model"), "threshold": sd.get("high_threshold"),
+                                  "area_ratio": sd.get("area_ratio"), "area_tier": sd.get("area_tier"),
+                                  "model_version": rep.get("model_version"),
+                                  # its threshold already dropped with the area: don't raise its severity again
+                                  "area_lowered": bool(sd.get("area_tier") in ("elevated", "high"))}})
         if not d.get("detected") and self._sequence_fired(now):
             k = self.sequence_rule["k"]
             dets.append({"category": "distress_voice", "severity": "medium", "confidence": self._seq_conf,

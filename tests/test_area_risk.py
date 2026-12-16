@@ -133,7 +133,7 @@ def test_record_has_level_but_no_location(temp_env):
 def test_broken_area_lookup_keeps_normal_detection(temp_env):
     def boom():
         raise RuntimeError("gps")
-    mon = HM.HazardMonitor("dana", analyze=lambda x, sr: _report(events=[_event("gunshot", "high")]), area_fn=boom,
+    mon = HM.HazardMonitor("dana", analyze=lambda x, sr: _report(events=[_event("explosion", "high")]), area_fn=boom,
                            prefs_fn=lambda: dict(HA.DEFAULTS))
     assert [k for k, *_ in mon.process(np.full(24000, 0.01, np.float32))] == ["new"]
 

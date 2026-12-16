@@ -32,11 +32,18 @@ MIN_GAP_ANY_S = 20
 SEVERITY_RANK = {"info": 0, "low": 1, "medium": 2, "high": 3}
 MIN_SEVERITY_OPTIONS = {"high": "רק סכנה גבוהה", "medium": "בינונית ומעלה (מומלץ)", "low": "כל זיהוי"}
 FAMILY = {"gunshot": "blast", "explosion": "blast", "fireworks": "blast", "scream": "voice",
-          "distress_voice": "voice", "glass_break": "break", "impact": "break", "alarm": "signal", "siren": "signal"}
+          "distress_voice": "voice", "danger_sound": "danger_sound", "glass_break": "break", "impact": "break",
+          "alarm": "signal", "siren": "signal"}
 FALSE_REASONS = {"music_tv": "מוזיקה / טלוויזיה", "fireworks": "זיקוקים", "horn": "צופר רכב",
                  "construction": "עבודות / בנייה", "other": "אחר"}
 RESPONSES = ("sos", "safe_place", "contacts", "call", "false_alarm", "dismiss")
-DEFAULTS = {"popups": True, "sound": True, "vibration": False, "min_severity": "medium", "language": "he"}
+# danger_sound_listen: חלון "צליל סכנה" מהמודל הקולי בהאזנה הרציפה. כבוי כברירת מחדל: שיעור השווא בחלונות של 1.5 ש'
+# בשטח עוד לא נמדד (docs/index.html). בהערכת סיכון אחרי טריגר המודל רץ תמיד.
+# gunshot_listen: חלון "ירי" בהאזנה הרציפה. כבוי כברירת מחדל (החלטת בעל/ת המוצר 2026-12-16): ראש הירי של v2 קודם
+# למרות כישלון בקריטריון B, ובסביבת "other" השווא עלה מ-2.3 ל-16.3 לשעה (research/hazard_v2_benchmark.md).
+# בהערכת סיכון אחרי טריגר זיהוי הירי פעיל תמיד.
+DEFAULTS = {"popups": True, "sound": True, "vibration": False, "min_severity": "medium", "language": "he",
+            "danger_sound_listen": False, "gunshot_listen": False}
 _KEY = "hazard_alert_prefs"
 
 # מחרוזות ממשק - עברית (RTL) ואנגלית (LTR)
@@ -76,13 +83,16 @@ STRINGS = {
 }
 LABELS_EN = {"gunshot": "Gunshot", "explosion": "Explosion", "fireworks": "Fireworks", "glass_break": "Glass breaking",
              "siren": "Siren", "alarm": "Alarm", "scream": "Scream", "impact": "Heavy impact",
-             "distress_voice": "Distress voice (scream / shout / crying)"}
+             "distress_voice": "Distress voice (scream / shout / crying)",
+             "danger_sound": "Danger sound (scream / blow)"}
 EXPLAIN_EN = {"gunshot": "A sound similar to a gunshot. Fireworks and drums can sound alike.",
               "explosion": "A sound similar to an explosion. Fireworks and thunder can sound alike.",
               "alarm": "An alarm sound. Car horns are sometimes detected as alarms.",
               "scream": "A sound similar to a scream. Happy shouting and play sound alike.",
               "distress_voice": "Sounds like screaming, shouting or crying. Happy shouting and play sound alike.",
-              "glass_break": "A glass-breaking sound.", "impact": "A heavy impact."}
+              "glass_break": "A glass-breaking sound.", "impact": "A heavy impact.",
+              "danger_sound": "Sounds like a scream or a blow. Laughter, crowds and sports can sound alike. "
+                              "The detector is more sensitive in areas with more crime."}
 REASONS_EN = {"music_tv": "Music / TV", "fireworks": "Fireworks", "horn": "Vehicle horn",
               "construction": "Construction", "other": "Other"}
 
@@ -109,6 +119,8 @@ def save_prefs(username, prefs):
         raise ValueError("רמת חומרה לא מוכרת")
     if clean["language"] not in STRINGS:
         raise ValueError("שפה לא נתמכת")
+    clean["danger_sound_listen"] = bool(clean["danger_sound_listen"])
+    clean["gunshot_listen"] = bool(clean["gunshot_listen"])
     clean["vibration"] = False                       # אין רטט ב-Windows - לא שומרים ערך שלא מתבצע
     incident_store.set_setting(username, _KEY, storage.protect_text(json.dumps(clean)))
     return clean

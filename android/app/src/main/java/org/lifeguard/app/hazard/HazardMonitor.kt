@@ -58,8 +58,10 @@ class HazardMonitor(
             d = best
         }
         val dets = ArrayList<Detection>()
+        val p0 = prefs()
         for (e in events) {
             if (HazardAlerts.rank(e.severityPrior) < HazardAlerts.rank("low")) continue     // "מידע" (סירנה) - לא חלון
+            if (e.category == "gunshot" && !p0.gunshotListen) continue                    // ירי בזיהוי ברקע: רק אם הופעל בהגדרות
             dets += Detection(e.category, e.severityPrior ?: "info", e.detectionConfidence ?: 0.0, e.labelHe, explain(e),
                 linkedMapOf("score" to e.score, "threshold" to e.threshold, "model" to e.model,
                     "model_version" to rep.modelVersion, "quality" to rep.quality.status, "near_threshold" to e.nearThreshold))

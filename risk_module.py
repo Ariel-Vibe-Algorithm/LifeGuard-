@@ -69,13 +69,14 @@ def classify_distress_audio(audio, sr, log_callback=None):
         return None
 
 
-def analyze_audio_events(audio, sr, log_callback=None):
-    """audio_intel (ירי/פיצוץ/שבירה/סירנה/אזעקה/צרחה + איכות קלט). None אם לא זמין - לעולם לא ממציא."""
+def analyze_audio_events(audio, sr, log_callback=None, area_ratio=None):
+    """audio_intel (ירי/פיצוץ/שבירה/סירנה/אזעקה/צרחה + מודל הסכנה הקולי לפי האזור + איכות קלט).
+    None אם לא זמין - לעולם לא ממציא."""
     if audio is None:
         return None
     try:
         import audio_intel
-        return audio_intel.analyze(audio, sr, log_callback)
+        return audio_intel.analyze(audio, sr, log_callback, area_ratio=area_ratio)
     except Exception as exc:  # noqa: BLE001
         if log_callback:
             log_callback(f"⚠️ מנוע אירועי הסכנה הקוליים נכשל: {exc}")
@@ -155,12 +156,19 @@ def assess_risk(is_rapid_retrigger=False, log_callback=None, sensor_signals=None
                 now=None, trigger=None):
     """Collects evidence in parallel and returns transparent, auditable assessment."""
     results = {}
+    # רמת הסיכון של האזור (פשיעה ביחס לחציון העירוני). קובעת את רגישות מודל הסכנה הקולי: אזור מסוכן יותר ->
+    # סף נמוך יותר. אין נתונים -> None = רגישות בסיס (לא "בטוח").
+    try:
+        import area_risk
+        area_ratio = area_risk.ratio_at(location, username=username)   # off in settings -> base
+    except Exception:  # noqa: BLE001 - הקשר אזורי הוא תוספת
+        area_ratio = None
 
     def _noise_task():
         audio, sr_ = record_audio(config.RISK_ASSESS_NOISE_SECONDS, log_callback)
         results["noise"] = None if audio is None else float(np.sqrt(np.mean(np.square(audio))))
-        # מנוע אירועי הסכנה (audio_intel) על האודיו המקורי; מאותו מעבר YAMNet גם ראש המצוקה
-        report = analyze_audio_events(audio, sr_, log_callback)
+        # מנוע אירועי הסכנה (audio_intel) על האודיו המקורי; מאותו מעבר YAMNet גם ראש המצוקה ומודל הסכנה הקולי
+        report = analyze_audio_events(audio, sr_, log_callback, area_ratio=area_ratio)
         results["audio_intel"] = report
         if report is not None and report.get("quality", {}).get("status") == "unavailable" and audio is not None:
             results["noise"] = None          # שקט דיגיטלי = מיקרופון לא עובד, לא "שקט ובטוח"
@@ -207,6 +215,12 @@ def assess_risk(is_rapid_retrigger=False, log_callback=None, sensor_signals=None
     reasons.extend(audio_intel.reasons(audio_report))
     ai = results.get("acoustic_ai")
     hazard = audio_intel.hazard_points(audio_report)
+    # מודל הסכנה הקולי (צרחה / מכה מול רעש רגיל), בסף שתלוי באזור. אותו מיקרופון -> אותו מקור ראיה:
+    # לוקחים את המקסימום מול אירועי audio_intel, לא סוכמים
+    sd = (audio_report or {}).get("sound_danger") or {}
+    if sd.get("detected"):
+        hazard = max(hazard, int(sd.get("points") or 0))
+        reasons.extend(sd.get("reasons") or [])
     if hazard and not (ai and ai.get("detected")):
         # אותו מיקרופון כמו מודל המצוקה -> אותו מקור ראיה, ולוקחים את המקסימום (לא סוכמים): צליל לבדו
         # מגיע לכל היותר ל-MEDIUM (חלון אימות), לעולם לא ל-SOS אוטומטי

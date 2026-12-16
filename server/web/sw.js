@@ -7,7 +7,7 @@
 //   network-first with that cache as the offline fallback, and never copied into the shell cache.
 // - iOS/iPadOS (home-screen web app, 16.4+): every push MUST show a notification, or Safari revokes the
 //   subscription. The push handler therefore always calls showNotification, whatever the payload looks like.
-const CACHE = 'lg-shell-v8';
+const CACHE = 'lg-shell-v9';
 const MODEL_CACHE = 'lg-hazard-models-v1';   // same name in hazard.js
 const SHELL = ['/app/', '/app/index.html', '/app/app.css', '/app/app.js', '/app/api.js', '/app/icons.js',
   '/app/envmap.js', '/app/link.css', '/app/hazard.js', '/app/hazard_core.js',

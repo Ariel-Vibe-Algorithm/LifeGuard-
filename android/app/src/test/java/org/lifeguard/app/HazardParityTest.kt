@@ -110,6 +110,7 @@ class HazardParityTest {
         assertEquals(d.getBoolean("popups"), k.popups); assertEquals(d.getBoolean("sound"), k.sound)
         assertEquals(d.getBoolean("vibration"), k.vibration); assertEquals(d.getString("min_severity"), k.minSeverity)
         assertEquals(d.getString("language"), k.language)
+        assertEquals(d.getBoolean("gunshot_listen"), k.gunshotListen)
         assertEquals(false, k.background)                         // אנדרואיד בלבד: כבוי עד הפעלה מפורשת
         val mon = c.getJSONObject("MONITOR")
         assertEquals(mon.getDouble("MIN_SECONDS"), HazardMonitor.MIN_SECONDS, 0.0)
@@ -252,7 +253,8 @@ class HazardParityTest {
     }
 
     private fun prefsOf(o: JSONObject?) = if (o == null) HazardPrefs() else HazardPrefs(o.getBoolean("popups"), o.getBoolean("sound"),
-        o.getBoolean("vibration"), o.getString("min_severity"), o.getString("language"))
+        o.getBoolean("vibration"), o.getString("min_severity"), o.getString("language"),
+        gunshotListen = o.optBoolean("gunshot_listen", false))
 
     @Test fun monitor_script_matches_python_monitor() {
         val m = p.getJSONObject("monitor")

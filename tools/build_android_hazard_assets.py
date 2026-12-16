@@ -316,8 +316,9 @@ def monitor_script(rule):
     below = {"detected": False, "score": round(rule["t_low"] - 0.5, 3), "probability": 0.3}
     D = dict(HA.DEFAULTS)
     return [
-        {"now": 1000.0, "seconds": 1.5, "reports": [_rep([_ev("gunshot", "high", 0.91), _ev("siren", "info")])]},
-        {"now": 1010.0, "seconds": 1.5, "reports": [_rep([_ev("gunshot", "high", 0.95)])]},           # grouped
+        {"now": 990.0, "seconds": 1.5, "reports": [_rep([_ev("gunshot", "high", 0.96)])]},            # gunshot_listen off: nothing
+        {"now": 1000.0, "seconds": 1.5, "reports": [_rep([_ev("explosion", "high", 0.91), _ev("siren", "info")])]},
+        {"now": 1010.0, "seconds": 1.5, "reports": [_rep([_ev("explosion", "high", 0.95)])]},         # grouped
         {"now": 1015.0, "seconds": 1.5, "reports": [_rep([_ev("alarm", "medium", 0.7)])]},            # rate limited
         {"now": 1040.0, "seconds": 1.5, "reports": [_rep([_ev("impact", "low", 0.6)])]},              # new, below min
         {"now": 1070.0, "seconds": 1.5, "reports": [_rep([_ev("glass_break", "medium", 0.66)])]},     # update (break)
@@ -343,8 +344,11 @@ def monitor_script(rule):
         {"now": 3600.0, "seconds": 1.5, "reports": [_rep([], distress=soft())]},
         {"now": 3660.0, "seconds": 1.5, "reports": [_rep([], distress=soft())]},
         {"now": 3720.0, "seconds": 1.5, "reports": [_rep([], distress=soft())]},
+        # ירי בזיהוי ברקע: כבוי כברירת מחדל (למעלה), כאן מופעל בהגדרות -> חלון
+        {"now": 3800.0, "seconds": 1.5, "reports": [_rep([_ev("gunshot", "high", 0.93)])],
+         "prefs": dict(D, gunshot_listen=True)},
         # חלונות קופצים כבויים: נרשם בלבד
-        {"now": 4000.0, "seconds": 1.5, "reports": [_rep([_ev("gunshot", "high", 0.97, near=True)])],
+        {"now": 4000.0, "seconds": 1.5, "reports": [_rep([_ev("explosion", "high", 0.97, near=True)])],
          "prefs": dict(D, popups=False)},
         # איכות לא זמינה (שקט דיגיטלי) ומקטע קצר מדי
         {"now": 5000.0, "seconds": 1.5, "reports": [_rep([_ev("alarm", "medium")], quality="unavailable")]},

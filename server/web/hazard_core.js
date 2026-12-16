@@ -17,11 +17,14 @@ export const MIN_SEVERITY_OPTIONS_EN = { high: 'High only', medium: 'Medium and 
 export const FAMILY = {
   gunshot: 'blast', explosion: 'blast', fireworks: 'blast', scream: 'voice',
   distress_voice: 'voice', glass_break: 'break', impact: 'break', alarm: 'signal', siren: 'signal',
+  danger_sound: 'danger_sound',
 };
 export const FALSE_REASONS = { music_tv: 'מוזיקה / טלוויזיה', fireworks: 'זיקוקים', horn: 'צופר רכב', construction: 'עבודות / בנייה', other: 'אחר' };
 export const RESPONSES = ['sos', 'safe_place', 'contacts', 'call', 'false_alarm', 'dismiss'];
 // hazard_alerts.DEFAULTS + the PWA-only foreground listening switch (default OFF)
-export const DEFAULTS = { popups: true, sound: true, vibration: false, min_severity: 'medium', language: 'he' };
+// gunshot_listen: gunshot window in continuous listening, OFF by default (product-owner decision 2026-12-16; see CLAUDE.md)
+export const DEFAULTS = { popups: true, sound: true, vibration: false, min_severity: 'medium', language: 'he',
+  danger_sound_listen: false, gunshot_listen: false };
 export const PWA_DEFAULTS = { ...DEFAULTS, listen: false };
 
 export const STRINGS = {
@@ -75,6 +78,7 @@ export const STRINGS = {
 export const LABELS_EN = {
   gunshot: 'Gunshot', explosion: 'Explosion', fireworks: 'Fireworks', glass_break: 'Glass breaking',
   siren: 'Siren', alarm: 'Alarm', scream: 'Scream', impact: 'Heavy impact', distress_voice: 'Distress voice (scream / shout / crying)',
+  danger_sound: 'Danger sound (scream / blow)',
 };
 export const EXPLAIN_EN = {
   gunshot: 'A sound similar to a gunshot. Fireworks and drums can sound alike.',
@@ -83,6 +87,7 @@ export const EXPLAIN_EN = {
   scream: 'A sound similar to a scream. Happy shouting and play sound alike.',
   distress_voice: 'Sounds like screaming, shouting or crying. Happy shouting and play sound alike.',
   glass_break: 'A glass-breaking sound.', impact: 'A heavy impact.',
+  danger_sound: 'Sounds like a scream or a blow. Laughter, crowds and sports can sound alike. The detector is more sensitive in areas with more crime.',
 };
 export const REASONS_EN = { music_tv: 'Music / TV', fireworks: 'Fireworks', horn: 'Vehicle horn', construction: 'Construction', other: 'Other' };
 
@@ -92,7 +97,7 @@ export const fmt = (s, vars) => String(s).replace(/\{(\w+)\}/g, (m, k) => (vars 
 export function cleanPrefs(p, { canVibrate = true } = {}) {
   const out = { ...PWA_DEFAULTS };
   for (const k of Object.keys(PWA_DEFAULTS)) if (p && p[k] !== undefined) out[k] = p[k];
-  for (const k of ['popups', 'sound', 'vibration', 'listen']) out[k] = !!out[k];
+  for (const k of ['popups', 'sound', 'vibration', 'listen', 'danger_sound_listen', 'gunshot_listen']) out[k] = !!out[k];
   if (!(out.min_severity in MIN_SEVERITY_OPTIONS)) out.min_severity = DEFAULTS.min_severity;
   if (!(out.language in STRINGS)) out.language = DEFAULTS.language;
   if (!canVibrate) out.vibration = false;               // like Windows: never keep a value that cannot happen
@@ -227,8 +232,10 @@ export class MonitorCore {
       rep.distress = best;
     }
     const dets = [];
+    const prefs0 = this.prefsFn();
     for (const e of rep.events || []) {
       if ((SEVERITY_RANK[e.severity_prior] || 0) < SEVERITY_RANK.low) continue;   // "info" (siren): no popup
+      if (e.category === 'gunshot' && !prefs0.gunshot_listen) continue;          // gunshot while listening: only if turned on
       dets.push({
         category: e.category, severity: e.severity_prior, confidence: Number(e.detection_confidence || 0), label_he: e.label_he ?? null,
         explanation: explain(e),

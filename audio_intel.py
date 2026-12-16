@@ -214,8 +214,11 @@ def _category_frames(cat, c, scores, emb):
     return np.asarray(scores)[:, c["yam_idx"]].max(axis=1)
 
 
-def analyze(audio, sr, log_callback=None):
+def analyze(audio, sr, log_callback=None, area_ratio=None):
     """
+    area_ratio: the area's crime ratio to the city median (area_risk), or None. Only the sound-danger model uses it:
+    the riskier the area, the lower its threshold (sound_danger.py). None = base sensitivity, never "safe".
+
     מחזיר dict (ראו docstring של המודול), או None כשהמנוע לא זמין (אין מודל / אין YAMNet).
     שקט דיגיטלי מחזיר דו"ח עם quality.status == "unavailable" ובלי אירועים - כדי שהמערכת תדע שהמיקרופון
     לא עובד ולא תסיק "שקט = בטוח".
@@ -228,7 +231,8 @@ def analyze(audio, sr, log_callback=None):
     if yam is None:
         return None
     report = {"engine": VERSION, "model_version": _STATE["card"]["version"], "quality": q, "events": [],
-              "suspected_unvalidated": [], "top": [], "distress": None, "danger_probability": None,
+              "suspected_unvalidated": [], "top": [], "distress": None, "sound_danger": None,
+              "danger_probability": None,
               "danger_probability_reason": "לא ניתן לאמוד הסתברות לסכנה מצליל בלבד: אין נתוני שטח מאומתים, "
                                            "וירי / זיקוקים / סרט נשמעים דומה. זיהוי צליל ≠ סכנה."}
     if q["status"] == "unavailable":
@@ -240,6 +244,12 @@ def analyze(audio, sr, log_callback=None):
     if len(emb) == 0:
         return report
     report["distress"] = acoustic_ai_module.analyze_embeddings(emb)
+    try:
+        import sound_danger
+        report["sound_danger"] = sound_danger.assess(emb, x16, area_ratio)
+    except Exception as exc:  # noqa: BLE001 - optional model; the rest of the report is unchanged
+        if log_callback:
+            log_callback(f"⚠️ מודל הסכנה הקולי נכשל: {exc}")
     v2 = _load_v2()
     v2_scores = {}
     if v2:
@@ -347,6 +357,9 @@ def compact(report):
     out = {k: report.get(k) for k in keep}
     d = report.get("distress")
     out["distress"] = None if not d else {k: d.get(k) for k in ("score", "detected", "probability")}
+    sd = report.get("sound_danger")
+    out["sound_danger"] = None if not sd else {k: sd.get(k) for k in ("model", "probability", "threshold", "area_ratio",
+                                                                      "area_tier", "level")}
     return out
 
 

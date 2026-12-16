@@ -122,6 +122,22 @@ def danger_level(sound_severity, area, area_lowered=False):
     return sound_severity
 
 
+
+# ================================================================= the sound-danger model (sound_danger.py)
+def sound_ratio(area):
+    """The ratio sound_danger.threshold uses, from a lookup() result. Unknown area -> None (= base threshold)."""
+    if not area or not area.get("known") or area.get("ratio") is None:
+        return None
+    return float(area["ratio"])
+
+
+def ratio_at(location, username=None, now=None):
+    """Area ratio for the risk assessment after a trigger. None when the user turned area sensitivity off,
+    or the area is unknown; None never means "safe"."""
+    if username is not None and not enabled(username):
+        return None
+    return sound_ratio(lookup(location, now))
+
 # ================================================================= הגדרה (ברירת מחדל: פעיל)
 def enabled(username):
     try:

@@ -109,11 +109,12 @@ class HazardAlertsTest {
         val store = HazardPrefsStore(SealedFileTextStore(f, AesGcmSealer { key }))
         val d = store.load()
         assertTrue(d.popups); assertEquals("medium", d.minSeverity); assertFalse(d.background)   // זיהוי ברקע כבוי
-        store.save(HazardPrefs(popups = false, sound = false, vibration = true, minSeverity = "high", language = "en", background = true))
+        store.save(HazardPrefs(popups = false, sound = false, vibration = true, minSeverity = "high", language = "en", background = true,
+            gunshotListen = true))
         val raw = String(f.readBytes(), Charsets.ISO_8859_1)
         assertFalse(raw.contains("popups")); assertFalse(raw.contains("min_severity"))     // מוצפן
         val reloaded = HazardPrefsStore(SealedFileTextStore(f, AesGcmSealer { key })).load()  // "הפעלה מחדש"
-        assertEquals(HazardPrefs(false, false, true, "high", "en", true), reloaded)
+        assertEquals(HazardPrefs(false, false, true, "high", "en", true, true), reloaded)
         try { store.save(HazardPrefs(minSeverity = "extreme")); fail() } catch (_: IllegalArgumentException) { }
         try { store.save(HazardPrefs(language = "fr")); fail() } catch (_: IllegalArgumentException) { }
         // ערך לא תקין / מפתח אחר -> ברירות המחדל, לא קריסה
@@ -157,10 +158,10 @@ class HazardAlertsTest {
     private fun audio(sec: Double = 1.5) = FloatArray((16000 * sec).toInt()) { (Math.sin(it * 0.3) * 0.05).toFloat() }
 
     @Test fun monitor_shows_records_without_audio_or_location_and_groups() {
-        val r = rig(report("gunshot" to "high", "siren" to "info"))
+        val r = rig(report("explosion" to "high", "siren" to "info"))
         val out = r.mon.process(audio(), now)
         assertEquals(listOf("new"), out.map { it.kind })                               // סירנה = מידע, לא חלון
-        assertEquals("gunshot", r.shown.single().second.category)
+        assertEquals("explosion", r.shown.single().second.category)
         val rec = r.log.list().single()
         assertTrue(rec.getBoolean("shown")); assertEquals("hazard_audio_v1", rec.getString("model_version"))
         val txt = rec.toString()
@@ -169,8 +170,19 @@ class HazardAlertsTest {
         assertEquals(1, r.shown.size)                                                  // אותו אירוע - לא חלון שני
     }
 
+    @Test fun gunshot_window_in_background_listening_is_opt_in() {
+        assertFalse(HazardPrefs().gunshotListen)                                       // כמו Windows: כבוי כברירת מחדל
+        val off = rig(report("gunshot" to "high", "explosion" to "high"))
+        off.mon.process(audio(), now)
+        assertEquals(listOf("explosion"), off.shown.map { it.second.category })         // ירי לא מקפיץ, פיצוץ כן
+        assertTrue(off.log.list().none { it.getString("category") == "gunshot" })
+        val on = rig(report("gunshot" to "high"), prefs = HazardPrefs(gunshotListen = true))
+        on.mon.process(audio(), now)
+        assertEquals("gunshot", on.shown.single().second.category)
+    }
+
     @Test fun popups_disabled_detection_still_runs_and_is_recorded() {
-        val r = rig(report("gunshot" to "high"), prefs = HazardPrefs(popups = false))
+        val r = rig(report("explosion" to "high"), prefs = HazardPrefs(popups = false))
         r.mon.process(audio(), now)
         assertTrue(r.shown.isEmpty())
         val rec = r.log.list().single()
@@ -182,15 +194,15 @@ class HazardAlertsTest {
         r.mon.process(audio(), now)
         assertTrue(r.shown.isEmpty()); assertEquals("below_min_severity", r.log.list().single().getString("not_shown_reason"))
         // מצוקה שקטה -> לעולם לא חלון; SOS פעיל -> event_active
-        val silent = rig(report("gunshot" to "high"), can = HazardGate.canShow(true, "silent", false, null))
+        val silent = rig(report("explosion" to "high"), can = HazardGate.canShow(true, "silent", false, null))
         silent.mon.process(audio(), now)
         assertTrue(silent.shown.isEmpty()); assertEquals("silent_tracking", silent.log.list().single().getString("not_shown_reason"))
-        val sos = rig(report("gunshot" to "high"), can = HazardGate.canShow(true, "loud", false, null))
+        val sos = rig(report("explosion" to "high"), can = HazardGate.canShow(true, "loud", false, null))
         sos.mon.process(audio(), now)
         assertTrue(sos.shown.isEmpty()); assertEquals("event_active", sos.log.list().single().getString("not_shown_reason"))
-        val dig = rig(report("gunshot" to "high", quality = "unavailable"))
+        val dig = rig(report("explosion" to "high", quality = "unavailable"))
         assertTrue(dig.mon.process(audio(), now).isEmpty()); assertTrue(dig.shown.isEmpty())
-        val short = rig(report("gunshot" to "high"))
+        val short = rig(report("explosion" to "high"))
         assertTrue(short.mon.process(audio(0.2), now).isEmpty())                       // קצר מדי
     }
 

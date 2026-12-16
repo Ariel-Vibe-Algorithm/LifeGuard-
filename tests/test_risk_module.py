@@ -77,7 +77,7 @@ class RiskTests(unittest.TestCase):
              mock.patch.object(risk_module, "classify_distress_audio",
                                lambda audio, sr, log=None: seen.append((len(audio), sr)) or AI_NO), \
              mock.patch.object(risk_module, "analyze_audio_events",
-                               lambda audio, sr, log=None: seen.append((len(audio), sr)) or None), \
+                               lambda audio, sr, log=None, **_: seen.append((len(audio), sr)) or None), \
              mock.patch.object(risk_module, "detect_dangerous_keywords", return_value=[]):
             r = risk_module.assess_risk(sensor_signals=[])
         self.assertEqual(calls, [1])                          # המיקרופון נפתח פעם אחת

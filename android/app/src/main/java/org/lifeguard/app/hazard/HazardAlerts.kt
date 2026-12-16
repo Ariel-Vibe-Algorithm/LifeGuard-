@@ -30,7 +30,8 @@ object HazardAlerts {
     val MIN_SEVERITY_OPTIONS_EN = linkedMapOf("high" to "High danger only", "medium" to "Medium and above (recommended)",
         "low" to "Every detection")
     val FAMILY = mapOf("gunshot" to "blast", "explosion" to "blast", "fireworks" to "blast", "scream" to "voice",
-        "distress_voice" to "voice", "glass_break" to "break", "impact" to "break", "alarm" to "signal", "siren" to "signal")
+        "distress_voice" to "voice", "glass_break" to "break", "impact" to "break", "alarm" to "signal", "siren" to "signal",
+        "danger_sound" to "danger_sound")
     val FALSE_REASONS = linkedMapOf("music_tv" to "מוזיקה / טלוויזיה", "fireworks" to "זיקוקים", "horn" to "צופר רכב",
         "construction" to "עבודות / בנייה", "other" to "אחר")
     val REASONS_EN = linkedMapOf("music_tv" to "Music / TV", "fireworks" to "Fireworks", "horn" to "Vehicle horn",
@@ -39,14 +40,17 @@ object HazardAlerts {
     val ACTION_RESPONSES = setOf("sos", "safe_place", "contacts", "call")
     val LABELS_EN = mapOf("gunshot" to "Gunshot", "explosion" to "Explosion", "fireworks" to "Fireworks",
         "glass_break" to "Glass breaking", "siren" to "Siren", "alarm" to "Alarm", "scream" to "Scream",
-        "impact" to "Heavy impact", "distress_voice" to "Distress voice (scream / shout / crying)")
+        "impact" to "Heavy impact", "distress_voice" to "Distress voice (scream / shout / crying)",
+        "danger_sound" to "Danger sound (scream / blow)")
     val EXPLAIN_EN = mapOf(
         "gunshot" to "A sound similar to a gunshot. Fireworks and drums can sound alike.",
         "explosion" to "A sound similar to an explosion. Fireworks and thunder can sound alike.",
         "alarm" to "An alarm sound. Car horns are sometimes detected as alarms.",
         "scream" to "A sound similar to a scream. Happy shouting and play sound alike.",
         "distress_voice" to "Sounds like screaming, shouting or crying. Happy shouting and play sound alike.",
-        "glass_break" to "A glass-breaking sound.", "impact" to "A heavy impact.")
+        "glass_break" to "A glass-breaking sound.", "impact" to "A heavy impact.",
+        "danger_sound" to "Sounds like a scream or a blow. Laughter, crowds and sports can sound alike. " +
+            "The detector is more sensitive in areas with more crime.")
 
     fun rank(severity: String?) = SEVERITY_RANK[severity] ?: 0
     fun family(category: String) = FAMILY[category] ?: category
@@ -164,9 +168,12 @@ data class HazardPrefs(
     val language: String = "he",
     /** "זיהוי סכנה ברקע" (מיקרופון פתוח בשירות חזית) */
     val background: Boolean = false,
+    /** חלון "ירי" בזיהוי ברקע. כבוי כברירת מחדל, כמו ב-Windows (hazard_alerts.DEFAULTS["gunshot_listen"], החלטה 2026-12-16) */
+    val gunshotListen: Boolean = false,
 ) {
     fun toJson(): JSONObject = JSONObject().put("popups", popups).put("sound", sound).put("vibration", vibration)
         .put("min_severity", minSeverity).put("language", language).put("background", background)
+        .put("gunshot_listen", gunshotListen)
 
     fun validate(): HazardPrefs {
         require(minSeverity in HazardAlerts.MIN_SEVERITY_OPTIONS) { "רמת חומרה לא מוכרת" }
@@ -183,7 +190,7 @@ data class HazardPrefs(
             fun s(k: String, def: String, ok: Collection<String>) = (o.opt(k) as? String)?.takeIf { it in ok } ?: def
             return HazardPrefs(b("popups", d.popups), b("sound", d.sound), b("vibration", d.vibration),
                 s("min_severity", d.minSeverity, HazardAlerts.MIN_SEVERITY_OPTIONS.keys), s("language", d.language, HazardText.LANGS),
-                b("background", d.background))
+                b("background", d.background), b("gunshot_listen", d.gunshotListen))
         }
     }
 }

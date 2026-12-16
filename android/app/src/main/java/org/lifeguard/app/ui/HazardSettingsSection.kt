@@ -21,6 +21,7 @@ object HazardSettingsText {
     const val EXPLAIN = "כשה-AI מזהה צליל שעשוי להעיד על סכנה (ירי, פיצוץ, שבירה, צרחה...) מופיעה התראה עם אפשרויות: " +
         "SOS, מקום בטוח, התראה לאנשי הקשר, חיוג לחירום, התראת שווא. ה-AI לעולם לא מפעיל SOS לבד, ולא פונה לאיש בלי לחיצה ואישור."
     const val POPUPS = "חלונות קופצים על סכנה שזוהתה"
+    const val GUNSHOT = "ניסיוני: חלון על ירי גם בזיהוי ברקע (זיקוקים ותופים מזוהים לפעמים כירי)"
     const val SOUND = "צליל התראה"
     const val VIBRATION = "רטט"
     const val MIN_SEVERITY = "להציג מ:"
@@ -88,6 +89,8 @@ class HazardSettingsSection(
         val p = prefs()
         box.addView(Ui.text(a, HazardSettingsText.EXPLAIN, 14f, color = Ui.gray(a), topDp = 0))
         box.addView(switch(HazardSettingsText.POPUPS, p.popups) { save(prefs().copy(popups = it)) })
+        box.addView(separator())
+        box.addView(switch(HazardSettingsText.GUNSHOT, p.gunshotListen) { save(prefs().copy(gunshotListen = it)) })
         box.addView(separator())
         box.addView(switch(HazardSettingsText.SOUND, p.sound) { save(prefs().copy(sound = it)) })
         box.addView(separator())

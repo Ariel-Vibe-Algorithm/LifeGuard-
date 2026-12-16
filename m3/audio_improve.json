@@ -1,0 +1,1008 @@
+{
+ "preregistered": [
+  "Primary: on the fresh set, recall of the new model at its 'check' threshold (fixed from OOF, recall 85%) is >= 85% of danger clips, with the title-cleaned labels; also reported with the original labels.",
+  "Secondary: at equal recall (85%) the new model has higher precision than the shipped LR on the fresh set, and a higher ROC-AUC (both label sets, same clips, same run).",
+  "Secondary: precision at the 'high' threshold on the fresh set is >= 90%.",
+  "Decision rule (manager, fixed before the run): all pass -> ship. Primary passes, a secondary fails -> ship and say which failed. Primary fails -> thresholds stay (no tuning on fresh data); ship only if the new model still beats the M3 LR on fresh P@R85 and AUC (original labels), with the honest recall and no '>85%' claim; otherwise restore the M3 LR. The fresh set is spent after this run.",
+  "Reported, not judged: per-group flag rates; precision reweighted to the train+val sound-type mix (the fresh set has 25% danger and 40% drums vs 37% / 14% in train+val, so its raw precision is expected near 0.47 even with no degradation); window false alarms per hour; the app engine before M3 on the same clips."
+ ],
+ "target_recall": 0.85,
+ "high_precision": 0.95,
+ "groups": [
+  "blow",
+  "children",
+  "clap",
+  "crowd_cheer",
+  "door_slam",
+  "drums_music",
+  "kitchen_thud",
+  "laughter",
+  "scream",
+  "sports_hit"
+ ],
+ "cv": {
+  "high_rule": {
+   "fa_cap_per_hour": 18.74367256423854,
+   "t_high_precision_only": 0.6014220741093912
+  },
+  "lr": {
+   "orig": {
+    "auc": 0.8272573401628548,
+    "ap": 0.7635378489690989,
+    "p_at_r85": 0.5643082211400745,
+    "t_r85": 0.3843190290206201,
+    "t_high": 0.8746737290071305
+   },
+   "clean": {
+    "auc": 0.853001550828272,
+    "ap": 0.7556602509612443,
+    "p_at_r85": 0.5192433137638617,
+    "t_r85": 0.4340128154631323,
+    "t_high": 0.8933953801753655
+   },
+   "thresholds": {
+    "check": 0.5,
+    "high": 0.883
+   },
+   "levels": {
+    "check": {
+     "orig": {
+      "tp": 1676,
+      "fn": 641,
+      "fp": 964,
+      "tn": 2983,
+      "recall": 0.7233491583944757,
+      "precision": 0.6348484848484849,
+      "recall_ci": [
+       0.7047756220765274,
+       0.7411832921380402
+      ],
+      "threshold": 0.5
+     },
+     "clean": {
+      "tp": 1470,
+      "fn": 402,
+      "fp": 1123,
+      "tn": 3162,
+      "recall": 0.7852564102564102,
+      "precision": 0.5669109139992287,
+      "recall_ci": [
+       0.7660797010926284,
+       0.8032647467541407
+      ],
+      "threshold": 0.5
+     },
+     "windows": {
+      "event_recall": 0.8493741907639188,
+      "fa_per_hour": 676.2763341850263,
+      "neg_hours": 8.642916666666666
+     },
+     "per_group": {
+      "blow": 0.5754414125200642,
+      "children": 0.36574074074074076,
+      "clap": 0.42105263157894735,
+      "crowd_cheer": 0.07393715341959335,
+      "door_slam": 0.19661016949152543,
+      "drums_music": 0.13683010262257697,
+      "kitchen_thud": 0.4013840830449827,
+      "laughter": 0.3142361111111111,
+      "scream": 0.8954248366013072,
+      "sports_hit": 0.29850746268656714
+     }
+    },
+    "high": {
+     "orig": {
+      "tp": 484,
+      "fn": 1833,
+      "fp": 20,
+      "tn": 3927,
+      "recall": 0.20889080707811825,
+      "precision": 0.9603174603174603,
+      "recall_ci": [
+       0.19282657658104735,
+       0.22591876131706679
+      ],
+      "threshold": 0.883
+     },
+     "clean": {
+      "tp": 477,
+      "fn": 1395,
+      "fp": 26,
+      "tn": 4259,
+      "recall": 0.2548076923076923,
+      "precision": 0.94831013916501,
+      "recall_ci": [
+       0.2355838225233509,
+       0.2750358374735273
+      ],
+      "threshold": 0.883
+     },
+     "windows": {
+      "event_recall": 0.27406128614587827,
+      "fa_per_hour": 18.74367256423854,
+      "neg_hours": 8.642916666666666
+     },
+     "per_group": {
+      "blow": 0.048154093097913325,
+      "children": 0.023148148148148147,
+      "clap": 0.0021929824561403508,
+      "crowd_cheer": 0.0036968576709796672,
+      "door_slam": 0.001694915254237288,
+      "drums_music": 0.0,
+      "kitchen_thud": 0.0,
+      "laughter": 0.017361111111111112,
+      "scream": 0.39589169000933705,
+      "sports_hit": 0.0024875621890547263
+     }
+    }
+   },
+   "per_fold": [
+    {
+     "p_at_r85": 0.5751824817518248,
+     "recall_at_check": 0.7602591792656588
+    },
+    {
+     "p_at_r85": 0.6086286594761171,
+     "recall_at_check": 0.7112068965517241
+    },
+    {
+     "p_at_r85": 0.5634807417974322,
+     "recall_at_check": 0.6896551724137931
+    },
+    {
+     "p_at_r85": 0.48702101359703337,
+     "recall_at_check": 0.7019438444924406
+    },
+    {
+     "p_at_r85": 0.5837037037037037,
+     "recall_at_check": 0.7537796976241901
+    }
+   ]
+  },
+  "mc": {
+   "orig": {
+    "auc": 0.8528120601858964,
+    "ap": 0.7968875426343429,
+    "p_at_r85": 0.5901737567405632,
+    "t_r85": 0.1610522626630131,
+    "t_high": 0.6014220741093912
+   },
+   "clean": {
+    "auc": 0.8741110163659755,
+    "ap": 0.7865599467922506,
+    "p_at_r85": 0.5554780181437544,
+    "t_r85": 0.1894929460332132,
+    "t_high": 0.7123163137930173
+   },
+   "thresholds": {
+    "check": 0.1610522626630131,
+    "high": 0.6808474619092217
+   },
+   "levels": {
+    "check": {
+     "orig": {
+      "tp": 1970,
+      "fn": 347,
+      "fp": 1368,
+      "tn": 2579,
+      "recall": 0.8502373759171342,
+      "precision": 0.5901737567405632,
+      "recall_ci": [
+       0.8351281262874344,
+       0.8641871565823658
+      ],
+      "threshold": 0.1610522626630131
+     },
+     "clean": {
+      "tp": 1676,
+      "fn": 196,
+      "fp": 1583,
+      "tn": 2702,
+      "recall": 0.8952991452991453,
+      "precision": 0.5142681804234428,
+      "recall_ci": [
+       0.8806106285262262,
+       0.9083685688644277
+      ],
+      "threshold": 0.1610522626630131
+     },
+     "windows": {
+      "event_recall": 0.9249028916702633,
+      "fa_per_hour": 954.6545822687171,
+      "neg_hours": 8.642916666666666
+     },
+     "per_group": {
+      "blow": 0.7712680577849117,
+      "children": 0.33796296296296297,
+      "clap": 0.6052631578947368,
+      "crowd_cheer": 0.12939001848428835,
+      "door_slam": 0.2983050847457627,
+      "drums_music": 0.25997719498289623,
+      "kitchen_thud": 0.4913494809688581,
+      "laughter": 0.3628472222222222,
+      "scream": 0.942110177404295,
+      "sports_hit": 0.48258706467661694
+     }
+    },
+    "high": {
+     "orig": {
+      "tp": 490,
+      "fn": 1827,
+      "fp": 23,
+      "tn": 3924,
+      "recall": 0.21148036253776434,
+      "precision": 0.9551656920077972,
+      "recall_ci": [
+       0.1953370602918103,
+       0.2285788157421249
+      ],
+      "threshold": 0.6808474619092217
+     },
+     "clean": {
+      "tp": 482,
+      "fn": 1390,
+      "fp": 30,
+      "tn": 4255,
+      "recall": 0.25747863247863245,
+      "precision": 0.94140625,
+      "recall_ci": [
+       0.23818192618699144,
+       0.2777686743327966
+      ],
+      "threshold": 0.6808474619092217
+     },
+     "windows": {
+      "event_recall": 0.28744065602071645,
+      "fa_per_hour": 18.74367256423854,
+      "neg_hours": 8.642916666666666
+     },
+     "per_group": {
+      "blow": 0.04253611556982344,
+      "children": 0.018518518518518517,
+      "clap": 0.0,
+      "crowd_cheer": 0.009242144177449169,
+      "door_slam": 0.001694915254237288,
+      "drums_music": 0.0011402508551881414,
+      "kitchen_thud": 0.0,
+      "laughter": 0.019097222222222224,
+      "scream": 0.4080298786181139,
+      "sports_hit": 0.0024875621890547263
+     }
+    }
+   },
+   "per_fold": [
+    {
+     "p_at_r85": 0.6127527216174183,
+     "recall_at_check": 0.8855291576673866
+    },
+    {
+     "p_at_r85": 0.6672297297297297,
+     "recall_at_check": 0.8857758620689655
+    },
+    {
+     "p_at_r85": 0.5877976190476191,
+     "recall_at_check": 0.8362068965517241
+    },
+    {
+     "p_at_r85": 0.5331529093369418,
+     "recall_at_check": 0.8120950323974082
+    },
+    {
+     "p_at_r85": 0.5743440233236151,
+     "recall_at_check": 0.8315334773218143
+    }
+   ]
+  },
+  "gain_p_at_r85": {
+   "point": 0.025865535600488654,
+   "ci95": [
+    0.009553999123587146,
+    0.04745668474274886
+   ]
+  }
+ },
+ "n_trainval": 6264,
+ "n_danger": 2317,
+ "n_clean_kept": 6157,
+ "n_clean_danger": 1872,
+ "relabel_counts": {
+  "S2_nonvocal_in_scream": 44,
+  "B8_vocal_regroup(y kept 1)": 78,
+  "N1_help_call": 8,
+  "N3_fight_title_in_negative": 3,
+  "B7_belt_meat_thud_ambiguous_removed": 18,
+  "B5_object_nonfight": 177,
+  "B3_announcer_speech": 28,
+  "B4_clap": 38,
+  "B6_bare_kick_ambiguous_removed": 40,
+  "B1_music_kick": 62,
+  "B2_weapon_explosion_removed": 49
+ },
+ "export_in_sample_recall_at_check": 0.8869227449287872,
+ "fresh": {
+  "n": 1240,
+  "n_danger": 313,
+  "n_uploaders": 547,
+  "n_clean_kept": 1201,
+  "n_clean_danger": 264,
+  "group_counts": {
+   "door_slam": 121,
+   "drums_music": 492,
+   "kitchen_thud": 18,
+   "children": 29,
+   "sports_hit": 107,
+   "laughter": 70,
+   "scream": 129,
+   "blow": 184,
+   "clap": 49,
+   "crowd_cheer": 41
+  },
+  "models": {
+   "lr": {
+    "orig": {
+     "auc": 0.8185806700648973,
+     "ap": 0.6877206934393669,
+     "p_at_r85": 0.39092240117130306,
+     "t_r85": 0.33012789559225847,
+     "t_high": 0.8288466525894489
+    },
+    "clean": {
+     "auc": 0.8618010413634747,
+     "ap": 0.7231014763587973,
+     "p_at_r85": 0.41208791208791207,
+     "t_r85": 0.40685313422341723,
+     "t_high": 0.8288466525894489
+    },
+    "levels": {
+     "check": {
+      "orig": {
+       "tp": 209,
+       "fn": 104,
+       "fp": 191,
+       "tn": 736,
+       "recall": 0.6677316293929713,
+       "precision": 0.5225,
+       "recall_ci": [
+        0.613792358403152,
+        0.7176035189058881
+       ],
+       "threshold": 0.5
+      },
+      "clean": {
+       "tp": 198,
+       "fn": 66,
+       "fp": 198,
+       "tn": 739,
+       "recall": 0.75,
+       "precision": 0.5,
+       "recall_ci": [
+        0.6944322506967661,
+        0.7983963465039675
+       ],
+       "threshold": 0.5
+      },
+      "windows": {
+       "event_recall": 0.7539936102236422,
+       "fa_per_hour": 580.0486618004866,
+       "neg_hours": 2.055
+      },
+      "per_group": {
+       "blow": 0.5054347826086957,
+       "children": 0.3448275862068966,
+       "clap": 0.12244897959183673,
+       "crowd_cheer": 0.1951219512195122,
+       "door_slam": 0.15702479338842976,
+       "drums_music": 0.18495934959349594,
+       "kitchen_thud": 0.16666666666666666,
+       "laughter": 0.2857142857142857,
+       "scream": 0.8992248062015504,
+       "sports_hit": 0.3177570093457944
+      },
+      "precision_trainval_mix": 0.6570986373035851
+     },
+     "high": {
+      "orig": {
+       "tp": 67,
+       "fn": 246,
+       "fp": 2,
+       "tn": 925,
+       "recall": 0.21405750798722045,
+       "precision": 0.9710144927536232,
+       "recall_ci": [
+        0.17222726267047356,
+        0.2628216702979245
+       ],
+       "threshold": 0.883
+      },
+      "clean": {
+       "tp": 67,
+       "fn": 197,
+       "fp": 2,
+       "tn": 935,
+       "recall": 0.2537878787878788,
+       "precision": 0.9710144927536232,
+       "recall_ci": [
+        0.20508224097682198,
+        0.3095562617800313
+       ],
+       "threshold": 0.883
+      },
+      "windows": {
+       "event_recall": 0.2747603833865815,
+       "fa_per_hour": 5.35279805352798,
+       "neg_hours": 2.055
+      },
+      "per_group": {
+       "blow": 0.04891304347826087,
+       "children": 0.0,
+       "clap": 0.0,
+       "crowd_cheer": 0.0,
+       "door_slam": 0.0,
+       "drums_music": 0.0020325203252032522,
+       "kitchen_thud": 0.0,
+       "laughter": 0.014285714285714285,
+       "scream": 0.4496124031007752,
+       "sports_hit": 0.0
+      },
+      "precision_trainval_mix": 0.9818801023349775
+     }
+    }
+   },
+   "mc": {
+    "orig": {
+     "auc": 0.8298782358151443,
+     "ap": 0.6951474989016152,
+     "p_at_r85": 0.42857142857142855,
+     "t_r85": 0.13392765904994883,
+     "t_high": 0.728396951745419
+    },
+    "clean": {
+     "auc": 0.8672463697810548,
+     "ap": 0.7286528123929649,
+     "p_at_r85": 0.42857142857142855,
+     "t_r85": 0.16031288785247866,
+     "t_high": 0.728396951745419
+    },
+    "levels": {
+     "check": {
+      "orig": {
+       "tp": 247,
+       "fn": 66,
+       "fp": 285,
+       "tn": 642,
+       "recall": 0.7891373801916933,
+       "precision": 0.4642857142857143,
+       "recall_ci": [
+        0.7405780508782561,
+        0.83068531857828
+       ],
+       "threshold": 0.1610522626630131
+      },
+      "clean": {
+       "tp": 224,
+       "fn": 40,
+       "fp": 293,
+       "tn": 644,
+       "recall": 0.8484848484848485,
+       "precision": 0.4332688588007737,
+       "recall_ci": [
+        0.8002561763389854,
+        0.886717019759007
+       ],
+       "threshold": 0.1610522626630131
+      },
+      "windows": {
+       "event_recall": 0.8722044728434505,
+       "fa_per_hour": 800.9732360097323,
+       "neg_hours": 2.055
+      },
+      "per_group": {
+       "blow": 0.6956521739130435,
+       "children": 0.2413793103448276,
+       "clap": 0.32653061224489793,
+       "crowd_cheer": 0.1951219512195122,
+       "door_slam": 0.2809917355371901,
+       "drums_music": 0.2926829268292683,
+       "kitchen_thud": 0.16666666666666666,
+       "laughter": 0.3,
+       "scream": 0.9224806201550387,
+       "sports_hit": 0.48598130841121495
+      },
+      "precision_trainval_mix": 0.6182210892094971
+     },
+     "high": {
+      "orig": {
+       "tp": 71,
+       "fn": 242,
+       "fp": 4,
+       "tn": 923,
+       "recall": 0.2268370607028754,
+       "precision": 0.9466666666666667,
+       "recall_ci": [
+        0.18391684794091,
+        0.27638129472722445
+       ],
+       "threshold": 0.6808474619092217
+      },
+      "clean": {
+       "tp": 71,
+       "fn": 193,
+       "fp": 4,
+       "tn": 933,
+       "recall": 0.2689393939393939,
+       "precision": 0.9466666666666667,
+       "recall_ci": [
+        0.2190469077580762,
+        0.3254599948291246
+       ],
+       "threshold": 0.6808474619092217
+      },
+      "windows": {
+       "event_recall": 0.28434504792332266,
+       "fa_per_hour": 9.24574209245742,
+       "neg_hours": 2.055
+      },
+      "per_group": {
+       "blow": 0.059782608695652176,
+       "children": 0.0,
+       "clap": 0.0,
+       "crowd_cheer": 0.024390243902439025,
+       "door_slam": 0.0,
+       "drums_music": 0.0,
+       "kitchen_thud": 0.05555555555555555,
+       "laughter": 0.02857142857142857,
+       "scream": 0.46511627906976744,
+       "sports_hit": 0.0
+      },
+      "precision_trainval_mix": 0.9260793735736411
+     }
+    }
+   },
+   "app": {
+    "levels": {
+     "check": {
+      "orig": {
+       "tp": 33,
+       "fn": 280,
+       "fp": 47,
+       "tn": 880,
+       "recall": 0.10543130990415335,
+       "precision": 0.4125,
+       "recall_ci": [
+        0.07606226163638433,
+        0.14436838888425438
+       ],
+       "threshold": 0.5
+      },
+      "clean": {
+       "tp": 32,
+       "fn": 232,
+       "fp": 47,
+       "tn": 890,
+       "recall": 0.12121212121212122,
+       "precision": 0.4050632911392405,
+       "recall_ci": [
+        0.08718225817718053,
+        0.16610774606413223
+       ],
+       "threshold": 0.5
+      },
+      "per_group": {
+       "blow": 0.02717391304347826,
+       "children": 0.06896551724137931,
+       "clap": 0.14285714285714285,
+       "crowd_cheer": 0.04878048780487805,
+       "door_slam": 0.2231404958677686,
+       "drums_music": 0.0040650406504065045,
+       "kitchen_thud": 0.05555555555555555,
+       "laughter": 0.014285714285714285,
+       "scream": 0.21705426356589147,
+       "sports_hit": 0.04672897196261682
+      }
+     }
+    }
+   }
+  },
+  "verdict": {
+   "primary_clean": false,
+   "primary_orig": false,
+   "secondary_precision_vs_lr_orig": true,
+   "secondary_precision_vs_lr_clean": true,
+   "secondary_auc_vs_lr_orig": true,
+   "secondary_auc_vs_lr_clean": true,
+   "secondary_high_precision": true
+  },
+  "sample": [
+   {
+    "id": "22769",
+    "name": "66 Low Timbale.wav",
+    "group": "sports_hit",
+    "y": 0,
+    "y_clean": 0,
+    "kept": true,
+    "reason": "",
+    "p": 0.1212,
+    "level": "none",
+    "p_lr": 0.3928,
+    "app": false
+   },
+   {
+    "id": "427235",
+    "name": "5) Minion punches",
+    "group": "blow",
+    "y": 1,
+    "y_clean": 1,
+    "kept": true,
+    "reason": "",
+    "p": 0.2521,
+    "level": "check",
+    "p_lr": 0.4345,
+    "app": false
+   },
+   {
+    "id": "462601",
+    "name": "closing cabinet or drawer 02",
+    "group": "door_slam",
+    "y": 0,
+    "y_clean": 0,
+    "kept": true,
+    "reason": "",
+    "p": 0.0361,
+    "level": "none",
+    "p_lr": 0.2919,
+    "app": false
+   },
+   {
+    "id": "785467",
+    "name": "Miami BD D_10 - T_0",
+    "group": "drums_music",
+    "y": 0,
+    "y_clean": 0,
+    "kept": true,
+    "reason": "",
+    "p": 0.0658,
+    "level": "none",
+    "p_lr": 0.3009,
+    "app": false
+   },
+   {
+    "id": "453174",
+    "name": "RIRE.wav",
+    "group": "laughter",
+    "y": 0,
+    "y_clean": 0,
+    "kept": true,
+    "reason": "",
+    "p": 0.1343,
+    "level": "none",
+    "p_lr": 0.3911,
+    "app": false
+   },
+   {
+    "id": "533286",
+    "name": "Drum Mixed Wave 20200823 Kick 8 Takte 120 BPM  by Klang Raum Wort.wav",
+    "group": "drums_music",
+    "y": 0,
+    "y_clean": 0,
+    "kept": true,
+    "reason": "",
+    "p": 0.2182,
+    "level": "check",
+    "p_lr": 0.4341,
+    "app": false
+   },
+   {
+    "id": "655398",
+    "name": "Oh, My Darling Clementine Loop",
+    "group": "children",
+    "y": 0,
+    "y_clean": 0,
+    "kept": true,
+    "reason": "",
+    "p": 0.0223,
+    "level": "none",
+    "p_lr": 0.0289,
+    "app": false
+   },
+   {
+    "id": "222881",
+    "name": "Deep Metal Impact (37) 2",
+    "group": "door_slam",
+    "y": 0,
+    "y_clean": 0,
+    "kept": true,
+    "reason": "",
+    "p": 0.2421,
+    "level": "check",
+    "p_lr": 0.4953,
+    "app": false
+   },
+   {
+    "id": "443491",
+    "name": "Scream1.wav",
+    "group": "scream",
+    "y": 1,
+    "y_clean": 1,
+    "kept": true,
+    "reason": "",
+    "p": 0.7126,
+    "level": "high",
+    "p_lr": 0.8138,
+    "app": false
+   },
+   {
+    "id": "360464",
+    "name": "Scream.mp3",
+    "group": "scream",
+    "y": 1,
+    "y_clean": 1,
+    "kept": true,
+    "reason": "",
+    "p": 0.9176,
+    "level": "high",
+    "p_lr": 0.9495,
+    "app": false
+   },
+   {
+    "id": "25605",
+    "name": "Amen Kick 1 C.aif",
+    "group": "drums_music",
+    "y": 0,
+    "y_clean": 0,
+    "kept": true,
+    "reason": "",
+    "p": 0.1446,
+    "level": "none",
+    "p_lr": 0.4463,
+    "app": false
+   },
+   {
+    "id": "25660",
+    "name": "Blake Hall Snare 5.aif",
+    "group": "drums_music",
+    "y": 0,
+    "y_clean": 0,
+    "kept": true,
+    "reason": "",
+    "p": 0.2044,
+    "level": "check",
+    "p_lr": 0.5171,
+    "app": false
+   },
+   {
+    "id": "107997",
+    "name": "G_SNR2 001.aif",
+    "group": "drums_music",
+    "y": 0,
+    "y_clean": 0,
+    "kept": true,
+    "reason": "",
+    "p": 0.2816,
+    "level": "check",
+    "p_lr": 0.5634,
+    "app": false
+   },
+   {
+    "id": "26367",
+    "name": "MikesRecordingUs.wav",
+    "group": "laughter",
+    "y": 0,
+    "y_clean": 0,
+    "kept": true,
+    "reason": "",
+    "p": 0.2518,
+    "level": "check",
+    "p_lr": 0.6237,
+    "app": false
+   },
+   {
+    "id": "69256",
+    "name": "drum sequence kick chh and low tom.wav",
+    "group": "drums_music",
+    "y": 0,
+    "y_clean": 0,
+    "kept": true,
+    "reason": "",
+    "p": 0.0154,
+    "level": "none",
+    "p_lr": 0.0455,
+    "app": false
+   },
+   {
+    "id": "469304",
+    "name": "Voice Shout #02",
+    "group": "scream",
+    "y": 1,
+    "y_clean": 1,
+    "kept": true,
+    "reason": "",
+    "p": 0.7866,
+    "level": "high",
+    "p_lr": 0.9156,
+    "app": false
+   },
+   {
+    "id": "118506",
+    "name": "Locker Slam.wav",
+    "group": "door_slam",
+    "y": 0,
+    "y_clean": 0,
+    "kept": true,
+    "reason": "",
+    "p": 0.037,
+    "level": "none",
+    "p_lr": 0.1352,
+    "app": false
+   },
+   {
+    "id": "819926",
+    "name": "drumfill",
+    "group": "drums_music",
+    "y": 0,
+    "y_clean": 0,
+    "kept": true,
+    "reason": "",
+    "p": 0.1672,
+    "level": "check",
+    "p_lr": 0.339,
+    "app": false
+   },
+   {
+    "id": "621182",
+    "name": "Cyber Punk Drum Fill 100 BPM.wav",
+    "group": "drums_music",
+    "y": 0,
+    "y_clean": 0,
+    "kept": true,
+    "reason": "",
+    "p": 0.0324,
+    "level": "none",
+    "p_lr": 0.0449,
+    "app": false
+   },
+   {
+    "id": "765527",
+    "name": "Bouncing on exercise ball",
+    "group": "sports_hit",
+    "y": 0,
+    "y_clean": 0,
+    "kept": true,
+    "reason": "",
+    "p": 0.1932,
+    "level": "check",
+    "p_lr": 0.5947,
+    "app": false
+   },
+   {
+    "id": "36983",
+    "name": "RebondCordeDejmbe2.wav",
+    "group": "drums_music",
+    "y": 0,
+    "y_clean": 0,
+    "kept": true,
+    "reason": "",
+    "p": 0.1161,
+    "level": "none",
+    "p_lr": 0.1701,
+    "app": false
+   },
+   {
+    "id": "566905",
+    "name": "Think Beat 126 BpM Loop - HipHop",
+    "group": "drums_music",
+    "y": 0,
+    "y_clean": 0,
+    "kept": true,
+    "reason": "",
+    "p": 0.0112,
+    "level": "none",
+    "p_lr": 0.0066,
+    "app": false
+   },
+   {
+    "id": "185536",
+    "name": "sandbag punch_single4.wav",
+    "group": "blow",
+    "y": 1,
+    "y_clean": 1,
+    "kept": true,
+    "reason": "",
+    "p": 0.0959,
+    "level": "none",
+    "p_lr": 0.3056,
+    "app": false
+   },
+   {
+    "id": "89136",
+    "name": "PixelDoorSlam3.wav",
+    "group": "door_slam",
+    "y": 0,
+    "y_clean": 0,
+    "kept": true,
+    "reason": "",
+    "p": 0.0916,
+    "level": "none",
+    "p_lr": 0.3804,
+    "app": false
+   },
+   {
+    "id": "89139",
+    "name": "PixelDoorSlam6.wav",
+    "group": "door_slam",
+    "y": 0,
+    "y_clean": 0,
+    "kept": true,
+    "reason": "",
+    "p": 0.0176,
+    "level": "none",
+    "p_lr": 0.1536,
+    "app": false
+   },
+   {
+    "id": "718214",
+    "name": "bass and kick",
+    "group": "drums_music",
+    "y": 0,
+    "y_clean": 0,
+    "kept": true,
+    "reason": "",
+    "p": 0.2005,
+    "level": "check",
+    "p_lr": 0.4865,
+    "app": false
+   },
+   {
+    "id": "139507",
+    "name": "Drum Hit 3.wav",
+    "group": "drums_music",
+    "y": 0,
+    "y_clean": 0,
+    "kept": true,
+    "reason": "",
+    "p": 0.0836,
+    "level": "none",
+    "p_lr": 0.148,
+    "app": false
+   },
+   {
+    "id": "95412",
+    "name": "4-23-10 15 chop2.wav",
+    "group": "kitchen_thud",
+    "y": 0,
+    "y_clean": 0,
+    "kept": true,
+    "reason": "",
+    "p": 0.0229,
+    "level": "none",
+    "p_lr": 0.0389,
+    "app": false
+   },
+   {
+    "id": "406640",
+    "name": "Bedroom Door Slam Open_soft hit.wav",
+    "group": "door_slam",
+    "y": 0,
+    "y_clean": 0,
+    "kept": true,
+    "reason": "",
+    "p": 0.2406,
+    "level": "check",
+    "p_lr": 0.48,
+    "app": false
+   },
+   {
+    "id": "442587",
+    "name": "181001_012_crowd_cheer.wav",
+    "group": "crowd_cheer",
+    "y": 0,
+    "y_clean": 0,
+    "kept": true,
+    "reason": "",
+    "p": 0.1664,
+    "level": "check",
+    "p_lr": 0.4929,
+    "app": false
+   }
+  ]
+ }
+}
