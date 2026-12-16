@@ -131,6 +131,20 @@ def test_min_severity_and_silent_tracking_and_digital_silence(temp_env):
     assert mon4.process(_audio(0.2)) == []                                # קצר מדי
 
 
+def test_danger_sound_model_opens_popup_and_says_area_raised_sensitivity(temp_env):
+    sd = {"detected": True, "level": "high", "probability": 0.85, "threshold": 0.33, "high_threshold": 0.8,
+          "area_ratio": 2.4, "area_tier": "high", "model": "sound_danger_test"}
+    rep = dict(_report([]), sound_danger=sd)
+    mon, shown = _monitor("dana", rep)
+    out = mon.process(_audio())
+    a = shown[0][1]
+    assert [k for k, *_ in out] == ["new"] and a["category"] == "danger_sound" and a["severity"] == "medium"
+    assert "פי 2.4" in a["explanation"] and a["meta"]["area_tier"] == "high"
+    for lvl in ("none", "check"):                         # "check" is for risk assessment only, no popup
+        mon2, shown2 = _monitor("eli", dict(_report([]), sound_danger=dict(sd, detected=lvl != "none", level=lvl)))
+        assert mon2.process(_audio()) == [] and shown2 == []
+
+
 def test_distress_voice_from_distress_head(temp_env):
     mon, shown = _monitor("dana", _report([], distress={"detected": True, "probability": 0.9, "score": 7.0}))
     mon.process(_audio())

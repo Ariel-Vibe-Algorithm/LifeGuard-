@@ -28,8 +28,10 @@ Every team member needs at least one commit under their own GitHub account.
 | `notebook/eda_plan.md`, `notebook/eda_notebook.ipynb` | EDA plan (7 sections) and the notebook that executes it, reading the raw CSV |
 | `notebook/requirements.txt` | Notebook deps (pandas, numpy, matplotlib, jupyter) |
 | `INSIGHTS.md` | The insight + baseline comparison, with numbers |
-| `m3/compare_models.py` | M3: logistic regression, decision tree, random forest vs. the baseline and the 2.12 rule on one held-out test (70/30 by area, seed 42) + leave-one-city-out check. Writes `m3/results.json` and `docs/index.html` |
-| `docs/index.html` | The public M3 page (GitHub Pages from `/docs`). Generated, don't hand-edit: rerun `python m3/compare_models.py` |
+| `m3/compare_models.py` | M3: logistic regression, decision tree, random forest vs. the baseline and the 2.12 rule on one held-out test (70/30 by area, seed 42) + leave-one-city-out check. Writes `m3/results.json` and `docs/crime.html` |
+| `m3/audio_extract.py`, `m3/compare_audio_models.py` | M3 audio: YAMNet features + the app's current decision for the Freesound API collection (`research_data/`, not in git), then LR / tree / forest vs. the app rule on the uploader-disjoint test. Chooses by 5-fold uploader-grouped CV on train+val, exports the chosen model to `models/sound_danger.npz`, writes `m3/audio_results.json` and `docs/index.html` |
+| `sound_danger.py`, `area_risk.py` | App: the sound-danger model (runs on the YAMNet pass `audio_intel` already does) with a threshold that drops as the area's crime ratio to the city median rises (`logit(t) = logit(t0) − log(clamp(ratio, 1, 3))`); unknown area = base threshold, never "safe". Risk assessment uses the "check" level, the continuous listener only the "high" level. Sound alone never starts SOS |
+| `docs/index.html`, `docs/crime.html` | The public M3 pages (GitHub Pages from `/docs`). Generated, don't hand-edit |
 
 Commands (from the repo root):
 ```

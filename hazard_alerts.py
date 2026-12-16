@@ -32,7 +32,8 @@ MIN_GAP_ANY_S = 20
 SEVERITY_RANK = {"info": 0, "low": 1, "medium": 2, "high": 3}
 MIN_SEVERITY_OPTIONS = {"high": "רק סכנה גבוהה", "medium": "בינונית ומעלה (מומלץ)", "low": "כל זיהוי"}
 FAMILY = {"gunshot": "blast", "explosion": "blast", "fireworks": "blast", "scream": "voice",
-          "distress_voice": "voice", "glass_break": "break", "impact": "break", "alarm": "signal", "siren": "signal"}
+          "distress_voice": "voice", "danger_sound": "voice", "glass_break": "break", "impact": "break",
+          "alarm": "signal", "siren": "signal"}
 FALSE_REASONS = {"music_tv": "מוזיקה / טלוויזיה", "fireworks": "זיקוקים", "horn": "צופר רכב",
                  "construction": "עבודות / בנייה", "other": "אחר"}
 RESPONSES = ("sos", "safe_place", "contacts", "call", "false_alarm", "dismiss")
@@ -76,13 +77,16 @@ STRINGS = {
 }
 LABELS_EN = {"gunshot": "Gunshot", "explosion": "Explosion", "fireworks": "Fireworks", "glass_break": "Glass breaking",
              "siren": "Siren", "alarm": "Alarm", "scream": "Scream", "impact": "Heavy impact",
-             "distress_voice": "Distress voice (scream / shout / crying)"}
+             "distress_voice": "Distress voice (scream / shout / crying)",
+             "danger_sound": "Danger sound (scream / blow)"}
 EXPLAIN_EN = {"gunshot": "A sound similar to a gunshot. Fireworks and drums can sound alike.",
               "explosion": "A sound similar to an explosion. Fireworks and thunder can sound alike.",
               "alarm": "An alarm sound. Car horns are sometimes detected as alarms.",
               "scream": "A sound similar to a scream. Happy shouting and play sound alike.",
               "distress_voice": "Sounds like screaming, shouting or crying. Happy shouting and play sound alike.",
-              "glass_break": "A glass-breaking sound.", "impact": "A heavy impact."}
+              "glass_break": "A glass-breaking sound.", "impact": "A heavy impact.",
+              "danger_sound": "Sounds like a scream or a blow. Laughter, crowds and sports can sound alike. "
+                              "The detector is more sensitive in areas with more crime."}
 REASONS_EN = {"music_tv": "Music / TV", "fireworks": "Fireworks", "horn": "Vehicle horn",
               "construction": "Construction", "other": "Other"}
 

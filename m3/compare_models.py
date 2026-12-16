@@ -21,7 +21,7 @@ Protocol (split, features, tuning and threshold were fixed before looking at tes
   that never saw its city; hyperparameters stay the ones chosen on the train split).
 
 Run from anywhere:  python m3/compare_models.py
-Writes: m3/results.json and docs/index.html
+Writes: m3/results.json and docs/crime.html (the audio model is the main page, docs/index.html)
 """
 import html
 import json
@@ -43,7 +43,7 @@ from sklearn.metrics import make_scorer
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "dashboard" / "data" / "cleaned.csv"
 OUT_JSON = ROOT / "m3" / "results.json"
-OUT_HTML = ROOT / "docs" / "index.html"
+OUT_HTML = ROOT / "docs" / "crime.html"
 
 SEED = 42
 TEST_SIZE = 0.30

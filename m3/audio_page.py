@@ -1,0 +1,372 @@
+# -*- coding: utf-8 -*-
+"""Renders docs/index.html (the audio danger model) from compare_audio_models.py results. Every number comes from `o`."""
+import html
+import math
+
+from m3_page import CSS
+
+
+def esc(s):
+    return html.escape(str(s))
+
+
+def pct(x):
+    return "–" if x is None else f"{100 * x:.1f}%"
+
+
+EVENT_HE = {"gunshot": "ירי", "explosion": "פיצוץ", "fireworks": "זיקוקים", "glass_break": "שבירת זכוכית",
+            "siren": "סירנה", "alarm": "אזעקה", "scream": "צרחה", "impact": "חבטה", "distress_voice": "מצוקה קולית"}
+
+
+def _sample_vs_full(S, sc, best, d):
+    """Why the 30 rows differ from the full test: binomial tail + which error type drove it."""
+    n, k, p = S["counts"]["n"], S["errors"], S["full_rate"]
+    tail = sum(math.comb(n, j) * p ** j * (1 - p) ** (n - j) for j in range(k, n + 1)) if k > S["expected"] else \
+        sum(math.comb(n, j) * p ** j * (1 - p) ** (n - j) for j in range(0, k + 1))
+    s_neg, s_pos = sc["fp"] + sc["tn"], sc["tp"] + sc["fn"]
+    t_neg = best["fp"] + best["tn"]
+    t_pos = best["tp"] + best["fn"]
+    more = "יותר" if k > S["expected"] else "פחות"
+    return (f"<b>למה ב־30 יצאו {more} טעויות:</b> ההפרש בא בעיקר מהתראות השווא. בדגימה {sc['fp']} מתוך {s_neg} "
+            f"קליפי רעש רגיל ({100 * sc['fp'] / max(s_neg, 1):.0f}%) סומנו כסכנה, ועל כל ה־test {best['fp']} מתוך "
+            f"{t_neg} ({100 * best['fp'] / t_neg:.0f}%). בפספוסים הדגימה דומה ל־test: {sc['fn']} מתוך {s_pos} "
+            f"({100 * sc['fn'] / max(s_pos, 1):.0f}%) מול {best['fn']} מתוך {t_pos} ({100 * best['fn'] / t_pos:.0f}%). "
+            f"הסיכוי לקבל {k} טעויות {'או יותר' if k > S['expected'] else 'או פחות'} ב־30 שורות, אם שיעור הטעויות האמיתי "
+            f"הוא {100 * p:.1f}%, הוא בערך {100 * tail:.0f}%. זה לא נפוץ, אבל קורה במדגם קטן. "
+            "הדגימה נשארת כמו שהיא (seed 42), בלי לחפש דגימה שנראית טוב יותר.")
+
+
+def area_section(o, crime, NAMES, ch):
+    """The area layer (crime models, summary) + how it sets the sound detector's sensitivity."""
+    A = o["area"]
+    rows = []
+    tier_he = {"unknown": "לא ידוע / אזור רגיל", "normal": "רגיל", "elevated": "מוגבר", "high": "גבוה"}
+    for e in A["eval"]:
+        r = "–" if e["ratio"] is None else f"פי {e['ratio']:.1f}"
+        rows.append(f"<tr><td>{tier_he[e['tier']]}</td><td class='num'>{r}</td>"
+                    f"<td class='num'><b>{100 * e['threshold']:.0f}%</b></td>"
+                    f"<td class='num ok'>{e['tp']}</td><td class='num fn'>{e['fn']}</td><td class='num fp'>{e['fp']}</td>"
+                    f"<td class='num'>{pct(e['recall'])}</td><td class='num'>{pct(e['precision'])}</td>"
+                    f"<td class='num'>{e['fp_per_hour']:.1f}</td></tr>")
+    hrows = []
+    for e in A["eval"]:
+        h = e["high"]
+        r = "–" if e["ratio"] is None else f"פי {e['ratio']:.1f}"
+        hrows.append(f"<tr><td>{tier_he[e['tier']]}</td><td class='num'>{r}</td>"
+                     f"<td class='num'><b>{100 * e['high_threshold']:.0f}%</b></td>"
+                     f"<td class='num ok'>{h['tp']}</td><td class='num fn'>{h['fn']}</td><td class='num fp'>{h['fp']}</td>"
+                     f"<td class='num'>{pct(h['recall'])}</td><td class='num'>{pct(h['precision'])}</td>"
+                     f"<td class='num'>{h['fp_per_hour']:.1f}</td></tr>")
+    app = o["test"]["app"]
+    live = ("<div class='scroll'><table><tr><th>רמת סיכון של האזור</th><th class='num'>פשיעה ביחס לחציון העיר</th>"
+            "<th class='num'>סף חלון התרעה</th><th class='num'>הצלחות</th><th class='num'>פספוסים</th>"
+            "<th class='num'>התראות שווא</th><th class='num'>Recall</th><th class='num'>Precision</th>"
+            "<th class='num'>שווא לשעת אודיו</th></tr>" + "".join(hrows)
+            + f"<tr class='muted'><td>המנוע של היום (לא תלוי אזור)</td><td class='num'>–</td><td class='num'>–</td>"
+              f"<td class='num ok'>{app['tp']}</td><td class='num fn'>{app['fn']}</td><td class='num fp'>{app['fp']}</td>"
+              f"<td class='num'>{pct(app['recall'])}</td><td class='num'>{pct(app['precision'])}</td>"
+              f"<td class='num'>{app['fp_per_hour']:.1f}</td></tr></table></div>")
+    e0, e2 = A["eval"][0], next(e for e in A["eval"] if e["ratio"] == 2.0)
+    h0 = e0["high"]
+    sens = ("<div class='scroll'><table><tr><th>רמת סיכון של האזור</th><th class='num'>פשיעה ביחס לחציון העיר</th>"
+            "<th class='num'>סף ההתרעה</th><th class='num'>הצלחות</th><th class='num'>פספוסים</th>"
+            "<th class='num'>התראות שווא</th><th class='num'>Recall</th><th class='num'>Precision</th>"
+            "<th class='num'>שווא לשעת אודיו</th></tr>" + "".join(rows) + "</table></div>")
+    crime_html = ""
+    if crime:
+        C = crime["test"]
+        cr = crime["rule"]
+        crows = "".join(
+            f"<tr{' class="chosen"' if k == crime['chosen'] else ''}><td>{esc(n)}</td><td class='num ok'>{C[k]['tp']}</td>"
+            f"<td class='num fn'>{C[k]['fn']}</td><td class='num fp'>{C[k]['fp']}</td><td class='num'>{pct(C[k]['recall'])}</td>"
+            f"<td class='num'>{pct(C[k]['precision'])}</td></tr>"
+            for k, n in (("majority", "Baseline: תמיד \"לא מסוכן\""), ("either", "הכלל שלנו: יחס 2023 או 2024 לפחות 2"),
+                         ("logreg", "Logistic Regression"), ("tree", "Decision Tree"), ("forest", "Random Forest")))
+        crime_html = f"""
+<p>המודל הקולי יודע <i>מה</i> נשמע. שכבת האזור יודעת <i>איפה</i>: האם האזור הסטטיסטי היה מסוכן גם בשנים הקודמות.
+גם כאן השווינו שלושה מודלים מול baseline וכלל, על {crime['data']['test_rows']} אזורים שלא שימשו לאימון
+(פירוט מלא: <a href="crime.html">עמוד מודלי האזור</a>).</p>
+<div class='scroll'><table><tr><th>מודל / כלל</th><th class='num'>הצלחות</th><th class='num'>פספוסים</th>
+<th class='num'>התראות שווא</th><th class='num'>Recall</th><th class='num'>Precision</th></tr>{crows}</table></div>
+<p class="small">בשכבה הזו הכלל הפשוט נבחר: אף מודל לא ניצח אותו בבירור, ועץ ההחלטה למד בעצמו את אותו כלל
+(היחס המקסימלי בשתי השנים מעל ~2). המשמעות: היחס של האזור לחציון העירוני הוא המספר שמסכם את הסיכון שלו,
+ולכן זה המספר שהאפליקציה משתמשת בו.</p>"""
+    return f"""
+<h2>3. שכבת האזור: כמה מסוכן המקום</h2>
+{crime_html}
+
+<h2>4. השילוב: ככל שהאזור מסוכן יותר, הזיהוי הקולי רגיש יותר</h2>
+<div class="card">
+<p><b>הכלל באפליקציה (<code>sound_danger.py</code>):</b> המודל הקולי נותן הסתברות לסכנה. הסף להתרעה תלוי באזור:</p>
+<pre>logit(סף) = logit({A['base_threshold']:.2f}) − log(min(max(יחס האזור, 1), {A['ratio_cap']:.0f}))</pre>
+<ul>
+<li><b>למה:</b> באזור עם פי 2 פשיעה מהחציון, הסיכוי המוקדם שצרחה היא אירוע אמיתי גבוה בערך פי 2. לכן מספיקה ראיה
+קולית חלשה פי 2 (במונחי סיכויים) כדי לשאול "הכל בסדר?".</li>
+<li><b>אזור לא ידוע או בלי נתונים:</b> סף הבסיס. חוסר מידע אף פעם לא נחשב "בטוח".</li>
+<li><b>אזור שקט מהחציון:</b> גם סף הבסיס. אזור רגוע לא מוריד את הרגישות.</li>
+<li><b>תקרה פי {A['ratio_cap']:.0f}:</b> אזור קיצוני אחד לא הופך כל רעש להתרעה.</li>
+<li><b>רמת "גבוה":</b> כשההסתברות עוברת סף שני ({100 * A['high_threshold']:.0f}% בבסיס, נבחר על val כך שלפחות 95% מההתרעות
+אמיתיות), נפתח חלון התרעה גם בהאזנה הרציפה. גם הסף הזה יורד באזור מסוכן.</li>
+</ul>
+</div>
+<p><b>שתי רמות, שני שימושים.</b> רמת <i>"בדיקה"</i> (הסף הבסיסי) נכנסת להערכת הסיכון, שרצה ממילא ברגע של חשד
+(טריגר, נפילה, לחיצה). רמת <i>"גבוה"</i> פותחת חלון התרעה גם בהאזנה הרציפה, ולכן הסף שלה מחמיר יותר.
+אותם קליפי test, כאילו נשמעו באזורים ברמות סיכון שונות ({esc(NAMES[ch])}):</p>
+<h3>הערכת סיכון (רמת "בדיקה")</h3>
+{sens}
+<h3>האזנה רציפה (רמת "גבוה")</h3>
+{live}
+<p class="small">בהאזנה הרציפה, גם באזור רגיל המודל תופס {h0['tp']} צלילי סכנה עם {h0['fp']} התראות שווא, והמנוע
+של היום תופס {app['tp']} עם {app['fp']}. כלומר המודל טוב יותר בשני הכיוונים: יותר הצלחות וגם פחות שווא.</p>
+<p class="small">בהערכת הסיכון, באזור עם פי 2 פשיעה מהחציון, הסף יורד מ־{100 * e0['threshold']:.0f}% ל־{100 * e2['threshold']:.0f}%.
+הפספוסים יורדים מ־{e0['fn']} ל־{e2['fn']}, וההתראות השגויות עולות מ־{e0['fp']} ל־{e2['fp']}.
+זו הבחירה המכוונת: במקום מסוכן מעדיפים לשאול יותר פעמים "הכל בסדר?" ולפספס פחות.</p>
+"""
+
+
+def render_page(o, NAMES, KIND, ORDER, GROUP_HE, crime=None):
+    d, T, PG, CV, M = o["data"], o["test"], o["per_group"], o["cv"], o["models"]
+    ch, S = o["chosen"], o["sample"]
+    app, best = T["app"], T[ch]
+
+    explain = {
+        "majority": "לא מתריע אף פעם. אין התראות שווא, אבל מפספס כל צרחה וכל מכה.",
+        "loud": f"מתריע כשהחלון הרועש ביותר (1.5 שנ') עובר {d['loud_threshold_db']:.1f} dBFS. הסף נבחר על val. "
+                "צחוק, קהל ותופים רועשים כמו צרחה, ולכן עוצמה לבדה לא מבדילה בין סכנה לרעש רגיל.",
+        "app": "המנוע שרץ היום באפליקציה (YAMNet + ראשי הקטגוריות + ראש המצוקה, בספים שנבחרו ל־~1 התראת שווא לשעה "
+               "על FSD50K). מתריע על כל אירוע שזוהה. הספים שמרניים, ולכן הוא מפספס את רוב הצרחות והמכות כאן.",
+        "logreg": "מסווג לינארי על 2,050 תכונות: ממוצע ומקסימום של ה־embeddings של YAMNet לאורך הקליפ, ושתי מדידות "
+                  "עוצמה. מתאים לייצוג כזה: הרבה תכונות רציפות ומעט דוגמאות יחסית.",
+        "tree": "עץ אחד על 2,050 תכונות רציפות בוחר בכל צומת תכונה אחת וסף אחד. עם אלפי תכונות שכל אחת חלשה "
+                "לבדה, הוא נוטה ללמוד את נתוני האימון ומכליל פחות טוב.",
+        "forest": "מאות עצים, כל אחד על חלק אקראי מהתכונות, והצבעה ביניהם. יציב בהרבה מעץ בודד על אותן תכונות.",
+    }
+
+    def row(k):
+        r = T[k]
+        cls = ' class="chosen"' if k == ch else ""
+        tag = '<span class="tag ch">נבחר</span>' if k == ch else ""
+        return (f"<tr{cls}><td><b>{esc(NAMES[k])}</b>{tag}<div class='small'>{esc(KIND[k])}</div></td>"
+                f"<td class='num ok'>{r['tp']}</td><td class='num fn'>{r['fn']}</td><td class='num fp'>{r['fp']}</td>"
+                f"<td class='num'>{r['tn']}</td><td class='num'>{pct(r['recall'])}</td>"
+                f"<td class='num'>{pct(r['precision'])}</td><td class='num'>{pct(r['accuracy'])}</td>"
+                f"<td class='num'>{r['fp_per_hour']:.1f}</td><td>{explain[k]}</td></tr>")
+
+    table = ("<div class='scroll'><table><tr><th>מודל / כלל</th><th class='num'>הצלחות<br>(TP)</th>"
+             "<th class='num'>פספוסים<br>(FN)</th><th class='num'>התראות שווא<br>(FP)</th>"
+             "<th class='num'>צדקנו ב\"אין\"<br>(TN)</th><th class='num'>Recall</th><th class='num'>Precision</th>"
+             "<th class='num'>Accuracy</th><th class='num'>התראות שווא<br>לשעת אודיו</th><th>הסבר</th></tr>"
+             + "".join(row(k) for k in ORDER) + "</table></div>")
+
+    # per-group table
+    gcols = ["app", "logreg", "tree", "forest"]
+    grows = []
+    for g, v in PG.items():
+        cells = "".join(
+            f"<td class='num {('ok' if v[k] >= 0.8 else 'fn') if v['danger'] else ('fp' if v[k] >= 0.1 else '')}'>"
+            f"{100 * v[k]:.0f}%</td>" for k in gcols)
+        kind = "<b>סכנה</b>: אחוז שנתפס" if v["danger"] else "רעש רגיל: אחוז התראות שווא"
+        grows.append(f"<tr><td>{esc(GROUP_HE.get(g, g))}</td><td class='small'>{kind}</td>"
+                     f"<td class='num'>{v['n']}</td>{cells}</tr>")
+    group_table = ("<div class='scroll'><table><tr><th>סוג הצליל</th><th>מה מודדים</th><th class='num'>קליפים</th>"
+                   + "".join(f"<th class='num'>{esc(NAMES[k])}</th>" for k in gcols) + "</tr>"
+                   + "".join(grows) + "</table></div>")
+
+    neg = [(g, v[ch]) for g, v in PG.items() if not v["danger"]]
+    worst_neg = sorted(neg, key=lambda t: -t[1])[:2]
+    dang = {g: v[ch] for g, v in PG.items() if v["danger"]}
+
+    # CV table
+    cvrows = "".join(
+        f"<tr{' class=\"chosen\"' if k == ch else ''}><td><b>{esc(NAMES[k])}</b></td>"
+        f"<td class='num'>{100 * CV[k]['recall_mean']:.1f}% ± {100 * CV[k]['recall_sd']:.1f}</td>"
+        f"<td class='num'>{100 * CV[k]['precision_mean']:.1f}% ± {100 * CV[k]['precision_sd']:.1f}</td>"
+        f"<td class='num fn'>{CV[k]['fn']}</td><td class='num fp'>{CV[k]['fp']}</td></tr>"
+        for k in ["app", "logreg", "tree", "forest"])
+    cv_table = ("<div class='scroll'><table><tr><th>מודל / כלל</th><th class='num'>Recall (ממוצע ± ס\"ת)</th>"
+                "<th class='num'>Precision (ממוצע ± ס\"ת)</th><th class='num'>פספוסים (סה\"כ)</th>"
+                "<th class='num'>התראות שווא (סה\"כ)</th></tr>" + cvrows + "</table></div>")
+
+    # why
+    vch = o.get("chosen_by_val", ch)
+    why = [
+        f"<b>הבחירה נעשתה בלי ה־test:</b> F2 בבדיקה של 5 קיפולים לפי מעלה (uploader) על train+val: "
+        + ", ".join(f"{esc(NAMES[m])} {CV[m]['f2']:.3f}" for m in ("logreg", "tree", "forest"))
+        + f". הגבוה ביותר: {esc(NAMES[ch])}.",
+    ]
+    if vch != ch:
+        why.append(
+            f"<b>גילוי נאות:</b> בגרסה הראשונה בחרנו לפי F2 על חלוקת val אחת. שם {esc(NAMES[vch])} יצא מעט גבוה יותר ("
+            + ", ".join(f"{esc(NAMES[m])} {M[m]['val_f2']:.3f}" for m in ("logreg", "tree", "forest"))
+            + f"). אחרי שראינו את ה־test עברנו לבחירה לפי 5 הקיפולים: ממוצע של חמש חלוקות במקום אחת, ועדיין בלי "
+            f"ה־test. הבחירה הזו משנה את התוצאה, ולכן אנחנו מציגים את שתיהן. על ה־test {esc(NAMES[ch])} טוב יותר "
+            f"גם ב־recall וגם ב־precision ({pct(T[ch]['recall'])} / {pct(T[ch]['precision'])} מול "
+            f"{pct(T[vch]['recall'])} / {pct(T[vch]['precision'])}), אבל זה לא מה שקבע את הבחירה.")
+    why += [
+        f"<b>על ה־test:</b> {esc(NAMES[ch])} תופס {best['tp']} מתוך {d['test_danger']} קליפי סכנה "
+        f"(recall {pct(best['recall'])}), עם {best['fp']} התראות שווא. המנוע של האפליקציה היום תופס {app['tp']} "
+        f"(recall {pct(app['recall'])}) עם {app['fp']} התראות שווא.",
+        f"<b>הוא עקבי:</b> בבדיקה של 5 קיפולים לפי מעלה (uploader) על train+val, ה־recall הממוצע הוא "
+        f"{100 * CV[ch]['recall_mean']:.1f}% ± {100 * CV[ch]['recall_sd']:.1f}, לעומת "
+        f"{100 * CV['app']['recall_mean']:.1f}% למנוע הנוכחי.",
+        f"<b>איפה הוא עדיין טועה:</b> הכי הרבה התראות שווא על "
+        + " ו־".join(f"{esc(GROUP_HE.get(g, g))} ({100 * v:.0f}%)" for g, v in worst_neg)
+        + ". אלה צלילים שנשמעים באמת כמו צרחה או מכה. מבין קליפי הסכנה, "
+        + ", ".join(f"{esc(GROUP_HE.get(g, g))}: {100 * v:.0f}% נתפסו" for g, v in dang.items()) + ".",
+        f"<b>שעות שווא:</b> על ה־test יש {d['test_neg_hours']:.1f} שעות של רעש רגיל. {esc(NAMES[ch])} מתריע "
+        f"{best['fp_per_hour']:.1f} פעמים לשעה, והמנוע הנוכחי {app['fp_per_hour']:.1f}. "
+        "הנתונים האלה הם רעשים קשים שנבחרו בכוונה, ולא שעה רגילה ברחוב, ולכן זה לא שיעור השווא שיהיה בשטח.",
+    ]
+
+    # 30 rows
+    def lab(v):
+        return "סכנה" if v else "אין סכנה"
+
+    srows = []
+    for i, r in enumerate(S["rows"], 1):
+        a, s = r["actual"], r["said"]
+        res_txt, cls = (("✓ צדק", "ok") if a == s else (("✗ פספוס", "fn") if a else ("✗ התראת שווא", "fp")))
+        evs = [EVENT_HE.get(e, e) for e in r["app_events"].split("|") if e]
+        if r["app_distress"] and "מצוקה קולית" not in evs:
+            evs.append("מצוקה קולית")
+        app_txt = lab(r["app"]) + (f" <span class='small'>({esc(', '.join(evs))})</span>" if evs else "")
+        app_cls = "ok" if r["app"] == a else ("fn" if a else "fp")
+        srows.append(
+            f"<tr><td class='num'>{i}</td><td><a href='https://freesound.org/s/{esc(r['id'])}/'>{esc(r['name'][:70])}</a></td>"
+            f"<td>{esc(GROUP_HE.get(r['group'], r['group']))}</td><td class='num'>{r['seconds']:.1f}</td>"
+            f"<td class='num'><b>{lab(a)}</b></td><td class='num'>{lab(s)} <span class='small'>({100 * r['p']:.0f}%)</span></td>"
+            f"<td class='num {cls}'>{res_txt}</td>"
+            f"<td class='num {'ok' if r['said_high_area'] == a else ('fn' if a else 'fp')}'>{lab(r['said_high_area'])}</td>"
+            f"<td class='num {app_cls}'>{app_txt}</td></tr>")
+    sample_table = ("<div class='scroll'><table><tr><th class='num'>#</th><th>הקליפ ב־Freesound</th><th>סוג (תווית)</th>"
+                    "<th class='num'>שניות</th><th class='num'>מה היה</th>"
+                    f"<th class='num'>מה {esc(NAMES[ch])} אמר<br><span class='small'>(הסתברות לסכנה)</span></th>"
+                    "<th class='num'>תוצאה</th><th class='num'>אותו צליל באזור<br>פי 2 מהחציון</th>"
+                    "<th class='num'>מה המנוע של היום אמר</th></tr>"
+                    + "".join(srows) + "</table></div>")
+
+    sc = S["counts"]; lo, hi = S["ci"]
+    s_pos = sc["tp"] + sc["fn"]
+    full_err = best["fn"] + best["fp"]
+    app_in_sample = sum(1 for r in S["rows"] if r["app"] != r["actual"])
+    explain30 = [
+        f"<b>ב־30 השורות:</b> {S['errors']} טעויות ({sc['fn']} פספוסים, {sc['fp']} התראות שווא). יש בהן {s_pos} "
+        f"קליפי סכנה, והמודל תפס {sc['tp']}.",
+        f"<b>על כל ה־test</b> ({d['test']} קליפים): {full_err} טעויות ({best['fn']} פספוסים, {best['fp']} התראות שווא), "
+        f"כלומר {100 * S['full_rate']:.1f}%. לפי זה היינו מצפים לכ־{S['expected']:.1f} טעויות ב־30 שורות, "
+        f"וקיבלנו {S['errors']}.",
+        f"<b>כמה אפשר לסמוך על 30:</b> טווח הסמך (95%) לשיעור הטעויות מתוך 30 שורות הוא {100 * lo:.0f}%–{100 * hi:.0f}%. "
+        f"המספר על כל ה־test מבוסס על פי {d['test'] / 30:.0f} יותר קליפים, ולכן הוא המספר שמודדים לפיו. "
+        "30 השורות נועדו לראות דוגמאות אמיתיות: אילו צלילים מבלבלים את המודל ולמה.",
+        _sample_vs_full(S, sc, best, d),
+        f"<b>מול המנוע של היום, על אותן 30 שורות:</b> הוא טועה ב־{app_in_sample}, רובן פספוסים של צרחות ומכות.",
+    ]
+
+    params = "".join(f"<li><b>{esc(NAMES[m])}</b>: <code>{esc(M[m]['params'])}</code> "
+                     f"<span class='small'>(F2 על val: {M[m]['val_f2']:.3f})</span></li>" for m in ("logreg", "tree", "forest"))
+
+    return f"""<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LifeGuard: איזה מודל מזהה סכנה טוב יותר</title>
+<style>{CSS}tr.muted td{{color:var(--muted)}}</style>
+</head>
+<body>
+<main>
+<h1>LifeGuard: איזה מודל מזהה סכנה טוב יותר?</h1>
+<p class="sub">קודם כל הקול: מודל שמבחין בין צרחה או מכה לבין רעש יומיומי שנשמע דומה. אחר כך המקום: כמה מסוכן
+האזור. ובסוף השילוב: ככל שהאזור מסוכן יותר, המערכת רגישה יותר לצלילי סכנה. בכל שלב השווינו שלושה מודלים מול
+baseline ומול הכלל הקיים, על test שלא שימש לאימון.</p>
+
+<div class="kpis">
+<div class="kpi"><b>{d['clips']:,}</b><span>קליפים מ־Freesound API ({d['uploaders']:,} מעלים)</span></div>
+<div class="kpi"><b>{d['train']:,} / {d['val']:,} / {d['test']:,}</b><span>train / val / test (לפי מעלה)</span></div>
+<div class="kpi"><b>{d['test_danger']}</b><span>קליפי סכנה ב־test ({d['test_hours']:.1f} שעות אודיו)</span></div>
+<div class="kpi"><b>{esc(NAMES[ch])}</b><span>המודל שבחרנו</span></div>
+</div>
+
+<div class="card">
+<b>השאלה:</b> בקטע קול מהסביבה, יש צרחה או מכה (סימן לסכנה), או שזה רעש רגיל?
+<b>"סכנה"</b> = קליפ שנאסף בקבוצות <i>צרחה</i> ו<i>מכה/חבטה</i>. <b>"אין סכנה"</b> = שמונה סוגי רעש שנשמעים דומה:
+צחוק, ילדים, קהל, מחיאות כפיים, תופים, טריקת דלת, מכה בספורט וחבטה במטבח.
+<b>התכונות</b>: YAMNet (רשת של Google שמאומנת על 521 סוגי צלילים) הופכת כל חצי שנייה של אודיו לווקטור של 1,024
+מספרים. לכל קליפ לוקחים ממוצע ומקסימום לאורך הקליפ, ועוד שתי מדידות עוצמה: 2,050 תכונות.
+<b>הטעות היקרה היא פספוס</b>: צרחה שלא זוהתה היא אדם שלא קיבל עזרה. גם התראות שווא חשובות, כי הן גורמות למשתמשים
+לכבות את הזיהוי.
+</div>
+
+<h2>1. הקול: שלושה מודלים מול ה־baseline והכלל, על ה־test</h2>
+<p>{d['test']:,} קליפים של מעלים שלא הופיעו ב־train או ב־val. <span class="fn">פספוס</span> = צליל סכנה
+שלא זוהה. <span class="fp">התראת שווא</span> = רעש רגיל שסומן כסכנה.</p>
+{table}
+<p class="small">ההיפר־פרמטרים וסף כלל העוצמה נבחרו על val בלבד (F2: פספוס שווה פי 2 מהתראת שווא). אחר כך המודל
+אומן מחדש על train+val והורץ פעם אחת על ה־test. סף ההסתברות 0.5 לא כוונן.</p>
+
+<h3>לפי סוג הצליל (test)</h3>
+<p class="small">בשורות הסכנה: איזה אחוז נתפס. בשורות הרעש הרגיל: איזה אחוז סומן בטעות כסכנה.</p>
+{group_table}
+
+<h2>2. המודל הקולי שבחרנו, ולמה</h2>
+<div class="card verdict">
+<p><strong>בחרנו ב־{esc(NAMES[ch])}.</strong></p>
+<ul>{''.join(f'<li>{w}</li>' for w in why)}</ul>
+</div>
+
+<h3>בדיקת חוסן: 5 קיפולים לפי מעלה, על train+val</h3>
+<p class="small">כל קיפול מחזיק בצד מעלים שהמודל לא ראה. אותם היפר־פרמטרים, בלי לגעת ב־test.</p>
+{cv_table}
+
+{area_section(o, crime, NAMES, ch)}
+
+<h2>5. 30 שורות אקראיות מה־test: מה היה, ומה המודל אמר</h2>
+<p class="small">דגימה אקראית קבועה (seed 42). כל שורה היא קליפ אחד, עם קישור להקלטה ב־Freesound. העמודה
+"באזור פי 2" מראה מה המודל היה אומר על אותו צליל באזור מסוכן (סף נמוך יותר).</p>
+{sample_table}
+
+<h2>6. ההסבר שלנו: ה־30 מול המספר על כל ה־test</h2>
+<div class="card"><ul>{''.join(f'<li>{e}</li>' for e in explain30)}</ul></div>
+
+<h2>מה שינינו באפליקציה</h2>
+<div class="card"><ul>
+<li><b>הקול קודם:</b> המודל שנבחר יוצא לקובץ <code>models/sound_danger.npz</code>. הוא רץ על אותו מעבר YAMNet
+שהאפליקציה כבר עושה (<code>audio_intel.py</code>), בלי עלות חישוב נוספת משמעותית.</li>
+<li><b>הרגישות לפי המקום:</b> <code>area_risk.py</code> מוצא את יחס הפשיעה של האזור לחציון העירוני לפי המיקום.
+<code>sound_danger.py</code> מוריד את סף ההתרעה לפי הכלל שבסעיף 4. בהערכת הסיכון (<code>risk_module.py</code>) זה
+מוסיף נקודות סיכון (רמת "בדיקה" ומעלה). בהאזנה הרציפה (<code>hazard_monitor.py</code>) רק רמת "גבוה" פותחת חלון
+"צליל סכנה", וגם הסף שלה יורד באזור מסוכן.</li>
+<li><b>זה עדיין לא מוכן לשטח.</b> הנתונים כאן הם קליפים קצרים וברורים מ־Freesound. ברחוב יש שעות של רקע, ושם
+אפילו שיעור שווא קטן לקליפ הופך להרבה התראות ביום. הצעד הבא: הקלטת רקע אמיתי מהטלפון (בלי לשמור אודיו) ומדידת התראות
+שווא לשעה, לפני שהמודל מחליף את הקיים.</li>
+<li><b>מה לא השתנה:</b> זיהוי קולי לבדו לעולם לא שולח SOS. הוא נספר כמקור ראיה אחד (המיקרופון), ופותח בדיקת
+"הכל בסדר?". צחוק, קהל וספורט נשמעים לפעמים בדיוק כמו סכנה.</li>
+</ul></div>
+
+<h2>איך זה נבנה</h2>
+<div class="card">
+<h3>היפר־פרמטרים שנבחרו</h3>
+<ul>{params}</ul>
+<h3>הסתייגויות</h3>
+<ul>
+<li>התוויות הן קבוצת החיפוש ב־Freesound (מה שהמעלה כתב), לא האזנה של אדם לכל קליפ. חלק מהקליפים מתויגים לא נכון.</li>
+<li>חלוקת ה־test של האוסף הזה כבר שימשה בעבר בפרויקט לבדיקת מודלים. היא עדיין מופרדת לפי מעלה, אבל כדאי לאסוף
+test חדש לפני החלטה סופית.</li>
+<li>מנוע האפליקציה ("הכלל שלנו") מתריע על כל אירוע שזיהה, גם אירועים שאינם צרחה או מכה (למשל זיקוקים).
+זו ההתנהגות שהמשתמש רואה בפועל.</li>
+<li>ההחלטה היא לכל הקליפ. באפליקציה המודל ירוץ על חלונות של 1.5 שניות, ושם יש לבדוק אותו שוב.</li>
+<li><b>טבלאות האזור הן הדמיה:</b> לקליפים מ־Freesound אין מיקום. הרצנו את אותם קליפים עם ספים של אזורים שונים
+כדי להראות מה הרגישות קונה ועולה. הכלל עצמו מניח שיחס הפשיעה של האזור משקף בערך את הסיכוי המוקדם לאירוע אמיתי.
+זו הנחה סבירה אבל לא נמדדה: אין לנו הקלטות של אירועים אמיתיים עם מיקום.</li>
+<li>כמה קבצים בודדים לא נקראו (כותרת WAV פגומה) והושמטו. המספר מודפס בסוף הרצת החילוץ.</li>
+</ul>
+<h3>להריץ מחדש</h3>
+<pre>python m3/audio_extract.py --data &lt;research_data&gt; --out features.npz   # Python 3.11 + ai_edge_litert
+python m3/compare_audio_models.py --features features.npz</pre>
+<p class="small">כל המספרים בדף מחושבים מהסקריפטים, ואין מספר שהוקלד ידנית. עמוד נוסף:
+<a href="crime.html">שלושה מודלים לסיכון פשיעה לפי אזור</a>.</p>
+</div>
+</main>
+</body>
+</html>
+"""

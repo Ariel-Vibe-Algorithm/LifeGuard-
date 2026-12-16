@@ -1,0 +1,881 @@
+{
+ "data": {
+  "clips": 7921,
+  "danger": 3020,
+  "train": 5265,
+  "val": 999,
+  "test": 1657,
+  "test_danger": 703,
+  "uploaders": 2615,
+  "test_hours": 3.3517041206359863,
+  "test_neg_hours": 2.190779447555542,
+  "features": 2050,
+  "loud_threshold_db": -61.599998474121094
+ },
+ "test": {
+  "majority": {
+   "tp": 0,
+   "fn": 703,
+   "fp": 0,
+   "tn": 954,
+   "n": 1657,
+   "recall": 0.0,
+   "precision": null,
+   "accuracy": 0.5757392878696439,
+   "f2": 0.0,
+   "fp_per_hour": 0.0
+  },
+  "loud": {
+   "tp": 703,
+   "fn": 0,
+   "fp": 949,
+   "tn": 5,
+   "n": 1657,
+   "recall": 1.0,
+   "precision": 0.425544794188862,
+   "accuracy": 0.42727821363910684,
+   "f2": 0.787410394265233,
+   "fp_per_hour": 433.1791596177736
+  },
+  "app": {
+   "tp": 84,
+   "fn": 619,
+   "fp": 46,
+   "tn": 908,
+   "n": 1657,
+   "recall": 0.11948790896159317,
+   "precision": 0.6461538461538462,
+   "accuracy": 0.5986722993361496,
+   "f2": 0.14276002719238612,
+   "fp_per_hour": 20.997093090007994
+  },
+  "logreg": {
+   "tp": 519,
+   "fn": 184,
+   "fp": 216,
+   "tn": 738,
+   "n": 1657,
+   "recall": 0.7382645803698435,
+   "precision": 0.7061224489795919,
+   "accuracy": 0.7585998792999397,
+   "f2": 0.7316041725401748,
+   "fp_per_hour": 98.59504581395058
+  },
+  "tree": {
+   "tp": 422,
+   "fn": 281,
+   "fp": 230,
+   "tn": 724,
+   "n": 1657,
+   "recall": 0.6002844950213371,
+   "precision": 0.647239263803681,
+   "accuracy": 0.6916113458056729,
+   "f2": 0.609122401847575,
+   "fp_per_hour": 104.98546545003997
+  },
+  "forest": {
+   "tp": 386,
+   "fn": 317,
+   "fp": 100,
+   "tn": 854,
+   "n": 1657,
+   "recall": 0.5490753911806543,
+   "precision": 0.7942386831275721,
+   "accuracy": 0.7483403741701871,
+   "f2": 0.585203153426319,
+   "fp_per_hour": 45.64585454349564
+  }
+ },
+ "per_group": {
+  "blow": {
+   "n": 363,
+   "danger": true,
+   "majority": 0.0,
+   "loud": 1.0,
+   "app": 0.01652892561983471,
+   "logreg": 0.6005509641873278,
+   "tree": 0.4490358126721763,
+   "forest": 0.29201101928374656
+  },
+  "scream": {
+   "n": 340,
+   "danger": true,
+   "majority": 0.0,
+   "loud": 1.0,
+   "app": 0.22941176470588234,
+   "logreg": 0.8852941176470588,
+   "tree": 0.7617647058823529,
+   "forest": 0.8235294117647058
+  },
+  "children": {
+   "n": 63,
+   "danger": false,
+   "majority": 0.0,
+   "loud": 1.0,
+   "app": 0.047619047619047616,
+   "logreg": 0.2857142857142857,
+   "tree": 0.1746031746031746,
+   "forest": 0.1111111111111111
+  },
+  "clap": {
+   "n": 116,
+   "danger": false,
+   "majority": 0.0,
+   "loud": 1.0,
+   "app": 0.02586206896551724,
+   "logreg": 0.29310344827586204,
+   "tree": 0.35344827586206895,
+   "forest": 0.14655172413793102
+  },
+  "crowd_cheer": {
+   "n": 112,
+   "danger": false,
+   "majority": 0.0,
+   "loud": 1.0,
+   "app": 0.008928571428571428,
+   "logreg": 0.08928571428571429,
+   "tree": 0.16071428571428573,
+   "forest": 0.044642857142857144
+  },
+  "door_slam": {
+   "n": 148,
+   "danger": false,
+   "majority": 0.0,
+   "loud": 1.0,
+   "app": 0.20270270270270271,
+   "logreg": 0.22297297297297297,
+   "tree": 0.22297297297297297,
+   "forest": 0.08108108108108109
+  },
+  "drums_music": {
+   "n": 120,
+   "danger": false,
+   "majority": 0.0,
+   "loud": 1.0,
+   "app": 0.0,
+   "logreg": 0.10833333333333334,
+   "tree": 0.09166666666666666,
+   "forest": 0.016666666666666666
+  },
+  "kitchen_thud": {
+   "n": 49,
+   "danger": false,
+   "majority": 0.0,
+   "loud": 1.0,
+   "app": 0.0,
+   "logreg": 0.2653061224489796,
+   "tree": 0.14285714285714285,
+   "forest": 0.08163265306122448
+  },
+  "laughter": {
+   "n": 199,
+   "danger": false,
+   "majority": 0.0,
+   "loud": 0.9899497487437185,
+   "app": 0.02512562814070352,
+   "logreg": 0.2814070351758794,
+   "tree": 0.32663316582914576,
+   "forest": 0.18592964824120603
+  },
+  "sports_hit": {
+   "n": 147,
+   "danger": false,
+   "majority": 0.0,
+   "loud": 0.9795918367346939,
+   "app": 0.027210884353741496,
+   "logreg": 0.2653061224489796,
+   "tree": 0.29931972789115646,
+   "forest": 0.10884353741496598
+  }
+ },
+ "cv": {
+  "app": {
+   "recall": [
+    0.12742980561555076,
+    0.13174946004319654,
+    0.11637931034482758,
+    0.14224137931034483,
+    0.13606911447084233
+   ],
+   "precision": [
+    0.59,
+    0.580952380952381,
+    0.5454545454545454,
+    0.6470588235294118,
+    0.6702127659574468
+   ],
+   "fn": 2014,
+   "fp": 197,
+   "tp": 303,
+   "tn": 3750,
+   "f2": 0.1550982800982801,
+   "recall_mean": 0.1307738139569524,
+   "recall_sd": 0.008704955760705176,
+   "precision_mean": 0.6067357031787569,
+   "precision_sd": 0.04550941724909123
+  },
+  "logreg": {
+   "recall": [
+    0.7602591792656588,
+    0.6457883369330454,
+    0.7262931034482759,
+    0.6853448275862069,
+    0.7840172786177105
+   ],
+   "precision": [
+    0.6208112874779541,
+    0.71875,
+    0.6172161172161172,
+    0.5988700564971752,
+    0.6836158192090396
+   ],
+   "fn": 648,
+   "fp": 922,
+   "tp": 1669,
+   "tn": 3025,
+   "f2": 0.7036849650054811,
+   "recall_mean": 0.7203405451701795,
+   "recall_sd": 0.04993273211611997,
+   "precision_mean": 0.6478526560800573,
+   "precision_sd": 0.045551213821864986
+  },
+  "tree": {
+   "recall": [
+    0.6306695464362851,
+    0.6198704103671706,
+    0.625,
+    0.6853448275862069,
+    0.7170626349892009
+   ],
+   "precision": [
+    0.5647969052224371,
+    0.5508637236084453,
+    0.5534351145038168,
+    0.5426621160409556,
+    0.6069469835466179
+   ],
+   "fn": 798,
+   "fp": 1176,
+   "tp": 1519,
+   "tn": 2771,
+   "f2": 0.6348741954359275,
+   "recall_mean": 0.6555894838757726,
+   "recall_sd": 0.038721830548742134,
+   "precision_mean": 0.5637409685844545,
+   "precision_sd": 0.022734233315193392
+  },
+  "forest": {
+   "recall": [
+    0.6004319654427646,
+    0.4470842332613391,
+    0.584051724137931,
+    0.5387931034482759,
+    0.6306695464362851
+   ],
+   "precision": [
+    0.7658402203856749,
+    0.8149606299212598,
+    0.7465564738292011,
+    0.7082152974504249,
+    0.7849462365591398
+   ],
+   "fn": 1019,
+   "fp": 407,
+   "tp": 1298,
+   "tn": 3540,
+   "f2": 0.5914517451927458,
+   "recall_mean": 0.5602061145453192,
+   "recall_sd": 0.06388568615987238,
+   "precision_mean": 0.76410377162914,
+   "precision_sd": 0.03593124779378458
+  }
+ },
+ "models": {
+  "logreg": {
+   "params": {
+    "C": 0.001
+   },
+   "val_f2": 0.6239692138537658,
+   "val_grid": [
+    0.6123,
+    0.624,
+    0.6056,
+    0.5863,
+    0.5717,
+    0.5546
+   ]
+  },
+  "tree": {
+   "params": {
+    "max_depth": 5,
+    "min_samples_leaf": 1
+   },
+   "val_f2": 0.6471816283924844,
+   "val_grid": [
+    0.4329,
+    0.4329,
+    0.4329,
+    0.6472,
+    0.6371,
+    0.639,
+    0.6283,
+    0.6253,
+    0.5822,
+    0.5565,
+    0.5208,
+    0.5666,
+    0.5185,
+    0.4858,
+    0.5604
+   ]
+  },
+  "forest": {
+   "params": {
+    "n_estimators": 300,
+    "max_depth": 20,
+    "min_samples_leaf": 3,
+    "max_features": "sqrt"
+   },
+   "val_f2": 0.49304295220810646,
+   "val_grid": [
+    0.4498,
+    0.4848,
+    0.4579,
+    0.493
+   ]
+  }
+ },
+ "chosen": "logreg",
+ "chosen_by_val": "tree",
+ "area": {
+  "eval": [
+   {
+    "tp": 519,
+    "fn": 184,
+    "fp": 216,
+    "tn": 738,
+    "n": 1657,
+    "recall": 0.7382645803698435,
+    "precision": 0.7061224489795919,
+    "accuracy": 0.7585998792999397,
+    "f2": 0.7316041725401748,
+    "ratio": null,
+    "tier": "unknown",
+    "threshold": 0.5,
+    "fp_per_hour": 98.59504581395058,
+    "high_threshold": 0.8909999728202819,
+    "high": {
+     "tp": 161,
+     "fn": 542,
+     "fp": 7,
+     "tn": 947,
+     "n": 1657,
+     "recall": 0.22901849217638692,
+     "precision": 0.9583333333333334,
+     "accuracy": 0.6686783343391671,
+     "f2": 0.2701342281879195,
+     "fp_per_hour": 3.195209818044695
+    }
+   },
+   {
+    "tp": 593,
+    "fn": 110,
+    "fp": 359,
+    "tn": 595,
+    "n": 1657,
+    "recall": 0.8435277382645804,
+    "precision": 0.6228991596638656,
+    "accuracy": 0.7169583584791792,
+    "f2": 0.7877258235919234,
+    "ratio": 1.5,
+    "tier": "elevated",
+    "threshold": 0.4,
+    "fp_per_hour": 163.86861781114933,
+    "high_threshold": 0.8449501767069968,
+    "high": {
+     "tp": 217,
+     "fn": 486,
+     "fp": 15,
+     "tn": 939,
+     "n": 1657,
+     "recall": 0.30867709815078237,
+     "precision": 0.9353448275862069,
+     "accuracy": 0.6976463488231744,
+     "f2": 0.3564388961892247,
+     "fp_per_hour": 6.846878181524346
+    }
+   },
+   {
+    "tp": 635,
+    "fn": 68,
+    "fp": 460,
+    "tn": 494,
+    "n": 1657,
+    "recall": 0.903271692745377,
+    "precision": 0.5799086757990868,
+    "accuracy": 0.6813518406759204,
+    "f2": 0.8126439723573073,
+    "ratio": 2.0,
+    "tier": "high",
+    "threshold": 0.3333333333333333,
+    "fp_per_hour": 209.97093090007994,
+    "high_threshold": 0.803426466170764,
+    "high": {
+     "tp": 248,
+     "fn": 455,
+     "fp": 25,
+     "tn": 929,
+     "n": 1657,
+     "recall": 0.352773826458037,
+     "precision": 0.9084249084249084,
+     "accuracy": 0.7103198551599276,
+     "f2": 0.4019448946515397,
+     "fp_per_hour": 11.41146363587391
+    }
+   },
+   {
+    "tp": 677,
+    "fn": 26,
+    "fp": 582,
+    "tn": 372,
+    "n": 1657,
+    "recall": 0.9630156472261735,
+    "precision": 0.5377283558379666,
+    "accuracy": 0.6330718165359083,
+    "f2": 0.831491034143945,
+    "ratio": 3.0,
+    "tier": "high",
+    "threshold": 0.25,
+    "fp_per_hour": 265.6588734431446,
+    "high_threshold": 0.7315270386329102,
+    "high": {
+     "tp": 311,
+     "fn": 392,
+     "fp": 44,
+     "tn": 910,
+     "n": 1657,
+     "recall": 0.4423897581792319,
+     "precision": 0.8760563380281691,
+     "accuracy": 0.7368738684369343,
+     "f2": 0.4910009472687086,
+     "fp_per_hour": 20.08417599913808
+    }
+   }
+  ],
+  "base_threshold": 0.5,
+  "high_threshold": 0.890999972820282,
+  "ratio_cap": 3.0
+ },
+ "sample": {
+  "rows": [
+   {
+    "id": "330857",
+    "name": "zero c.wav",
+    "group": "children",
+    "seconds": 1.3750624656677246,
+    "actual": 0,
+    "said": 1,
+    "p": 0.5658066868782043,
+    "app": 0,
+    "said_high_area": 1,
+    "app_events": "",
+    "app_distress": false
+   },
+   {
+    "id": "832407",
+    "name": "2 sound rythme",
+    "group": "scream",
+    "seconds": 6.412624835968018,
+    "actual": 1,
+    "said": 1,
+    "p": 0.5435597896575928,
+    "app": 0,
+    "said_high_area": 1,
+    "app_events": "",
+    "app_distress": false
+   },
+   {
+    "id": "469391",
+    "name": "33_Dolor de personaje.wav",
+    "group": "scream",
+    "seconds": 0.9750000238418579,
+    "actual": 1,
+    "said": 1,
+    "p": 0.9410244226455688,
+    "app": 0,
+    "said_high_area": 1,
+    "app_events": "",
+    "app_distress": false
+   },
+   {
+    "id": "264197",
+    "name": "face_slap.ogg",
+    "group": "blow",
+    "seconds": 11.760937690734863,
+    "actual": 1,
+    "said": 1,
+    "p": 0.5393315553665161,
+    "app": 0,
+    "said_high_area": 1,
+    "app_events": "",
+    "app_distress": false
+   },
+   {
+    "id": "565680",
+    "name": "Jumping on a small trampoline squeaking sounds",
+    "group": "children",
+    "seconds": 29.06162452697754,
+    "actual": 0,
+    "said": 0,
+    "p": 0.44934317469596863,
+    "app": 0,
+    "said_high_area": 1,
+    "app_events": "",
+    "app_distress": false
+   },
+   {
+    "id": "422143",
+    "name": "16 - paper, footsteps.wav",
+    "group": "children",
+    "seconds": 11.062687873840332,
+    "actual": 0,
+    "said": 1,
+    "p": 0.6693567037582397,
+    "app": 0,
+    "said_high_area": 1,
+    "app_events": "",
+    "app_distress": false
+   },
+   {
+    "id": "638303",
+    "name": "Stereo clap.wav",
+    "group": "clap",
+    "seconds": 0.9750000238418579,
+    "actual": 0,
+    "said": 0,
+    "p": 0.4817074239253998,
+    "app": 1,
+    "said_high_area": 1,
+    "app_events": "gunshot",
+    "app_distress": false
+   },
+   {
+    "id": "655325",
+    "name": "chopping wood with axe.wav",
+    "group": "kitchen_thud",
+    "seconds": 17.298686981201172,
+    "actual": 0,
+    "said": 0,
+    "p": 0.4623878002166748,
+    "app": 0,
+    "said_high_area": 1,
+    "app_events": "",
+    "app_distress": false
+   },
+   {
+    "id": "84352",
+    "name": "helmutscream.wav",
+    "group": "scream",
+    "seconds": 5.3754377365112305,
+    "actual": 1,
+    "said": 1,
+    "p": 0.9505655765533447,
+    "app": 1,
+    "said_high_area": 1,
+    "app_events": "scream",
+    "app_distress": false
+   },
+   {
+    "id": "763942",
+    "name": "CRWDBatl_Group Marching, Left, Left, Left Right Left 01_ShaneVincent_GSC24_BIN-AmbeoVR.wav",
+    "group": "crowd_cheer",
+    "seconds": 12.151562690734863,
+    "actual": 0,
+    "said": 1,
+    "p": 0.6595273017883301,
+    "app": 0,
+    "said_high_area": 1,
+    "app_events": "",
+    "app_distress": false
+   },
+   {
+    "id": "540524",
+    "name": "Grito/Scream_Int3_v2.0_(G2).wav",
+    "group": "scream",
+    "seconds": 4.5226874351501465,
+    "actual": 1,
+    "said": 1,
+    "p": 0.9585952758789062,
+    "app": 1,
+    "said_high_area": 1,
+    "app_events": "scream",
+    "app_distress": true
+   },
+   {
+    "id": "455396",
+    "name": "Accidentally punching the floor",
+    "group": "blow",
+    "seconds": 1.5673749446868896,
+    "actual": 1,
+    "said": 1,
+    "p": 0.7762197852134705,
+    "app": 0,
+    "said_high_area": 1,
+    "app_events": "",
+    "app_distress": false
+   },
+   {
+    "id": "763833",
+    "name": "CRWDLaff_Crowd Laughing, Reaction 01_ShaneVincent_GSC24_XY-AKG214-96k.wav",
+    "group": "laughter",
+    "seconds": 6.48075008392334,
+    "actual": 0,
+    "said": 0,
+    "p": 0.008825033903121948,
+    "app": 0,
+    "said_high_area": 0,
+    "app_events": "",
+    "app_distress": false
+   },
+   {
+    "id": "572606",
+    "name": "Haha01.wav",
+    "group": "laughter",
+    "seconds": 0.9750000238418579,
+    "actual": 0,
+    "said": 1,
+    "p": 0.7720819711685181,
+    "app": 0,
+    "said_high_area": 1,
+    "app_events": "",
+    "app_distress": false
+   },
+   {
+    "id": "165462",
+    "name": "closetclose7.wav",
+    "group": "door_slam",
+    "seconds": 5.831062316894531,
+    "actual": 0,
+    "said": 0,
+    "p": 0.3576153814792633,
+    "app": 0,
+    "said_high_area": 1,
+    "app_events": "",
+    "app_distress": false
+   },
+   {
+    "id": "567583",
+    "name": "Tap On Shoulder 2",
+    "group": "door_slam",
+    "seconds": 1.0199999809265137,
+    "actual": 0,
+    "said": 1,
+    "p": 0.5601629614830017,
+    "app": 0,
+    "said_high_area": 1,
+    "app_events": "",
+    "app_distress": false
+   },
+   {
+    "id": "391912",
+    "name": "GolpeSuelo.wav",
+    "group": "blow",
+    "seconds": 1.323062539100647,
+    "actual": 1,
+    "said": 0,
+    "p": 0.3543418347835541,
+    "app": 0,
+    "said_high_area": 1,
+    "app_events": "",
+    "app_distress": false
+   },
+   {
+    "id": "575410",
+    "name": "Forest - Fight:Struggle 2.wav",
+    "group": "blow",
+    "seconds": 14.743749618530273,
+    "actual": 1,
+    "said": 1,
+    "p": 0.7500676512718201,
+    "app": 0,
+    "said_high_area": 1,
+    "app_events": "",
+    "app_distress": false
+   },
+   {
+    "id": "609995",
+    "name": "Wooden Log Hit 29",
+    "group": "drums_music",
+    "seconds": 0.976312518119812,
+    "actual": 0,
+    "said": 1,
+    "p": 0.6756410002708435,
+    "app": 0,
+    "said_high_area": 1,
+    "app_events": "",
+    "app_distress": false
+   },
+   {
+    "id": "321603",
+    "name": "ClapClap.wav",
+    "group": "clap",
+    "seconds": 1.0797499418258667,
+    "actual": 0,
+    "said": 0,
+    "p": 0.3391411006450653,
+    "app": 0,
+    "said_high_area": 1,
+    "app_events": "",
+    "app_distress": false
+   },
+   {
+    "id": "764161",
+    "name": "CRWDBatl_Group Marching, Left, Left, Left Right Left 02_ShaneVincent_GSC24_MSDEC-MKH435-Spirit.wav",
+    "group": "crowd_cheer",
+    "seconds": 11.863812446594238,
+    "actual": 0,
+    "said": 1,
+    "p": 0.5734095573425293,
+    "app": 0,
+    "said_high_area": 1,
+    "app_events": "",
+    "app_distress": false
+   },
+   {
+    "id": "657006",
+    "name": "single v8 rev plus laugh.1.wav",
+    "group": "laughter",
+    "seconds": 6.200062274932861,
+    "actual": 0,
+    "said": 0,
+    "p": 0.4504839777946472,
+    "app": 0,
+    "said_high_area": 1,
+    "app_events": "",
+    "app_distress": false
+   },
+   {
+    "id": "50144",
+    "name": "henk06_schoon_bram_waanzinnig.wav",
+    "group": "laughter",
+    "seconds": 2.753812551498413,
+    "actual": 0,
+    "said": 0,
+    "p": 0.16881802678108215,
+    "app": 0,
+    "said_high_area": 0,
+    "app_events": "",
+    "app_distress": false
+   },
+   {
+    "id": "753189",
+    "name": "Shelter Door Close",
+    "group": "door_slam",
+    "seconds": 16.075937271118164,
+    "actual": 0,
+    "said": 0,
+    "p": 0.3606725335121155,
+    "app": 0,
+    "said_high_area": 1,
+    "app_events": "",
+    "app_distress": false
+   },
+   {
+    "id": "249240",
+    "name": "Kick 25.2.wav",
+    "group": "blow",
+    "seconds": 0.9750000238418579,
+    "actual": 1,
+    "said": 0,
+    "p": 0.4387606084346771,
+    "app": 0,
+    "said_high_area": 1,
+    "app_events": "",
+    "app_distress": false
+   },
+   {
+    "id": "449520",
+    "name": "High Five (with added audio)",
+    "group": "laughter",
+    "seconds": 1.6929999589920044,
+    "actual": 0,
+    "said": 1,
+    "p": 0.5851567387580872,
+    "app": 0,
+    "said_high_area": 1,
+    "app_events": "",
+    "app_distress": false
+   },
+   {
+    "id": "241204",
+    "name": "Air Clap 16.wav",
+    "group": "clap",
+    "seconds": 1.20912504196167,
+    "actual": 0,
+    "said": 1,
+    "p": 0.8406338691711426,
+    "app": 0,
+    "said_high_area": 1,
+    "app_events": "",
+    "app_distress": false
+   },
+   {
+    "id": "683613",
+    "name": "Fighting underdog sample 8.wav",
+    "group": "blow",
+    "seconds": 13.850749969482422,
+    "actual": 1,
+    "said": 1,
+    "p": 0.7534975409507751,
+    "app": 0,
+    "said_high_area": 1,
+    "app_events": "",
+    "app_distress": false
+   },
+   {
+    "id": "165616",
+    "name": "wuergen.wav",
+    "group": "scream",
+    "seconds": 17.733375549316406,
+    "actual": 1,
+    "said": 0,
+    "p": 0.23443058133125305,
+    "app": 0,
+    "said_high_area": 0,
+    "app_events": "",
+    "app_distress": false
+   },
+   {
+    "id": "661211",
+    "name": "THE ABERFAN NIGHTMARE.wav",
+    "group": "children",
+    "seconds": 29.93693733215332,
+    "actual": 0,
+    "said": 0,
+    "p": 0.1249486580491066,
+    "app": 0,
+    "said_high_area": 0,
+    "app_events": "",
+    "app_distress": false
+   }
+  ],
+  "counts": {
+   "tp": 8,
+   "fn": 3,
+   "fp": 9,
+   "tn": 10,
+   "n": 30,
+   "recall": 0.7272727272727273,
+   "precision": 0.47058823529411764,
+   "accuracy": 0.6,
+   "f2": 0.6557377049180327
+  },
+  "errors": 12,
+  "expected": 7.24200362100181,
+  "ci": [
+   0.24590394326083403,
+   0.5767994750172616
+  ],
+  "full_rate": 0.24140012070006034
+ }
+}

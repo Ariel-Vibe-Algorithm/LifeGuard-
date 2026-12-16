@@ -195,6 +195,7 @@ def render_page(o, NAMES, KIND, ORDER, FEATURE_HE, pct, esc):
 </head>
 <body>
 <main>
+<p class="small"><a href="index.html">← העמוד הראשי: מודל זיהוי הסכנה הקולי</a></p>
 <h1>LifeGuard: אילו אזורים יהיו מסוכנים ב־2025?</h1>
 <p class="sub">שלושה מודלים מול ה־baseline ומול הכלל שלנו, על אותו test. נתוני תיקי משטרה לפי אזור סטטיסטי, 10 ערים.</p>
 
