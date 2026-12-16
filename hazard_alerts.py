@@ -39,8 +39,11 @@ FALSE_REASONS = {"music_tv": "מוזיקה / טלוויזיה", "fireworks": "ז
 RESPONSES = ("sos", "safe_place", "contacts", "call", "false_alarm", "dismiss")
 # danger_sound_listen: חלון "צליל סכנה" מהמודל הקולי בהאזנה הרציפה. כבוי כברירת מחדל: שיעור השווא בחלונות של 1.5 ש'
 # בשטח עוד לא נמדד (docs/index.html). בהערכת סיכון אחרי טריגר המודל רץ תמיד.
+# gunshot_listen: חלון "ירי" בהאזנה הרציפה. כבוי כברירת מחדל (החלטת בעל/ת המוצר 2026-12-16): ראש הירי של v2 קודם
+# למרות כישלון בקריטריון B, ובסביבת "other" השווא עלה מ-2.3 ל-16.3 לשעה (research/hazard_v2_benchmark.md).
+# בהערכת סיכון אחרי טריגר זיהוי הירי פעיל תמיד.
 DEFAULTS = {"popups": True, "sound": True, "vibration": False, "min_severity": "medium", "language": "he",
-            "danger_sound_listen": False}
+            "danger_sound_listen": False, "gunshot_listen": False}
 _KEY = "hazard_alert_prefs"
 
 # מחרוזות ממשק - עברית (RTL) ואנגלית (LTR)
@@ -117,6 +120,7 @@ def save_prefs(username, prefs):
     if clean["language"] not in STRINGS:
         raise ValueError("שפה לא נתמכת")
     clean["danger_sound_listen"] = bool(clean["danger_sound_listen"])
+    clean["gunshot_listen"] = bool(clean["gunshot_listen"])
     clean["vibration"] = False                       # אין רטט ב-Windows - לא שומרים ערך שלא מתבצע
     incident_store.set_setting(username, _KEY, storage.protect_text(json.dumps(clean)))
     return clean

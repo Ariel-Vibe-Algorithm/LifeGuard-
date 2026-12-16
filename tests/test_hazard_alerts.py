@@ -100,9 +100,9 @@ def _audio(sec=1.5):
 
 
 def test_monitor_shows_records_and_never_triggers_sos(temp_env):
-    mon, shown = _monitor("dana", _report([("gunshot", "high"), ("siren", "info")]))
+    mon, shown = _monitor("dana", _report([("explosion", "high"), ("siren", "info")]))
     out = mon.process(_audio())
-    assert [k for k, *_ in out] == ["new"] and shown[0][1]["category"] == "gunshot"   # סירנה = מידע, לא חלון
+    assert [k for k, *_ in out] == ["new"] and shown[0][1]["category"] == "explosion"   # סירנה = מידע, לא חלון
     rows = HA.list_alerts("dana")
     assert rows[0]["shown"] == 1 and rows[0]["record"]["meta"]["model_version"] == "hazard_audio_v1"
     assert "lat" not in str(rows[0]["record"]) and "audio" not in rows[0]["record"]
@@ -111,7 +111,7 @@ def test_monitor_shows_records_and_never_triggers_sos(temp_env):
 
 
 def test_popups_disabled_detection_still_runs_and_is_recorded(temp_env):
-    mon, shown = _monitor("dana", _report([("gunshot", "high")]), prefs=dict(HA.DEFAULTS, popups=False))
+    mon, shown = _monitor("dana", _report([("explosion", "high")]), prefs=dict(HA.DEFAULTS, popups=False))
     mon.process(_audio())
     assert shown == []
     r = HA.list_alerts("dana")[0]
@@ -122,12 +122,12 @@ def test_min_severity_and_silent_tracking_and_digital_silence(temp_env):
     mon, shown = _monitor("dana", _report([("impact", "low")]), prefs=dict(HA.DEFAULTS, min_severity="medium"))
     mon.process(_audio())
     assert shown == [] and HA.list_alerts("dana")[0]["record"]["not_shown_reason"] == "below_min_severity"
-    mon2, shown2 = _monitor("eli", _report([("gunshot", "high")]), can=(False, "silent_tracking"))
+    mon2, shown2 = _monitor("eli", _report([("explosion", "high")]), can=(False, "silent_tracking"))
     mon2.process(_audio())
     assert shown2 == [] and HA.list_alerts("eli")[0]["record"]["not_shown_reason"] == "silent_tracking"
-    mon3, shown3 = _monitor("noa", _report([("gunshot", "high")], quality="unavailable"))
+    mon3, shown3 = _monitor("noa", _report([("explosion", "high")], quality="unavailable"))
     assert mon3.process(_audio()) == [] and shown3 == []
-    mon4, _ = _monitor("noa", _report([("gunshot", "high")]))
+    mon4, _ = _monitor("noa", _report([("explosion", "high")]))
     assert mon4.process(_audio(0.2)) == []                                # קצר מדי
 
 
@@ -146,6 +146,18 @@ def test_danger_sound_model_opens_popup_and_says_area_raised_sensitivity(temp_en
         mon2, shown2 = _monitor("eli", dict(_report([]), sound_danger=dict(sd, detected=lvl != "none", level=lvl)),
                                 prefs=dict(HA.DEFAULTS, danger_sound_listen=True))
         assert mon2.process(_audio()) == [] and shown2 == []
+
+
+def test_gunshot_popup_in_listener_is_off_by_default(temp_env):
+    assert HA.DEFAULTS["gunshot_listen"] is False
+    mon, shown = _monitor("dana", _report([("gunshot", "high")]))
+    assert mon.process(_audio()) == [] and shown == []                    # default: no gunshot window
+    mon2, shown2 = _monitor("eli", _report([("gunshot", "high")]), prefs=dict(HA.DEFAULTS, gunshot_listen=True))
+    out = mon2.process(_audio())
+    assert [k for k, *_ in out] == ["new"] and shown2[0][1]["category"] == "gunshot"
+    mon3, shown3 = _monitor("noa", _report([("gunshot", "high"), ("explosion", "high")]))
+    mon3.process(_audio())
+    assert [a["category"] for _, a in shown3] == ["explosion"]            # other categories unchanged
 
 
 def test_distress_voice_from_distress_head(temp_env):

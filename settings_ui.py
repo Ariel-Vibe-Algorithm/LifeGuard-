@@ -246,6 +246,10 @@ class SettingsWindow(tk.Toplevel):
         for var, text in ((self.hz_popups, "חלונות קופצים על סכנה שזוהתה"), (self.hz_sound, "צליל התראה")):
             tk.Checkbutton(f, text=text, variable=var, font=T.F(10), bg=T.BG, fg=T.TEXT, selectcolor=T.CARD_BG_ALT,
                            activebackground=T.BG, anchor="e").pack(fill="x", padx=20)
+        self.hz_gunshot_listen = tk.BooleanVar(value=prefs.get("gunshot_listen", False))
+        tk.Checkbutton(f, text="ניסיוני: חלון על ירי גם בהאזנה ברקע (זיקוקים ותופים מזוהים לפעמים כירי)",
+                       variable=self.hz_gunshot_listen, font=T.F(10), bg=T.BG, fg=T.TEXT, selectcolor=T.CARD_BG_ALT,
+                       activebackground=T.BG, anchor="e").pack(fill="x", padx=20)
         self.hz_danger_listen = tk.BooleanVar(value=prefs.get("danger_sound_listen", False))
         tk.Checkbutton(f, text="ניסיוני: חלון על צרחה / מכה גם בהאזנה ברקע (עלול להתריע על צחוק, קהל וספורט)",
                        variable=self.hz_danger_listen, font=T.F(10), bg=T.BG, fg=T.TEXT, selectcolor=T.CARD_BG_ALT,
@@ -277,7 +281,8 @@ class SettingsWindow(tk.Toplevel):
         try:
             HA.save_prefs(self.username, {"popups": bool(self.hz_popups.get()), "sound": bool(self.hz_sound.get()),
                                           "min_severity": sev, "language": lang,
-                                          "danger_sound_listen": bool(self.hz_danger_listen.get())})
+                                          "danger_sound_listen": bool(self.hz_danger_listen.get()),
+                                          "gunshot_listen": bool(self.hz_gunshot_listen.get())})
             self.hz_status.configure(text="✅ נשמר", fg=T.GREEN)
         except Exception as exc:  # noqa: BLE001
             self.hz_status.configure(text=f"❌ השמירה נכשלה: {exc}", fg=T.RED)

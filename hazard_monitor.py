@@ -119,9 +119,12 @@ class HazardMonitor:
         if any((r.get("distress") or {}).get("detected") for r in reps):
             rep["distress"] = max(((r.get("distress") or {}) for r in reps), key=lambda d: d.get("score") or -1e9)
         dets = []
+        prefs0 = self.prefs_fn()
         for e in rep.get("events") or []:
             if HA.SEVERITY_RANK.get(e.get("severity_prior"), 0) < HA.SEVERITY_RANK["low"]:
                 continue                                   # "מידע" (סירנה) - לא מקפיץ חלון
+            if e.get("category") == "gunshot" and not prefs0.get("gunshot_listen", False):
+                continue                                   # ירי בהאזנה רציפה: רק אם הופעל בהגדרות (כבוי כברירת מחדל)
             dets.append({"category": e["category"], "severity": e["severity_prior"],
                          "confidence": float(e.get("detection_confidence") or 0.0), "label_he": e.get("label_he"),
                          "explanation": _explain(e),
@@ -138,7 +141,7 @@ class HazardMonitor:
         # האזנה רציפה = רק רמת "high" של מודל הסכנה הקולי (סף שנבחר כך שלפחות 95% מההתרעות ב-val אמיתיות).
         # רמת "check" רגישה מדי להאזנה רציפה (עשרות שווא לשעה על רעשים קשים) ומשמשת רק בהערכת סיכון.
         # מופעל רק אם המשתמש/ת הפעיל/ה את זה בהגדרות (danger_sound_listen, כבוי כברירת מחדל)
-        listen = bool(self.prefs_fn().get("danger_sound_listen", False))
+        listen = bool(prefs0.get("danger_sound_listen", False))
         sds = [r.get("sound_danger") for r in reps if (r.get("sound_danger") or {}).get("level") == "high"] if listen else []
         if sds and not d.get("detected"):
             # צרחה או מכה מול רעש יומיומי דומה. גם הסף הזה יורד ככל שהאזור מסוכן יותר (sound_danger.threshold)

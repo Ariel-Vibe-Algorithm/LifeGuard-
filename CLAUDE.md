@@ -61,6 +61,7 @@ Full list, one conclusion per graph: `notebook/conclusions.md`.
 - Only distress voice passed the gate (6.2% → 15.5%, 0 extra false windows); it is **not promoted** yet — `models/shout_sequence.json` is calibrated on v1 scales and must be recalibrated first. `models/` is unchanged.
 - Passive audio alone cannot reach 70% at a phone false-alarm budget; the agreed metric is per-category Episode Detection Rate with ≤ 0.125 check-ins/hour on real field background. Next step: `research_tools/field_test.py` (no audio stored).
 - The Freesound test split is spent (`research_data/freesound/test_log.jsonl`); collect a new uploader-disjoint test set before measuring again. Never commit `FREESOUND_API_KEY` or `research_data/`.
+- **Gunshot in the continuous listener is opt-in** (product-owner decision 2026-12-16, `hazard_alerts.DEFAULTS["gunshot_listen"] = False`): the v2 gunshot head was promoted on 2026-11-15 despite failing gate B ("other" environment 2.3 → 16.3 false alarms/hour, `research/hazard_v2_benchmark.md`). The model file is unchanged and still runs in the risk assessment after a trigger. Android/web assets were not regenerated and still pop up on gunshot in the listener.
 - Branch `wip-audio-checkin` (personal repo): unreviewed wiring of audio hits to the "הכל בסדר?" check-in — review + tests before merging.
 
 ## Analysis conventions (do not break these)
