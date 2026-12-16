@@ -18,3 +18,4 @@ PyAudio>=0.2.14   # required for all voice commands (prebuilt wheels exist for P
 sherpa-onnx==1.13.8   # on-device speech recognition; then: python speech_local.py --download he
 cryptography==44.0.2  # required: evidence vault / personal voice models encryption (AES-GCM)
 pywin32==312          # required: DPAPI protection of encryption keys
+ai-edge-litert>=2.0    # on-device danger-sound detection (YAMNet); then: python tools/get_yamnet.py
