@@ -96,6 +96,15 @@ sound_rows = "".join(
 SW_I, SW = 29, SND["sample"]["rows"][28]
 assert (SW["name"], SW["actual"], SW["said"], SW["app"]) == ("wuergen.wav", 1, 0, 0), "sound sample changed: rewrite the text"
 SCV = SND["cv"]
+# The improved sound model (CLAP + SVM): one preregistered run on new recordings, m3/clap_final/
+CL = json.loads((HERE.parent / "m3" / "clap_final" / "RESULT.json").read_text(encoding="utf-8"))
+CLS, CLP = CL["shipped"], CL["fresh2_danger_flag_rate_by_part"]
+assert CL["success"] and (CL["caught"], CL["n_pos"], len(CL["missed_fresh2"]) + len(CL["missed_fresh2_danger"])) == (146, 153, 7), "clap result changed: rewrite the text"
+clap_table = (
+    f'<tr><th scope=row>המודל שבאפליקציה היום (10 סוגי צלילים)</th><td>{pct(CLS["recall_fresh2"])}</td><td>{pct(CLS["fpr_fresh2"])}</td>'
+    f'<td>{CLS["auc_fresh2"]:.3f}</td><td>{pct(CLS["p37_fresh2"])}</td></tr>'
+    f'<tr class=pick><th scope=row>המודל המשופר (CLAP + SVM)</th><td>{pct(CL["recall_fresh2"])}</td><td>{pct(CL["fpr_fresh2"])}</td>'
+    f'<td>{CL["auc_fresh2"]:.3f}</td><td>{pct(CL["p37_fresh2_only"])}</td></tr>')
 APP_TP = sum(1 for r in SND["sample"]["rows"] if r["actual"] and r["app"])
 
 # Audio engine: numbers come from the gate table of the research report (test uploaders unseen in training).
@@ -143,7 +152,7 @@ th,td{{text-align:start;padding:9px 10px;border-bottom:1px solid var(--line);ver
 .demo{{background:var(--soft);padding:22px;margin-block:24px}}.demo label{{font-weight:700;font-size:19px}}.demo input{{width:100%;height:44px;margin:4px 0 0;accent-color:var(--ink)}}.demo input:focus-visible{{outline:3px solid var(--ink)}}.ends{{display:flex;justify-content:space-between;font-size:14px}}
 .meter{{position:relative;height:40px;background:#fff;border:2px solid var(--ink);margin:18px 0 12px}}.meter i{{position:absolute;inset-block:0;inset-inline-start:0;background:#7f93a8}}.meter i.on{{background:#ff7a1a}}.meter u{{position:absolute;top:-9px;bottom:-9px;width:4px;background:var(--ink)}}#say{{font-size:19px;font-weight:700;margin-block:0 6px;min-height:3.2em}}
 .sens td{{width:27%}}.sens small{{display:block;font-size:13px}}.bar{{display:block;height:12px;background:#dbe6ee;margin-block:5px 4px}}.bar i{{display:block;height:100%;background:var(--ink)}}.note{{font-size:15px}}
-@media(max-width:800px){{.row{{grid-template-columns:1fr;gap:6px}}.steps{{grid-template-columns:1fr 1fr}}.sq b{{flex-basis:100%;height:0}}.three{{grid-template-columns:1fr}}.demo{{padding:16px}}#models table,#audio table,#sound table{{min-width:640px}}#sample table{{min-width:860px}}}}
+@media(max-width:800px){{.row{{grid-template-columns:1fr;gap:6px}}.steps{{grid-template-columns:1fr 1fr}}.sq b{{flex-basis:100%;height:0}}.three{{grid-template-columns:1fr}}.demo{{padding:16px}}#models table,#audio table,#sound table{{min-width:640px}}#clap table{{min-width:560px}}#sample table{{min-width:860px}}}}
 </style></head><body>
 <header><h1>LifeGuard: שומעים סכנה, ומכוונים לפי המקום</h1>
 <p class="lead">באפליקציה שני מודלים. <strong>המרכזי הוא מודל הקול:</strong> הוא מנסה לזהות סכנה ברגע הזה, צרחה או מכה, ולהבדיל אותה מרעש יומיומי. <strong>השני הוא מודל הסביבה:</strong> הוא אומר אילו אזורים לא בטוחים, לפי הפשיעה בשנים הקודמות. בסוף מחברים ביניהם: באזור לא בטוח האפליקציה מקשיבה ברגישות גבוהה יותר.</p>
@@ -159,7 +168,7 @@ th,td{{text-align:start;padding:9px 10px;border-bottom:1px solid var(--line);ver
 <li><strong>הבחירה נעשתה בלי ה־test:</strong> F2 בחמישה קיפולים לפי מעלה על האימון. Logistic Regression {SCV["logreg"]["f2"]:.3f}, עץ החלטה {SCV["tree"]["f2"]:.3f}, Random Forest {SCV["forest"]["f2"]:.3f}. גילוי נאות: את כלל הבחירה (5 קיפולים במקום חלוקה אחת) שינינו אחרי שראינו את ה־test. הפירוט בעמוד המודל הקולי.</li>
 <li><strong>למה לא כלל העוצמה, אף שהוא תופס הכול?</strong> הוא מסמן {ST["loud"]["fp"]} מתוך {ST["loud"]["fp"] + ST["loud"]["tn"]} הרעשים הרגילים, כמעט „תמיד סכנה”. צחוק, קהל ותופים רועשים כמו צרחה, ולכן עוצמה לבדה לא מבדילה ביניהם.</li>
 <li><strong>Random Forest מדויק יותר כשהוא מתריע</strong> ({pct(ST["forest"]["precision"])}), אבל מפספס {ST["forest"]["fn"]} סכנות לעומת {ST["logreg"]["fn"]}. באפליקציית חירום זה מחיר גבוה מדי.</li>
-<li><strong>מה קרה אחרי M3:</strong> שיפרנו את המודל (10 סוגי צלילים במקום „סכנה / לא”), והוא זה שבאפליקציה היום. בבדיקה חד־פעמית על הקלטות חדשות הוא תפס 84.8% מהסכנות. השלב הבא, מודל קול חזק יותר, תפס 95.4% מהסכנות (146 מתוך 153) בבדיקה חד־פעמית ב־21.12, וסימן בטעות 18.7% מהרעשים הרגילים. הוא עוד לא באפליקציה, והמספרים שלו לא בטבלה כאן.</li></ul>
+<li><strong>מה קרה אחרי M3:</strong> שיפרנו את המודל (10 סוגי צלילים במקום „סכנה / לא”), והוא זה שבאפליקציה היום. בבדיקה חד־פעמית על הקלטות חדשות הוא תפס 84.8% מהסכנות. אחר כך בנינו מודל חזק יותר, שהגיע ל־95% (סעיף א6).</li></ul>
 <h3>א3. 30 שורות אקראיות מה־test</h3>
 <p>דגימה קבועה מראש. כל שורה היא קליפ אחד, עם קישור להקלטה. בסוגריים: הסיכוי לסכנה שהמודל נתן (סף 50%).</p>
 <div class="wrap" tabindex="0" id="sound-sample"><table><thead><tr><th>#</th><th>הקליפ</th><th>סוג (תווית)</th><th>מה היה</th><th>Logistic Regression אמר</th><th>תוצאה</th><th>המנוע הקודם אמר</th></tr></thead><tbody>{sound_rows}</tbody></table></div>
@@ -171,7 +180,15 @@ th,td{{text-align:start;padding:9px 10px;border-bottom:1px solid var(--line);ver
 <p><strong>שורה {SW_I}: <a href="https://freesound.org/s/{SW["id"]}/">{escape(SW["name"])}</a>.</strong> התווית: {GROUP_HE[SW["group"]]}. המודל נתן סיכוי של {SW["p"]:.0%} בלבד, מתחת לסף 50%, ופספס. גם המנוע הקודם פספס.</p>
 <ul><li><strong>מה זה:</strong> בגרמנית „würgen” פירושו להיחנק או להשתנק. זה קול מצוקה, אבל לא צרחה: הוא שקט ונמוך, בלי הצליל החד שהמודל למד לזהות ברוב קליפי הצרחה.</li>
 <li><strong>למה זה חשוב:</strong> זה בדיוק סוג הסכנה שהכי קשה לשמוע. מי שנחנק או שחונקים אותו לא צורח. מודל שלמד „סכנה = קול חזק וחד” יפספס אותו.</li>
-<li><strong>מה עושים עם זה:</strong> שקט של המודל לא אומר שהכול בסדר. לכן יש באפליקציה גם כפתור SOS, מילת קוד ושאלת „הכול בסדר?” אחרי נפילה. ובשביל המודל הבא צריך יותר דוגמאות של מצוקה שקטה.</li></ul></section>
+<li><strong>מה עושים עם זה:</strong> שקט של המודל לא אומר שהכול בסדר. לכן יש באפליקציה גם כפתור SOS, מילת קוד ושאלת „הכול בסדר?” אחרי נפילה. ובשביל המודל הבא צריך יותר דוגמאות של מצוקה שקטה.</li></ul>
+<h3>א6. השיפור: מודל קול חדש שתופס 95% מהסכנות</h3>
+<p>אחרי M3 החלפנו את „האוזן” של המודל: במקום YAMNet, רשת CLAP שלמדה לקשר בין צלילים לתיאורים שלהם, ומעליה מסווג SVM. בדקנו אותו <strong>פעם אחת</strong> על הקלטות שאף מודל לא שמע. את הסף ואת שלושת כללי ההצלחה קבענו ונעלנו לפני הבדיקה, ולא שינינו אחריה.</p>
+<div class="wrap" tabindex="0" id="clap"><table><thead><tr><th>על הסט החדש</th><th>סכנות שנתפסו ({CL["n_pos_fresh2"]})</th><th>רעשים רגילים שסומנו בטעות ({CL["fresh2_neg"]:,})</th><th>AUC</th><th>Precision (כש־37% הם סכנה)</th></tr></thead><tbody>{clap_table}</tbody></table></div>
+<p class="note">המודל של היום מכוון כאן לאותו יעד, 95% זיהוי באימון. Precision מחושב כאילו 37% מהקטעים הם סכנה, כמו באימון. בחיים סכנה נדירה בהרבה, ולכן ה־precision בשטח יהיה נמוך יותר.</p>
+<ul><li><strong>המטרה הושגה:</strong> מתוך כל {CL["n_pos"]} הקלטות הסכנה ({CL["n_pos_fresh2"]} מהסט החדש ועוד {CL["n_pos_fresh2_danger"]} צרחות פחד וכאב מוקלטות) נתפסו {CL["caught"]}, כלומר {pct(CL["recall_pooled"])} (רווח סמך 95%: {pct(CL["recall_ci95"][0])}–{pct(CL["recall_ci95"][1])}). שלושת הכללים עברו: זיהוי של 95% לפחות, precision של 59% לפחות, ו־AUC גבוה מהמודל של היום.</li>
+<li><strong>פי שלושה פחות התראות שווא, במחיר פספוס אחד.</strong> כדי לתפוס כמעט הכול, המודל של היום מסמן בטעות {pct(CLS["fpr_fresh2"])} מהרעשים הרגילים, והמודל החדש {pct(CL["fpr_fresh2"])}. על הסט החדש הוא פספס סכנה אחת ש„המודל של היום” תפס ({round(CL["recall_fresh2"] * CL["n_pos_fresh2"])} מתוך {CL["n_pos_fresh2"]}). זה עדיין כ־{CL["fa_h_fresh2"]:.0f} חלונות שווא לשעה על רעשים קשים, ולכן גם הוא שואל את המשתמש ולא מפעיל SOS לבד.</li>
+<li><strong>איפה הוא עדיין נכשל:</strong> {CLP["hardneg_playscream"][0]} מתוך {CLP["hardneg_playscream"][1]} צרחות משחק, כמו ילדים שצורחים בצחוק, סומנו כסכנה. מהקול לבדו כמעט אי אפשר להבדיל ביניהן לבין צרחת פחד. צרחות בשירה סומנו פחות: {CLP["hardneg_performance"][0]} מתוך {CLP["hardneg_performance"][1]}. הוא פספס 7 סכנות, ושש מהן הן צרחות פחד וכאב של שחקנים בהקלטת אולפן.</li>
+<li><strong>מה המצב:</strong> המודל עוד לא באפליקציה. כשייכנס, הוא ירוץ על המכשיר עצמו, וההקלטות לא יישלחו לשום גורם חיצוני. התוצאה, כללי הבדיקה והסקריפט נמצאים ב־<code>m3/clap_final/</code>. ההקלטות והמשקלים לא בגיט.</li></ul></section>
 
 <section class="soft" id="area"><h2>ב. הסביבה הלא בטוחה: אילו אזורים מסוכנים</h2>
 <p class="lead">כאן הכלל הפשוט ניצח את שלושת המודלים. הוא היחיד שלא פספס אף אזור מסוכן, ועשה את זה בלי להציף בהתראות שווא. לכן אותו אנחנו מגישים, והוא גם קובע כמה האפליקציה רגישה לצלילים בכל אזור.</p>
