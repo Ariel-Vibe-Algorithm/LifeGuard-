@@ -2922,6 +2922,9 @@ const hazard = createHazard({
     return [true, null];
   },
   geoLast: () => geo.last,
+  // "ליווי הביתה" active = the server lists an active escort of mine (status='active'); the danger-sound popup's
+  // walk-only rule uses it, like the desktop's engine.is_safety_timer_active. Not loaded / logged out = not walking.
+  walking: () => !!(state.user && state.escorts && state.escorts.mine && state.escorts.mine.length),
   connected: () => state.connOk && navigator.onLine !== false && !!getToken(),
   go: (hash) => { location.hash = hash; },
   onCleanup: (fn) => onCleanup(fn),

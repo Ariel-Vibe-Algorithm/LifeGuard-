@@ -4,3 +4,4 @@
 *.tflite binary
 *.bin binary
 *.wasm binary
+server/web/vendor/** -text

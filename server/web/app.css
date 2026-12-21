@@ -815,6 +815,7 @@ main[data-anim="1"] > :nth-child(n+4):not(.no-anim) { animation-delay: 90ms; }
 .nobr { white-space: nowrap; }
 
 /* ---------- AI hazard alert sheet (hazard.js): bottom sheet on phones, centred card on wide screens ---------- */
+.hz-sub { margin-inline-start: 28px; }                       /* a sub-option of the switch above it */
 body.hz-open { overflow: hidden; }
 .hz-overlay {
   position: fixed; inset: 0; z-index: 1000; display: flex; align-items: flex-end; justify-content: center;
