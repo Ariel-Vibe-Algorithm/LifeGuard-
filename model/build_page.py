@@ -45,6 +45,11 @@ table = "".join(
     for k, s in T.items())
 
 
+# One sample row the chosen rule got wrong, explained in class (23.12): the first wrong row in the 30.
+WRONG_I, W = next((i, r) for i, r in enumerate(res["sample"], 1) if r["pred"] != r["high_risk_2025"])
+assert (WRONG_I, W["area_name"], W["pred"], W["pred_model"]) == (1, "הדר עליון (מערב)", 1, 1), "wrong row changed: rewrite the text"
+
+
 def word(v):
     return "<b class=d>מסוכן</b>" if v else "לא מסוכן"
 
@@ -134,7 +139,16 @@ th,td{{text-align:start;padding:9px 10px;border-bottom:1px solid var(--line);ver
 <li>ב־30 שורות, כל טעות אחת שווה 3.3 נקודות. בכל ה־test היא שווה 0.9. לכן המספר על כל ה־test אמין יותר.</li>
 <li>ב־30 השורות היו {S['TP'] + S['FN']} אזורים מסוכנים, והכלל תפס את כולם. גם gradient boosting תפס את כולם עם {SG['FP']} התראות שווא, כך שמ־30 שורות לבדן אי אפשר היה לדעת מי עדיף.</li></ul></section>
 
-<section id="audio"><h2>5. מהמפה לאוזן: אזור מסוכן יותר, האזנה רגישה יותר</h2>
+<section id="mistake"><h2>5. שורה אחת שהכלל טעה בה</h2>
+<p><strong>שורה {WRONG_I} בטבלה: {escape(W["city"])}, {escape(W["area_name"])}.</strong> הכלל אמר „מסוכן”, ובפועל האזור לא היה מסוכן ב־2025. זו התראת שווא.</p>
+<div class="three"><div><b class="big">{W["ratio_2023"]:.2f}</b>היחס לחציון העיר ב־2023</div>
+<div><b class="big">{W["ratio_2024"]:.2f}</b>ב־2024. מעל 2 בשתי השנים, ולכן הכלל סימן „מסוכן”.</div>
+<div><b class="big">{W["ratio_2025"]:.2f}</b>ב־2025. {2 - W["ratio_2025"]:.2f} בלבד מתחת לסף 2, ולכן „לא מסוכן”.</div></div>
+<ul><li><strong>הסף של הכלל לא אשם.</strong> גם בסף 2.2 האזור היה מסומן, כי ב־2023 היחס שלו היה {W["ratio_2023"]:.2f}. הטעות באה מהקו החד של ההגדרה: הבדל של {2 - W["ratio_2025"]:.2f} מעביר אזור מצד לצד.</li>
+<li><strong>גם gradient boosting טעה כאן,</strong> אף שהוא רואה את השינוי בין השנים. היחס ירד שלוש שנים ברציפות, והכלל לא מסתכל על המגמה.</li>
+<li><strong>במוצר זו טעות זולה.</strong> האזור עדיין כמעט פי 2 מהחציון של חיפה. התראה בו פחות מזיקה מפספוס של אזור מסוכן באמת.</li></ul></section>
+
+<section id="audio"><h2>6. מהמפה לאוזן: אזור מסוכן יותר, האזנה רגישה יותר</h2>
 <p>הכלל אומר <strong>איפה</strong> מסוכן, לפי נתוני עבר. מנוע השמע מנסה לזהות <strong>מה קורה עכשיו</strong>, לפי הצלילים שמסביב. חיברנו ביניהם: הצליל הוא הראיה, והאזור קובע כמה חזקה היא צריכה להיות.</p>
 <div class="demo"><label for="ratio">היחס של האזור לחציון העיר: <output id="rv" for="ratio">2.5</output></label>
 <input type="range" id="ratio" min="0.5" max="4" step="0.1" value="2.5">
