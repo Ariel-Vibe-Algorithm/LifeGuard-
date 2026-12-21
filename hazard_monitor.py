@@ -19,6 +19,7 @@ import hazard_alerts as HA
 MIN_SECONDS = 0.5
 MAX_SECONDS = 6.0
 WINDOW_S = 1.5
+MAX_FPS_PER_ALERT = 8                    # fingerprints kept per danger-sound popup (false-alarm memory)
 
 
 def load_sequence_rule():
@@ -47,13 +48,47 @@ class HazardMonitor:
         self.area_fn = area_fn or (lambda: None)  # () -> area_risk.lookup(...) או None (סף רגיל)
         # () -> האם המשתמש/ת בדרך עכשיו ("ליווי הביתה" פעיל). בלי מנוע: לא בדרך
         self.walking_fn = walking_fn or (lambda: False)
+        self._fps = {}                           # alert id -> (model, [fingerprints]) of the windows that popped it up
         self.manager = HA.AlertManager()
         self._q = queue.Queue(maxsize=1)
         self._stop = threading.Event()
         self._thread = None
-        self.stats = {"chunks": 0, "skipped_busy": 0, "analyzed": 0, "detections": 0}
+        self.stats = {"chunks": 0, "skipped_busy": 0, "analyzed": 0, "detections": 0, "remembered_false_alarm": 0}
         self.sequence_rule = load_sequence_rule()
         self._soft = []                          # (זמן, האם "כמעט-צעקה") לחלונות האחרונים
+
+    # ------------------------------------------------------------ false-alarm memory (false_alarm_memory.py)
+    def _remembered(self, sd):
+        if sd.get("fingerprint") is None or sd.get("score") is None:
+            return False                                    # YAMNet fallback model: no fingerprints, no memory
+        try:
+            import false_alarm_memory as FAM
+            return FAM.remembered(self.username, sd["fingerprint"], sd["score"], sd.get("model"))
+        except Exception:  # noqa: BLE001 - a broken memory never hides an alert
+            return False
+
+    def _keep_fps(self, alert, fps):
+        if not fps:
+            return
+        if len(self._fps) > 20:                             # alerts nobody answered: keep the newest only
+            self._fps = dict(list(self._fps.items())[-10:])
+        model, have = self._fps.get(alert["id"], (fps[0][0], []))
+        self._fps[alert["id"]] = (model, (have + [f for m, f in fps if m == model])[:MAX_FPS_PER_ALERT])
+
+    def forget_alert(self, alert, false_alarm):
+        """The user answered this popup. On "false alarm" its windows' fingerprints go to the memory (if enabled).
+        Returns how many were remembered."""
+        model, fps = self._fps.pop(alert.get("id"), (None, []))
+        if not false_alarm or not fps:
+            return 0
+        try:
+            if not self.prefs_fn().get("danger_sound_memory", True):
+                return 0
+            import false_alarm_memory as FAM
+            FAM.add(self.username, fps, model)
+            return len(fps)
+        except Exception:  # noqa: BLE001 - the response itself was recorded already
+            return 0
 
     # ------------------------------------------------------------ קלט
     def feed(self, audio_data):
@@ -158,6 +193,11 @@ class HazardMonitor:
             except Exception:  # noqa: BLE001 - unknown state: don't pop up (the risk assessment still runs)
                 listen = False
         sds = [r.get("sound_danger") for r in reps if (r.get("sound_danger") or {}).get("level") == "high"] if listen else []
+        if sds and prefs0.get("danger_sound_memory", True):
+            # a sound this user already marked "false alarm" doesn't pop up again, unless it is clearly stronger
+            kept = [s for s in sds if not self._remembered(s)]
+            self.stats["remembered_false_alarm"] += len(sds) - len(kept)
+            sds = kept
         if sds and not d.get("detected"):
             # צרחה או מכה מול רעש יומיומי דומה. גם הסף הזה יורד ככל שהאזור מסוכן יותר (sound_danger.threshold)
             sd = max(sds, key=lambda s: s.get("probability") or 0.0)
@@ -171,7 +211,8 @@ class HazardMonitor:
                                   "area_ratio": sd.get("area_ratio"), "area_tier": sd.get("area_tier"),
                                   "model_version": rep.get("model_version"),
                                   # its threshold already dropped with the area: don't raise its severity again
-                                  "area_lowered": bool(sd.get("area_tier") in ("elevated", "high"))}})
+                                  "area_lowered": bool(sd.get("area_tier") in ("elevated", "high"))},
+                         "_fps": [(s.get("model"), s["fingerprint"]) for s in sds if s.get("fingerprint") is not None]})
         if not d.get("detected") and self._sequence_fired(now):
             k = self.sequence_rule["k"]
             dets.append({"category": "distress_voice", "severity": "medium", "confidence": self._seq_conf,
@@ -186,6 +227,7 @@ class HazardMonitor:
             kind, alert = self.manager.decide(det)
             if alert is None:
                 continue                                    # שקט אחרי תגובה / הגבלת קצב - לא נרשם שוב
+            self._keep_fps(alert, det.get("_fps"))
             show, why = True, None
             if not prefs.get("popups", True):
                 show, why = False, "popups_disabled"

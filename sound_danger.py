@@ -146,17 +146,32 @@ def windows(x16):
     return [w for w in wins if len(w) > 0]
 
 
-def clap_score(x16):
-    """The event score: the strongest 1.5 s window's SVM decision value (None for empty audio)."""
+def window_details(x16):
+    """Per 1.5 s window: (SVM decision values, fingerprints). A fingerprint is the window's point in the SVM's own
+    input space (signed sqrt, standardised), scaled to length 1: what the false-alarm memory compares. It is 768
+    numbers from the encoder, not audio, and the sound cannot be played back from it. (None, None) for empty audio."""
     m = _STATE["model"]
     x16 = np.asarray(x16, np.float32).reshape(-1)
     ws = windows(x16)
     if not ws:
-        return None
+        return None, None
     A = np.vstack([m["session"].run(None, {"features": clap_features(w)})[0] for w in ws]).astype(np.float64)
     x = (np.sign(A) * np.sqrt(np.abs(A)) - m["mu"]) / m["sd"]
     d2 = m["sv2"][None] - 2 * x @ m["sv"].T + (x ** 2).sum(1)[:, None]
-    return float((np.exp(-m["gamma"] * d2) @ m["dual"] + m["b"]).max())
+    scores = np.exp(-m["gamma"] * d2) @ m["dual"] + m["b"]
+    return scores, x / np.maximum(np.linalg.norm(x, axis=1, keepdims=True), 1e-12)
+
+
+def clap_score(x16):
+    """The event score: the strongest 1.5 s window's SVM decision value (None for empty audio)."""
+    scores, _ = window_details(x16)
+    return None if scores is None else float(scores.max())
+
+
+def window_probability(score):
+    """A window's SVM score -> the same calibrated probability assess() reports (CLAP model only)."""
+    a, b = _STATE["model"]["platt"]
+    return _sigmoid(a * float(score) + b)
 
 
 def _load_clap():
@@ -245,14 +260,20 @@ def assess(emb, x16, area_ratio=None):
     if not load():
         return None
     info = _STATE["info"]
+    clap_extra = {}
     if info["kind"] == "clap_svm":
         if x16 is None or len(x16) == 0:
             return None
-        s = clap_score(x16)
-        if s is None:
+        scores, fps = window_details(x16)
+        if scores is None:
             return None
+        i = int(np.argmax(scores))
+        s = float(scores[i])
         a, b = _STATE["model"]["platt"]
         p = _sigmoid(a * s + b)
+        # for the false-alarm memory (false_alarm_memory.py): the strongest window's raw score and fingerprint.
+        # audio_intel's stored summary keeps neither (it whitelists keys), so they live only in memory here.
+        clap_extra = {"score": round(s, 4), "fingerprint": fps[i].astype(np.float32)}
     else:
         if emb is None or len(emb) == 0:
             return None
@@ -271,7 +292,7 @@ def assess(emb, x16, area_ratio=None):
     return {"model": info.get("version"), "probability": round(p, 4), "threshold": round(t, 4),
             "base_threshold": info["base_threshold"], "high_threshold": round(t_high, 4),
             "area_ratio": None if area_ratio is None else round(float(area_ratio), 3), "area_tier": tier,
-            "detected": level != "none", "level": level, "points": POINTS[level], "reasons": reasons}
+            "detected": level != "none", "level": level, "points": POINTS[level], "reasons": reasons, **clap_extra}
 
 
 def status():

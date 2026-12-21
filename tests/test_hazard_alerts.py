@@ -360,6 +360,11 @@ def test_settings_section_saves_and_reloads(shared_root, temp_env):  # noqa: F81
         assert (p["popups"], p["min_severity"], p["language"]) == (False, "high", "en")
         texts = " ".join(w.cget("text") for w in frame.winfo_children() if isinstance(w, tk.Label))
         assert "נשארות פעילות תמיד" in texts and "לא פעיל" in texts                 # אין מאזין -> נאמר בגלוי
+        assert p["danger_sound_walk_only"] is True and p["danger_sound_memory"] is True   # recommended defaults
+        import false_alarm_memory as FAM
+        FAM.add("dana", [np.ones(768)], "m")
+        settings_ui.clear_sound_memory(obj)                                         # "forget all"
+        assert FAM.count("dana") == 0 and "זכורים כרגע 0" in obj.hz_memory_label.cget("text")
     finally:
         frame.destroy()
 
