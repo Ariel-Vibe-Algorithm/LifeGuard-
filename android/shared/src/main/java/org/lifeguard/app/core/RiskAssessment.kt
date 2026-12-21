@@ -5,7 +5,8 @@ import org.json.JSONObject
 import java.util.Locale
 
 /**
- * אות שזוהה במכשיר. source: fall | impact | struggle | sudden_stop | no_signal (אותם ערכים כמו SIGNAL_SOURCES בשרת).
+ * אות שזוהה במכשיר. source: fall | impact | struggle | sudden_stop | no_signal | danger_sound (אותם ערכים כמו
+ * SIGNAL_SOURCES בשרת). danger_sound = מודל הקול CLAP (צרחה / מכה) - אף פעם לא שואל לבד, רק יחד עם אות תנועה.
  * atMs = epoch במילישניות (שעון המכשיר).
  */
 data class MotionSignal(val source: String, val confidence: Double, val atMs: Long, val reason: String)
@@ -53,10 +54,11 @@ object RiskScorer {
 
     /** משקל חומרה לכל סוג אות (כפול הביטחון שלו) */
     val WEIGHTS = mapOf("fall" to 3.0, "impact" to 2.0, "struggle" to 3.0, "sudden_stop" to 2.0, "no_signal" to 1.5,
-        "no_response" to 1.0)
+        "no_response" to 1.0, "danger_sound" to 2.0)
 
     val SOURCE_HE = mapOf("fall" to "נפילה", "impact" to "מכה חזקה", "struggle" to "תנועה אלימה/מאבק",
-        "sudden_stop" to "עצירה פתאומית", "no_signal" to "אין קליטה", "no_response" to "אין תגובה לשאלה")
+        "sudden_stop" to "עצירה פתאומית", "no_signal" to "אין קליטה", "no_response" to "אין תגובה לשאלה",
+        "danger_sound" to "צליל סכנה (צרחה / מכה)")
 
     /** why: null | "no_answer" | "help_requested" (תוצאת "הכל בסדר?") */
     fun assess(signals: List<MotionSignal>, why: String? = null, extraReasons: List<String> = emptyList()): RiskAssessment {
@@ -68,6 +70,8 @@ object RiskScorer {
         // צירופים שמחזקים זה את זה: תאונה (עצירה + מכה), תקיפה (מאבק + מכה / נפילה)
         if ("impact" in kinds && "sudden_stop" in kinds) score += 1.0
         if ("struggle" in kinds && ("impact" in kinds || "fall" in kinds)) score += 1.0
+        // קול + תנועה: צרחה / מכה שנשמעה יחד עם מכה, נפילה או מאבק שהטלפון הרגיש
+        if ("danger_sound" in kinds && ("impact" in kinds || "fall" in kinds || "struggle" in kinds)) score += 1.0
         val reasons = ArrayList<String>()
         best.values.sortedByDescending { it.confidence }.forEach { reasons += it.reason }
         reasons += extraReasons

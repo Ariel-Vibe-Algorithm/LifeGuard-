@@ -170,10 +170,18 @@ data class HazardPrefs(
     val background: Boolean = false,
     /** חלון "ירי" בזיהוי ברקע. כבוי כברירת מחדל, כמו ב-Windows (hazard_alerts.DEFAULTS["gunshot_listen"], החלטה 2026-12-16) */
     val gunshotListen: Boolean = false,
+    /** חלון "צליל סכנה" (צרחה / מכה) ממודל CLAP בזיהוי ברקע. כבוי כברירת מחדל, כמו ב-Windows (danger_sound_listen) */
+    val dangerSoundListen: Boolean = false,
+    /** החלון הזה רק בזמן ליווי פעיל (danger_sound_walk_only, ברירת מחדל: כן) */
+    val dangerSoundWalkOnly: Boolean = true,
+    /** קול + תנועה: צליל סכנה יחד עם מכה / נפילה / מאבק -> "הכל בסדר?" (ברירת מחדל: כן; פועל רק כשהזיהוי ברקע
+     *  וזיהוי הנפילות מופעלים) */
+    val soundMotion: Boolean = true,
 ) {
     fun toJson(): JSONObject = JSONObject().put("popups", popups).put("sound", sound).put("vibration", vibration)
         .put("min_severity", minSeverity).put("language", language).put("background", background)
-        .put("gunshot_listen", gunshotListen)
+        .put("gunshot_listen", gunshotListen).put("danger_sound_listen", dangerSoundListen)
+        .put("danger_sound_walk_only", dangerSoundWalkOnly).put("sound_motion", soundMotion)
 
     fun validate(): HazardPrefs {
         require(minSeverity in HazardAlerts.MIN_SEVERITY_OPTIONS) { "רמת חומרה לא מוכרת" }
@@ -190,7 +198,9 @@ data class HazardPrefs(
             fun s(k: String, def: String, ok: Collection<String>) = (o.opt(k) as? String)?.takeIf { it in ok } ?: def
             return HazardPrefs(b("popups", d.popups), b("sound", d.sound), b("vibration", d.vibration),
                 s("min_severity", d.minSeverity, HazardAlerts.MIN_SEVERITY_OPTIONS.keys), s("language", d.language, HazardText.LANGS),
-                b("background", d.background), b("gunshot_listen", d.gunshotListen))
+                b("background", d.background), b("gunshot_listen", d.gunshotListen),
+                b("danger_sound_listen", d.dangerSoundListen), b("danger_sound_walk_only", d.dangerSoundWalkOnly),
+                b("sound_motion", d.soundMotion))
         }
     }
 }

@@ -2,3 +2,5 @@
 *.onnx binary
 *.npz binary
 *.tflite binary
+*.bin binary
+*.wasm binary

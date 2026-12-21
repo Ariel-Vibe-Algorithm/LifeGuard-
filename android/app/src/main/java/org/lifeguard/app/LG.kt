@@ -94,13 +94,20 @@ object LG {
             },
         )
         // אותות תנועה בזמן אירוע פעיל נרשמים ביומן הראיות
-        motion.onSignal = { s -> if (IncidentManager.isActive) Evidence.motion(s) }
+        motion.onSignal = { s ->
+            if (IncidentManager.isActive) Evidence.motion(s)
+            org.lifeguard.app.hazard.HazardRuntime.fieldTest.motion(s)      // field test: numbers only (FieldTest.kt)
+        }
         lastNotificationIdInit()
     }
 
     /** תוצאה מ-MotionFusion: ≥2 אותות מאששים -> "הכל בסדר?" (לא SOS ישיר). */
     fun onMotionPrompt(p: MotionFusion.Prompt) {
-        if (wellness.startCheckin("motion", p.assessment.promptTextHe())) pendingMotion = p.assessment
+        val ft = org.lifeguard.app.hazard.HazardRuntime.fieldTest
+        if (ft.suppressPrompts) { ft.prompt(p.assessment, shown = false); return }   // staged scenario: never a real SOS
+        val shown = wellness.startCheckin("motion", p.assessment.promptTextHe())
+        if (shown) pendingMotion = p.assessment
+        ft.prompt(p.assessment, shown)
     }
 
     /** risk ל-SOS שנפתח מ"הכל בסדר?": האותות שגרמו לשאלה (+ אותות חדשים בחלון), ותוצאת השאלה. */
