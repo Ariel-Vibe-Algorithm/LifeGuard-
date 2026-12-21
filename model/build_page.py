@@ -63,6 +63,41 @@ rows = "".join(
     f'<td>{r["ratio_2023"]:.2f}</td><td>{r["ratio_2024"]:.2f}</td><td>{r["ratio_2025"]:.2f}</td><td>{word(r["high_risk_2025"])}</td>'
     f'<td>{word(r["pred"])}</td><td>{word(r["pred_model"])}</td><td>{verdict(r)}</td></tr>' for i, r in enumerate(res["sample"], 1))
 
+# ---- The sound model (central model): M3 comparison on the uploader-disjoint test, m3/compare_audio_models.py
+SND = json.loads((HERE.parent / "m3" / "audio_results.json").read_text(encoding="utf-8"))
+ST, SS = SND["test"], SND["sample"]["counts"]
+assert SND["chosen"] == "logreg" and (SS["tp"], SS["fn"], SS["fp"], SS["tn"]) == (8, 3, 9, 10), "sound results changed: rewrite the text"
+SOUND_NAMES = {"majority": "Baseline: תמיד „אין סכנה”", "loud": "כלל עוצמה: חלון רועש מעל סף",
+               "app": "הכלל שלנו: מנוע האפליקציה לפני M3", "logreg": "מודל 1: Logistic Regression",
+               "tree": "מודל 2: עץ החלטה", "forest": "מודל 3: Random Forest"}
+GROUP_HE = {"scream": "צרחה / צעקת מצוקה", "blow": "מכה / חבטה (אלימות)", "children": "ילדים משחקים",
+            "clap": "מחיאות כפיים", "crowd_cheer": "קהל מריע", "door_slam": "טריקת דלת",
+            "drums_music": "תופים / מוזיקה", "kitchen_thud": "חבטה במטבח", "laughter": "צחוק", "sports_hit": "מכה בספורט"}
+sound_table = "".join(
+    f'<tr{" class=pick" if k == SND["chosen"] else ""}><th scope=row>{SOUND_NAMES[k]}</th><td>{v["fn"]}</td><td>{v["fp"]}</td>'
+    f'<td>{pct(v["recall"])}</td><td>{pct(v["precision"] if v["tp"] + v["fp"] else None)}</td><td>{pct(v["accuracy"])}</td>'
+    f'<td>{v["fp_per_hour"]:.0f}</td></tr>' for k, v in ST.items())
+
+
+def sword(v):
+    return "<b class=d>סכנה</b>" if v else "רגיל"
+
+
+def sverdict(actual, said):
+    return "נכון" if actual == said else "<b class=f>התראת שווא</b>" if said else "<b class=f>פספוס</b>"
+
+
+sound_rows = "".join(
+    f'<tr{" class=bad" if r["said"] != r["actual"] else ""}><td>{i}</td>'
+    f'<td><a href="https://freesound.org/s/{escape(r["id"])}/">{escape(r["name"])}</a></td><td>{GROUP_HE[r["group"]]}</td>'
+    f'<td>{sword(r["actual"])}</td><td>{sword(r["said"])} ({r["p"]:.0%})</td><td>{sverdict(r["actual"], r["said"])}</td>'
+    f'<td>{sword(r["app"])}</td></tr>' for i, r in enumerate(SND["sample"]["rows"], 1))
+# One sound row the chosen model got wrong: a miss (the costly error), row 29 of the sample.
+SW_I, SW = 29, SND["sample"]["rows"][28]
+assert (SW["name"], SW["actual"], SW["said"], SW["app"]) == ("wuergen.wav", 1, 0, 0), "sound sample changed: rewrite the text"
+SCV = SND["cv"]
+APP_TP = sum(1 for r in SND["sample"]["rows"] if r["actual"] and r["app"])
+
 # Audio engine: numbers come from the gate table of the research report (test uploaders unseen in training).
 AUDIO = []
 for line in (HERE.parent / "research" / "hazard_v3_freesound.md").read_text(encoding="utf-8").splitlines():
@@ -87,7 +122,7 @@ demo = json.dumps({"hi": AREA["scream"]["normal_threshold"], "lo": AREA["scream"
 
 page = f"""<!DOCTYPE html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LifeGuard: בחירת מודל</title>
+<title>LifeGuard: מודל הקול ומודל הסביבה</title>
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 :root{{color-scheme:light;--ink:#10223a;--sky:#8fd0f2;--hit:#10223a;--or:#b84300;--line:#c9d5df;--soft:#e8f4fb}}
@@ -108,19 +143,47 @@ th,td{{text-align:start;padding:9px 10px;border-bottom:1px solid var(--line);ver
 .demo{{background:var(--soft);padding:22px;margin-block:24px}}.demo label{{font-weight:700;font-size:19px}}.demo input{{width:100%;height:44px;margin:4px 0 0;accent-color:var(--ink)}}.demo input:focus-visible{{outline:3px solid var(--ink)}}.ends{{display:flex;justify-content:space-between;font-size:14px}}
 .meter{{position:relative;height:40px;background:#fff;border:2px solid var(--ink);margin:18px 0 12px}}.meter i{{position:absolute;inset-block:0;inset-inline-start:0;background:#7f93a8}}.meter i.on{{background:#ff7a1a}}.meter u{{position:absolute;top:-9px;bottom:-9px;width:4px;background:var(--ink)}}#say{{font-size:19px;font-weight:700;margin-block:0 6px;min-height:3.2em}}
 .sens td{{width:27%}}.sens small{{display:block;font-size:13px}}.bar{{display:block;height:12px;background:#dbe6ee;margin-block:5px 4px}}.bar i{{display:block;height:100%;background:var(--ink)}}.note{{font-size:15px}}
-@media(max-width:800px){{.row{{grid-template-columns:1fr;gap:6px}}.steps{{grid-template-columns:1fr 1fr}}.sq b{{flex-basis:100%;height:0}}.three{{grid-template-columns:1fr}}.demo{{padding:16px}}#models table,#audio table{{min-width:640px}}#sample table{{min-width:860px}}}}
+@media(max-width:800px){{.row{{grid-template-columns:1fr;gap:6px}}.steps{{grid-template-columns:1fr 1fr}}.sq b{{flex-basis:100%;height:0}}.three{{grid-template-columns:1fr}}.demo{{padding:16px}}#models table,#audio table,#sound table{{min-width:640px}}#sample table{{min-width:860px}}}}
 </style></head><body>
-<header><h1>הכלל הפשוט ניצח את שלושת המודלים</h1>
-<p class="lead">הוא היחיד שלא פספס אף אזור מסוכן, ועשה את זה בלי להציף בהתראות שווא. לכן אותו אנחנו מגישים, והוא גם קובע כמה האפליקציה רגישה לצלילים בכל אזור.</p>
-<p>השאלה: אילו אזורים יהיו מסוכנים ב־2025, לפי נתוני 2023–2024 בלבד? „מסוכן” = שיעור התיקים לתושב הוא לפחות פי 2 מהחציון של אותה עיר. בדקנו על {res['n']} אזורים שהמודלים לא ראו באימון, ו־{res['positives']} מהם היו מסוכנים.</p>
-<div class="pic"><p class="cap">כל ריבוע כהה הוא אזור מסוכן שנתפס. כמה שפחות ריבועים ריקים וכתומים, כך השיטה טובה יותר.</p>{picture}<p class="key"><i class="hit"></i>אזור מסוכן שנתפס <i></i>אזור מסוכן שפוספס <i class="false"></i>התראת שווא</p></div></header>
+<header><h1>LifeGuard: שומעים סכנה, ומכוונים לפי המקום</h1>
+<p class="lead">באפליקציה שני מודלים. <strong>המרכזי הוא מודל הקול:</strong> הוא מנסה לזהות סכנה ברגע הזה, צרחה או מכה, ולהבדיל אותה מרעש יומיומי. <strong>השני הוא מודל הסביבה:</strong> הוא אומר אילו אזורים לא בטוחים, לפי הפשיעה בשנים הקודמות. בסוף מחברים ביניהם: באזור לא בטוח האפליקציה מקשיבה ברגישות גבוהה יותר.</p>
+<p><a href="#sound">א. מודל הקול</a> · <a href="#area">ב. הסביבה הלא בטוחה</a> · <a href="#audio">ג. השילוב</a></p></header>
 
-<section id="models"><h2>1. שלושה מודלים מול ה־baseline והכלל</h2>
+<section id="sound"><h2>א. המודל המרכזי: זיהוי סכנה בקול</h2>
+<p>השאלה: בקטע קול מהסביבה, יש צרחה או מכה (סכנה), או רעש רגיל שנשמע דומה, כמו צחוק, מחיאות כפיים, תופים או טריקת דלת? הקלטות אמיתיות מ־Freesound: {SND["data"]["clips"]:,} קליפים מ־{SND["data"]["uploaders"]:,} מעלים. ה־test הוא {SND["data"]["test"]:,} קליפים של מעלים שלא הופיעו באימון, ו־{SND["data"]["test_danger"]} מהם סכנה.</p>
+<h3>א1. שלושה מודלים מול ה־baseline והכלל, על ה־test</h3>
+<div class="wrap" tabindex="0"><table><thead><tr><th>שיטה</th><th>פספוסים</th><th>התראות שווא</th><th>Recall</th><th>Precision</th><th>Accuracy</th><th>התראות שווא לשעה</th></tr></thead><tbody>{sound_table}</tbody></table></div>
+<p class="note">„התראות שווא לשעה” נמדדו על רעשים קשים שנבחרו בכוונה, לא על שעה רגילה ברחוב.</p>
+<h3>א2. מה בחרנו, ולמה</h3>
+<ul><li><strong>בחרנו ב־Logistic Regression.</strong> הוא תופס {ST["logreg"]["tp"]} מתוך {SND["data"]["test_danger"]} הסכנות ({pct(ST["logreg"]["recall"])}), והמנוע שהיה באפליקציה תפס רק {ST["app"]["tp"]} ({pct(ST["app"]["recall"])}). פספוס הוא הטעות היקרה: צרחה שלא זוהתה היא אדם שלא קיבל עזרה.</li>
+<li><strong>הבחירה נעשתה בלי ה־test:</strong> F2 בחמישה קיפולים לפי מעלה על האימון. Logistic Regression {SCV["logreg"]["f2"]:.3f}, עץ החלטה {SCV["tree"]["f2"]:.3f}, Random Forest {SCV["forest"]["f2"]:.3f}. גילוי נאות: את כלל הבחירה (5 קיפולים במקום חלוקה אחת) שינינו אחרי שראינו את ה־test. הפירוט בעמוד המודל הקולי.</li>
+<li><strong>למה לא כלל העוצמה, אף שהוא תופס הכול?</strong> הוא מסמן {ST["loud"]["fp"]} מתוך {ST["loud"]["fp"] + ST["loud"]["tn"]} הרעשים הרגילים, כמעט „תמיד סכנה”. צחוק, קהל ותופים רועשים כמו צרחה, ולכן עוצמה לבדה לא מבדילה ביניהם.</li>
+<li><strong>Random Forest מדויק יותר כשהוא מתריע</strong> ({pct(ST["forest"]["precision"])}), אבל מפספס {ST["forest"]["fn"]} סכנות לעומת {ST["logreg"]["fn"]}. באפליקציית חירום זה מחיר גבוה מדי.</li>
+<li><strong>מה קרה אחרי M3:</strong> שיפרנו את המודל (10 סוגי צלילים במקום „סכנה / לא”), והוא זה שבאפליקציה היום. בבדיקה חד־פעמית על הקלטות חדשות הוא תפס 84.8% מהסכנות. השלב הבא, מודל קול חזק יותר, תפס 95.4% מהסכנות (146 מתוך 153) בבדיקה חד־פעמית ב־21.12, וסימן בטעות 18.7% מהרעשים הרגילים. הוא עוד לא באפליקציה, והמספרים שלו לא בטבלה כאן.</li></ul>
+<h3>א3. 30 שורות אקראיות מה־test</h3>
+<p>דגימה קבועה מראש. כל שורה היא קליפ אחד, עם קישור להקלטה. בסוגריים: הסיכוי לסכנה שהמודל נתן (סף 50%).</p>
+<div class="wrap" tabindex="0" id="sound-sample"><table><thead><tr><th>#</th><th>הקליפ</th><th>סוג (תווית)</th><th>מה היה</th><th>Logistic Regression אמר</th><th>תוצאה</th><th>המנוע הקודם אמר</th></tr></thead><tbody>{sound_rows}</tbody></table></div>
+<h3>א4. ה־30 מול כל ה־test</h3>
+<ul><li><strong>ב־30 השורות המודל צדק ב־{pct(SS["accuracy"])}, ובכל ה־test ב־{pct(ST["logreg"]["accuracy"])}.</strong> ב־30 היו {SS["fn"] + SS["fp"]} טעויות, כשלפי כל ה־test היינו מצפים לכ־{SND["sample"]["expected"]:.1f}. המדגם יצא קשה מהממוצע, בעיקר בגלל {SS["fp"]} התראות שווא על צחוק, ילדים וקהל.</li>
+<li>ב־30 שורות כל קליפ שווה 3.3 נקודות אחוז, ולכן המספר על כל ה־test, {SND["data"]["test"]:,} קליפים, אמין הרבה יותר. את הדגימה לא החלפנו בדגימה שנראית טוב יותר.</li>
+<li>מה שה־30 כן מראות היטב: מתוך {SS["tp"] + SS["fn"]} הסכנות בהן, המנוע הקודם תפס {APP_TP} בלבד, והמודל שבחרנו תפס {SS["tp"]}.</li></ul>
+<h3>א5. שורה אחת שהמודל טעה בה</h3>
+<p><strong>שורה {SW_I}: <a href="https://freesound.org/s/{SW["id"]}/">{escape(SW["name"])}</a>.</strong> התווית: {GROUP_HE[SW["group"]]}. המודל נתן סיכוי של {SW["p"]:.0%} בלבד, מתחת לסף 50%, ופספס. גם המנוע הקודם פספס.</p>
+<ul><li><strong>מה זה:</strong> בגרמנית „würgen” פירושו להיחנק או להשתנק. זה קול מצוקה, אבל לא צרחה: הוא שקט ונמוך, בלי הצליל החד שהמודל למד לזהות ברוב קליפי הצרחה.</li>
+<li><strong>למה זה חשוב:</strong> זה בדיוק סוג הסכנה שהכי קשה לשמוע. מי שנחנק או שחונקים אותו לא צורח. מודל שלמד „סכנה = קול חזק וחד” יפספס אותו.</li>
+<li><strong>מה עושים עם זה:</strong> שקט של המודל לא אומר שהכול בסדר. לכן יש באפליקציה גם כפתור SOS, מילת קוד ושאלת „הכול בסדר?” אחרי נפילה. ובשביל המודל הבא צריך יותר דוגמאות של מצוקה שקטה.</li></ul></section>
+
+<section class="soft" id="area"><h2>ב. הסביבה הלא בטוחה: אילו אזורים מסוכנים</h2>
+<p class="lead">כאן הכלל הפשוט ניצח את שלושת המודלים. הוא היחיד שלא פספס אף אזור מסוכן, ועשה את זה בלי להציף בהתראות שווא. לכן אותו אנחנו מגישים, והוא גם קובע כמה האפליקציה רגישה לצלילים בכל אזור.</p>
+<p>השאלה: אילו אזורים יהיו מסוכנים ב־2025, לפי נתוני 2023–2024 בלבד? „מסוכן” = שיעור התיקים לתושב הוא לפחות פי 2 מהחציון של אותה עיר. בדקנו על {res['n']} אזורים שהמודלים לא ראו באימון, ו־{res['positives']} מהם היו מסוכנים.</p>
+<div class="pic"><p class="cap">כל ריבוע כהה הוא אזור מסוכן שנתפס. כמה שפחות ריבועים ריקים וכתומים, כך השיטה טובה יותר.</p>{picture}<p class="key"><i class="hit"></i>אזור מסוכן שנתפס <i></i>אזור מסוכן שפוספס <i class="false"></i>התראת שווא</p></div></section>
+
+<section id="models"><h2>ב1. שלושה מודלים מול ה־baseline והכלל</h2>
 <p>שתי הטעויות: <strong>פספוס</strong> הוא אזור מסוכן שסומן כלא מסוכן. <strong>התראת שווא</strong> היא אזור לא מסוכן שסומן כמסוכן.</p>
 <div class="wrap" tabindex="0"><table><thead><tr><th>שיטה</th><th>פספוסים</th><th>התראות שווא</th><th>Recall</th><th>Precision</th><th>Accuracy</th><th>F2 באימון</th></tr></thead><tbody>{table}</tbody></table></div>
 <p class="note">כל העמודות מחושבות על ה־test, חוץ מהאחרונה: F2 חושב על {416} אזורי האימון, ולפיו בחרנו.</p></section>
 
-<section class="soft"><h2>2. מה בחרנו, ולמה</h2>
+<section class="soft"><h2>ב2. מה בחרנו, ולמה</h2>
 <p><strong>בחרנו בכלל: אזור מסומן כמסוכן אם היחס שלו היה 2 ומעלה ב־2023 או ב־2024.</strong></p>
 <div class="three"><div><b class="big">{R['FN']}</b>פספוסים. כל אחד משלושת המודלים פספס אזור מסוכן אחד.</div>
 <div><b class="big">{R['FP']}</b>התראות שווא, לעומת {T['random_forest']['FP']} עד {G['FP']} במודלים. לא שילמנו על הזיהוי בהצפה.</div>
@@ -129,17 +192,17 @@ th,td{{text-align:start;padding:9px 10px;border-bottom:1px solid var(--line);ver
 <li><strong>הבחירה נעשתה על האימון בלבד,</strong> לפני שהרצנו את המודלים על ה־test. הכלל קיבל {CV['rule_either_year']['f2']:.3f}, והמודל הטוב ביותר, gradient boosting, קיבל {CV['gradient_boosting']['f2']:.3f}. הפער קטן, אבל הכלל גם פשוט יותר להסבר.</li>
 <li><strong>למה המודלים לא ניצחו?</strong> היחס בשנים הקודמות כבר מכיל כמעט את כל המידע. ב־test, ‏gradient boosting הוסיף חמש התראות שווא שאין לכלל, כולן באזורים עם יחס של 1.7 עד 2 ב־2024, ממש מתחת לסף.</li></ul></section>
 
-<section id="sample"><h2>3. 30 שורות אקראיות מה־test</h2>
+<section id="sample"><h2>ב3. 30 שורות אקראיות מה־test</h2>
 <p>ההגרלה אקראית לגמרי, עם seed קבוע ({0}). המספרים הם היחס לחציון העיר. התוצאה בעמודה האחרונה היא של הכלל שבחרנו.</p>
 <div class="wrap" tabindex="0"><table><thead><tr><th>#</th><th>עיר</th><th>אזור</th><th>2023</th><th>2024</th><th>2025</th><th>מה היה</th><th>הכלל אמר</th><th>Gradient boosting אמר</th><th>תוצאה</th></tr></thead><tbody>{rows}</tbody></table></div></section>
 
-<section class="soft"><h2>4. ה־30 מול כל ה־test</h2>
+<section class="soft"><h2>ב4. ה־30 מול כל ה־test</h2>
 <p><strong>ב־30 השורות הכלל צדק ב־{pct(S['accuracy'])}, ובכל ה־test ב־{pct(R['accuracy'])}.</strong> הכלל לא השתנה, רק המדגם.</p>
 <ul><li>בכל ה־test יש {R['FP']} התראות שווא, ו־{S['FP']} מהן נפלו במקרה בתוך ה־30. במדגם כזה היינו מצפים לאחת או שתיים.</li>
 <li>ב־30 שורות, כל טעות אחת שווה 3.3 נקודות. בכל ה־test היא שווה 0.9. לכן המספר על כל ה־test אמין יותר.</li>
 <li>ב־30 השורות היו {S['TP'] + S['FN']} אזורים מסוכנים, והכלל תפס את כולם. גם gradient boosting תפס את כולם עם {SG['FP']} התראות שווא, כך שמ־30 שורות לבדן אי אפשר היה לדעת מי עדיף.</li></ul></section>
 
-<section id="mistake"><h2>5. שורה אחת שהכלל טעה בה</h2>
+<section id="mistake"><h2>ב5. שורה אחת שהכלל טעה בה</h2>
 <p><strong>שורה {WRONG_I} בטבלה: {escape(W["city"])}, {escape(W["area_name"])}.</strong> הכלל אמר „מסוכן”, ובפועל האזור לא היה מסוכן ב־2025. זו התראת שווא.</p>
 <div class="three"><div><b class="big">{W["ratio_2023"]:.2f}</b>היחס לחציון העיר ב־2023</div>
 <div><b class="big">{W["ratio_2024"]:.2f}</b>ב־2024. מעל 2 בשתי השנים, ולכן הכלל סימן „מסוכן”.</div>
@@ -148,7 +211,7 @@ th,td{{text-align:start;padding:9px 10px;border-bottom:1px solid var(--line);ver
 <li><strong>גם gradient boosting טעה כאן,</strong> אף שהוא רואה את השינוי בין השנים. היחס ירד שלוש שנים ברציפות, והכלל לא מסתכל על המגמה.</li>
 <li><strong>במוצר זו טעות זולה.</strong> האזור עדיין כמעט פי 2 מהחציון של חיפה. התראה בו פחות מזיקה מפספוס של אזור מסוכן באמת.</li></ul></section>
 
-<section id="audio"><h2>6. מהמפה לאוזן: אזור מסוכן יותר, האזנה רגישה יותר</h2>
+<section id="audio"><h2>ג. השילוב: אזור לא בטוח, האזנה רגישה יותר</h2>
 <p>הכלל אומר <strong>איפה</strong> מסוכן, לפי נתוני עבר. מנוע השמע מנסה לזהות <strong>מה קורה עכשיו</strong>, לפי הצלילים שמסביב. חיברנו ביניהם: הצליל הוא הראיה, והאזור קובע כמה חזקה היא צריכה להיות.</p>
 <div class="demo"><label for="ratio">היחס של האזור לחציון העיר: <output id="rv" for="ratio">2.5</output></label>
 <input type="range" id="ratio" min="0.5" max="4" step="0.1" value="2.5">
