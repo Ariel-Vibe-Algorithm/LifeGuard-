@@ -37,13 +37,16 @@ def load_sequence_rule():
 
 
 class HazardMonitor:
-    def __init__(self, username, can_show=lambda: (True, None), on_alert=None, analyze=None, prefs_fn=None, area_fn=None):
+    def __init__(self, username, can_show=lambda: (True, None), on_alert=None, analyze=None, prefs_fn=None, area_fn=None,
+                 walking_fn=None):
         self.username = username
         self.can_show = can_show                 # () -> (bool, סיבה) - מצב המנוע (SOS/שקט/כיבוי מדומה)
         self.on_alert = on_alert or (lambda kind, alert: None)
         self.prefs_fn = prefs_fn or (lambda: HA.load_prefs(username))
         self._analyze = analyze
         self.area_fn = area_fn or (lambda: None)  # () -> area_risk.lookup(...) או None (סף רגיל)
+        # () -> האם המשתמש/ת בדרך עכשיו ("ליווי הביתה" פעיל). בלי מנוע: לא בדרך
+        self.walking_fn = walking_fn or (lambda: False)
         self.manager = HA.AlertManager()
         self._q = queue.Queue(maxsize=1)
         self._stop = threading.Event()
@@ -148,6 +151,12 @@ class HazardMonitor:
         # ומשמשת רק בהערכת סיכון.
         # מופעל רק אם המשתמש/ת הפעיל/ה את זה בהגדרות (danger_sound_listen, כבוי כברירת מחדל)
         listen = bool(prefs0.get("danger_sound_listen", False))
+        if listen and prefs0.get("danger_sound_walk_only", False):
+            # רק בזמן "ליווי הביתה": ברחוב רמת high כמעט לא טועה, ובבית/באירועים היא שואלת בטעות על צחוק, ספורט וילדים
+            try:
+                listen = bool(self.walking_fn())
+            except Exception:  # noqa: BLE001 - unknown state: don't pop up (the risk assessment still runs)
+                listen = False
         sds = [r.get("sound_danger") for r in reps if (r.get("sound_danger") or {}).get("level") == "high"] if listen else []
         if sds and not d.get("detected"):
             # צרחה או מכה מול רעש יומיומי דומה. גם הסף הזה יורד ככל שהאזור מסוכן יותר (sound_danger.threshold)

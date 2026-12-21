@@ -24,7 +24,7 @@ export const RESPONSES = ['sos', 'safe_place', 'contacts', 'call', 'false_alarm'
 // hazard_alerts.DEFAULTS + the PWA-only foreground listening switch (default OFF)
 // gunshot_listen: gunshot window in continuous listening, OFF by default (product-owner decision 2026-12-16; see CLAUDE.md)
 export const DEFAULTS = { popups: true, sound: true, vibration: false, min_severity: 'medium', language: 'he',
-  danger_sound_listen: false, gunshot_listen: false };
+  danger_sound_listen: false, danger_sound_walk_only: true, gunshot_listen: false };
 export const PWA_DEFAULTS = { ...DEFAULTS, listen: false };
 
 export const STRINGS = {
@@ -97,7 +97,7 @@ export const fmt = (s, vars) => String(s).replace(/\{(\w+)\}/g, (m, k) => (vars 
 export function cleanPrefs(p, { canVibrate = true } = {}) {
   const out = { ...PWA_DEFAULTS };
   for (const k of Object.keys(PWA_DEFAULTS)) if (p && p[k] !== undefined) out[k] = p[k];
-  for (const k of ['popups', 'sound', 'vibration', 'listen', 'danger_sound_listen', 'gunshot_listen']) out[k] = !!out[k];
+  for (const k of ['popups', 'sound', 'vibration', 'listen', 'danger_sound_listen', 'danger_sound_walk_only', 'gunshot_listen']) out[k] = !!out[k];
   if (!(out.min_severity in MIN_SEVERITY_OPTIONS)) out.min_severity = DEFAULTS.min_severity;
   if (!(out.language in STRINGS)) out.language = DEFAULTS.language;
   if (!canVibrate) out.vibration = false;               // like Windows: never keep a value that cannot happen

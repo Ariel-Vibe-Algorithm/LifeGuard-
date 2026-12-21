@@ -128,7 +128,8 @@ class LifeGuardEngine:
         self.on_hazard_alert = lambda kind, alert: None      # main.py מחבר לחלון ההתראה
         self.hazard_monitor = hazard_monitor.HazardMonitor(
             self.username, can_show=self._hazard_can_show,
-            on_alert=lambda kind, alert: self.on_hazard_alert(kind, alert), area_fn=self._hazard_area)
+            on_alert=lambda kind, alert: self.on_hazard_alert(kind, alert), area_fn=self._hazard_area,
+            walking_fn=self.is_safety_timer_active)
         self._hz_area = {"checked": 0.0, "located": 0.0, "area": None}
         self._escort_for_incident = None     # ליווי שהטיימר שלו פג - לקישור לאירוע שנפתח
 
