@@ -53,3 +53,11 @@ def test_fusion_needs_two_kinds_within_90s_and_resets():
 def test_prereg_criteria_present():
     c = json.load(open(R.PREREG, encoding="utf-8"))["criteria"]
     assert c["sound_motion_recall_min"] == 0.90 and c["sound_motion_prompts_per_hour_max"] == 0.125
+
+
+def test_prereg_is_locked_and_unchanged():
+    import hashlib, os
+    d = os.path.dirname(R.PREREG)
+    want = open(os.path.join(d, "PREREG.lock"), encoding="utf-8").read().split()[0]
+    assert hashlib.sha256(open(R.PREREG, "rb").read()).hexdigest() == want
+    assert json.load(open(R.PREREG, encoding="utf-8"))["status"].startswith("LOCKED")

@@ -1,6 +1,6 @@
 {
  "title": "Sound + motion field test (Android): does adding the CLAP sound signal to motion fusion catch staged attacks without bothering people on ordinary days?",
- "status": "DRAFT - criteria proposed 2026-12-21; lock (sha256 in PREREG.lock) when the product owner approves, before the first session",
+ "status": "LOCKED 2026-12-21: approved by the product owner before any session was recorded. Do not edit; sha256 in PREREG.lock",
  "app": "branch feat/phone-sound-motion: HazardRuntime.onSoundDanger -> MotionFusion (danger_sound + motion within 90 s -> 'הכל בסדר?')",
  "data": "phone logs from FieldTest.kt (numbers only, no audio/location/names), exported by the participants; kept in research_data/field_sm/ (not in git)",
  "analysis": "research_tools/sound_motion_report.py - every rule replayed on the same sessions; nothing tuned on these sessions",
@@ -11,7 +11,7 @@
   "min_participants": 4,
   "min_phone_models": 2,
   "min_daily_hours": 20,
-  "sound_motion_recall_min": 0.90,
+  "sound_motion_recall_min": 0.9,
   "sound_motion_prompts_per_hour_max": 0.125,
   "gain_over_sound_high_min": 0.15
  },
