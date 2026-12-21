@@ -75,6 +75,14 @@
                 app:backgroundTint="@color/lg_surface_2" android:text="@string/open_evidence" />
         </LinearLayout>
 
+        <!-- duress code for "Are you OK?" (DuressSettingsSection; codes stored hashed + encrypted on this device) -->
+        <TextView
+            style="@style/LifeGuard.SectionHeader"
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/duress_section" />
+        <LinearLayout
+            android:id="@+id/duressBox" style="@style/LifeGuard.Card"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+
         <!-- AI hazard alerts (on-device sound detection). Rows built by HazardSettingsSection (prefs stored encrypted) -->
         <TextView
             style="@style/LifeGuard.SectionHeader"

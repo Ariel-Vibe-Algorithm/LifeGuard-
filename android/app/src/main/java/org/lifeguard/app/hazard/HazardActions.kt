@@ -24,11 +24,14 @@ class HazardActions(
     private val notifier: () -> TrustedNotifier,
     /** אותו מסלול כמו כפתור ה-SOS (IncidentManager.startSos, trigger=manual, source=hazard_alert) */
     private val startSos: () -> Unit,
+    /** "התראת שווא": the danger-sound popup's false-alarm memory learns this sound (FalseAlarmMemory) */
+    private val onFalseAlarm: (HazardAlert) -> Unit = {},
 ) {
     /** רישום תגובה וסגירת האירוע (שקט לפי סוג התגובה). לא מבצע את הפעולה עצמה. */
     fun respond(alert: HazardAlert, response: String, reason: String? = null) {
         log.recordResponse(alert, response, reason)
         manager.close(alert, response)
+        if (response == "false_alarm") runCatching { onFalseAlarm(alert) }
     }
 
     /** SOS - רק אחרי אישור. מחזיר false (ולא נוגע בכלום) בלי אישור. */

@@ -239,6 +239,11 @@ class SecureStore(context: Context) {
             putSecret("worship_fallback", v)
         }
 
+    /** Duress code for "הכל בסדר?" (DuressCodes.make: two salted hashes), encrypted; null = no codes. Kept on logout. */
+    var checkinCodes: String?
+        get() = getSecret("checkin_codes")
+        set(v) = putSecret("checkin_codes", v)
+
     var batteryPromptShown: Boolean
         get() = prefs.getBoolean("battery_prompt_shown", false)
         set(v) = prefs.edit().putBoolean("battery_prompt_shown", v).apply()

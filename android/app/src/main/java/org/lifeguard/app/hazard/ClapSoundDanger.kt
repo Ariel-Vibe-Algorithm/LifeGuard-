@@ -38,6 +38,8 @@ data class SoundDangerResult(
     val points: Int,
     /** the strongest window's SVM decision value */
     val score: Double,
+    /** that window's point in the SVM's input space, length 1 (768 numbers, not audio): for the false-alarm memory */
+    val fingerprint: FloatArray? = null,
 )
 
 /** features (1001 x 64 log-mel, row-major) -> the encoder's pooled 768-d embedding. */
@@ -235,12 +237,16 @@ class ClapSoundDanger(val head: ClapHead, private val encoder: ClapEncoder) {
         return out.filter { it.isNotEmpty() }
     }
 
+    /** The SVM's input for one encoder embedding: signed sqrt, standardised. */
+    fun standardize(emb: FloatArray) = DoubleArray(emb.size) { i ->
+        val a = emb[i].toDouble()
+        (Math.signum(a) * sqrt(abs(a)) - head.mu[i]) / head.sd[i]
+    }
+
     /** The SVM decision value for one encoder embedding. */
-    fun svmScore(emb: FloatArray): Double {
-        val x = DoubleArray(emb.size) { i ->
-            val a = emb[i].toDouble()
-            (Math.signum(a) * sqrt(abs(a)) - head.mu[i]) / head.sd[i]
-        }
+    fun svmScore(emb: FloatArray): Double = svmScoreX(standardize(emb))
+
+    private fun svmScoreX(x: DoubleArray): Double {
         val x2 = x.sumOf { it * it }
         var s = head.b
         for (r in head.sv.indices) {
@@ -252,8 +258,14 @@ class ClapSoundDanger(val head: ClapHead, private val encoder: ClapEncoder) {
         return s
     }
 
-    fun windowScores(x16: FloatArray): DoubleArray =
-        windows(x16).map { svmScore(encoder.embed(frontEnd.features(it))) }.toDoubleArray()
+    fun windowScores(x16: FloatArray): DoubleArray = windowDetails(x16).map { it.first }.toDoubleArray()
+
+    /** sound_danger.window_details: per window (SVM score, fingerprint = the SVM input scaled to length 1). */
+    fun windowDetails(x16: FloatArray): List<Pair<Double, FloatArray>> = windows(x16).map { w ->
+        val x = standardize(encoder.embed(frontEnd.features(w)))
+        val n = sqrt(x.sumOf { it * it }).coerceAtLeast(1e-12)
+        svmScoreX(x) to FloatArray(x.size) { (x[it] / n).toFloat() }
+    }
 
     fun probability(score: Double) = sigmoid(head.plattA * score + head.plattB)
 
@@ -277,15 +289,16 @@ class ClapSoundDanger(val head: ClapHead, private val encoder: ClapEncoder) {
 
     /** sound_danger.assess for the CLAP model. null for empty audio. */
     fun assess(x16: FloatArray, areaRatio: Double? = null): SoundDangerResult? {
-        val scores = windowScores(x16)
-        if (scores.isEmpty()) return null
-        val s = scores.max()
+        val det = windowDetails(x16)
+        if (det.isEmpty()) return null
+        val best = det.maxBy { it.first }
+        val s = best.first
         val p = probability(s)
         val tier = areaTier(areaRatio)
         val level = levelOf(p, areaRatio)
         return SoundDangerResult(head.version, p, threshold(head.baseThreshold, areaRatio), head.baseThreshold,
             threshold(head.highThreshold, areaRatio), if (tier == "unknown") null else areaRatio, tier,
-            level != "none", level, head.points[level] ?: 0, s)
+            level != "none", level, head.points[level] ?: 0, s, best.second)
     }
 
     companion object {

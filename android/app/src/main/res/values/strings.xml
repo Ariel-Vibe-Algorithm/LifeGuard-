@@ -98,6 +98,9 @@
     <string name="wellness_title">הכל בסדר?</string>
     <string name="wellness_ok">אני בסדר</string>
     <string name="wellness_help">אני צריך/ה עזרה</string>
+    <string name="wellness_code_hint">הקוד שלך</string>
+    <string name="duress_section">קוד מצוקה</string>
+    <string name="wellness_code_wrong">קוד שגוי</string>
     <string name="wellness_countdown">קריאת חירום תישלח אוטומטית בעוד %1$d שניות</string>
 
     <!-- הגדרות -->

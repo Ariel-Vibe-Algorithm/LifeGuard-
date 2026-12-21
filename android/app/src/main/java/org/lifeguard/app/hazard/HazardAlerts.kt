@@ -177,11 +177,14 @@ data class HazardPrefs(
     /** קול + תנועה: צליל סכנה יחד עם מכה / נפילה / מאבק -> "הכל בסדר?" (ברירת מחדל: כן; פועל רק כשהזיהוי ברקע
      *  וזיהוי הנפילות מופעלים) */
     val soundMotion: Boolean = true,
+    /** זיכרון התראות שווא לחלון "צליל סכנה" (danger_sound_memory, ברירת מחדל: כן, כמו ב-Windows) */
+    val dangerSoundMemory: Boolean = true,
 ) {
     fun toJson(): JSONObject = JSONObject().put("popups", popups).put("sound", sound).put("vibration", vibration)
         .put("min_severity", minSeverity).put("language", language).put("background", background)
         .put("gunshot_listen", gunshotListen).put("danger_sound_listen", dangerSoundListen)
         .put("danger_sound_walk_only", dangerSoundWalkOnly).put("sound_motion", soundMotion)
+        .put("danger_sound_memory", dangerSoundMemory)
 
     fun validate(): HazardPrefs {
         require(minSeverity in HazardAlerts.MIN_SEVERITY_OPTIONS) { "רמת חומרה לא מוכרת" }
@@ -200,7 +203,7 @@ data class HazardPrefs(
                 s("min_severity", d.minSeverity, HazardAlerts.MIN_SEVERITY_OPTIONS.keys), s("language", d.language, HazardText.LANGS),
                 b("background", d.background), b("gunshot_listen", d.gunshotListen),
                 b("danger_sound_listen", d.dangerSoundListen), b("danger_sound_walk_only", d.dangerSoundWalkOnly),
-                b("sound_motion", d.soundMotion))
+                b("sound_motion", d.soundMotion), b("danger_sound_memory", d.dangerSoundMemory))
         }
     }
 }

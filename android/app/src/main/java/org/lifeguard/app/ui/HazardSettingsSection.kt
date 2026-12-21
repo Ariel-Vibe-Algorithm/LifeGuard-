@@ -33,6 +33,11 @@ object HazardSettingsText {
     const val DANGER_WALK_EXPLAIN = "למה רק בדרך? ברחוב ובתחבורה ציבורית הזיהוי כמעט לא טועה (אפס התראות שווא ב-4.7 שעות של " +
         "רעשי רחוב, אוטובוס ותחנה), אבל בבית ובאירועים צחוק, ספורט וילדים מקפיצים בטעות כ-19 חלונות בשעה. כך החלון קופץ רק " +
         "כשאת/ה באמת בדרך, ולא מתרגלים להתעלם ממנו."
+    const val MEMORY = "ללמוד מ\"התראת שווא\": לא להתריע שוב על צליל שכבר סימנת"
+    const val MEMORY_NOTE = "זכורים כרגע %d קטעי צליל. נשמרת רק \"טביעת קול\" מספרית, לא הקלטה, מוצפנת ורק בטלפון הזה. " +
+        "צליל חזק וברור במיוחד יתריע תמיד, גם אם דומה למה שסימנת. " +
+        "בבדיקה: פי 2 פחות התראות חוזרות על אותו צליל, ובממוצע פחות מ-1 מכל 1,000 סכנות אמיתיות הוסתרה."
+    const val MEMORY_CLEAR = "לשכוח הכל"
     const val SOUND_MOTION = "קול + תנועה: צרחה או מכה יחד עם מכה, נפילה או מאבק -> \"הכל בסדר?\""
     const val SOUND_MOTION_EXPLAIN = "הטלפון מחבר בין מה שהוא שומע למה שהוא מרגיש. צליל לבד לא שואל כלום, ותנועה לבד עובדת כמו " +
         "קודם; רק כששניהם קורים בתוך דקה וחצי מופיעה השאלה \"הכל בסדר?\", ו-SOS נשלח רק אם אין תשובה. כך אפשר להקשיב " +
@@ -112,6 +117,13 @@ class HazardSettingsSection(
         setOnCheckedChangeListener { g, id -> (g.findViewById<RadioButton>(id)?.tag as? String)?.let(onPick) }
     }
 
+    private lateinit var memoryNote: android.widget.TextView
+
+    private fun renderMemory() {
+        val n = runCatching { HazardRuntime.faMemory.count() }.getOrDefault(0)
+        memoryNote.text = HazardSettingsText.MEMORY_NOTE.format(n)
+    }
+
     fun build() {
         val p = prefs()
         box.addView(Ui.text(a, HazardSettingsText.EXPLAIN, 14f, color = Ui.gray(a), topDp = 0))
@@ -122,6 +134,13 @@ class HazardSettingsSection(
         box.addView(switch(HazardSettingsText.DANGER_SOUND, p.dangerSoundListen) { save(prefs().copy(dangerSoundListen = it)) })
         box.addView(switch(HazardSettingsText.DANGER_WALK, p.dangerSoundWalkOnly) { save(prefs().copy(dangerSoundWalkOnly = it)) })
         box.addView(Ui.text(a, HazardSettingsText.DANGER_WALK_EXPLAIN, 13f, color = Ui.gray(a), topDp = 0))
+        box.addView(switch(HazardSettingsText.MEMORY, p.dangerSoundMemory) { save(prefs().copy(dangerSoundMemory = it)) })
+        memoryNote = Ui.text(a, "", 13f, color = Ui.gray(a), topDp = 0)
+        box.addView(memoryNote)
+        box.addView(Ui.button(a, HazardSettingsText.MEMORY_CLEAR, outlined = true) {
+            runCatching { HazardRuntime.faMemory.clear() }; renderMemory()
+        })
+        renderMemory()
         box.addView(separator())
         box.addView(switch(HazardSettingsText.SOUND_MOTION, p.soundMotion) { save(prefs().copy(soundMotion = it)) })
         box.addView(Ui.text(a, HazardSettingsText.SOUND_MOTION_EXPLAIN, 13f, color = Ui.gray(a), topDp = 0))

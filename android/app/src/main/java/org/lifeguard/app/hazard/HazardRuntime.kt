@@ -104,6 +104,9 @@ object HazardRuntime {
     /** the CLAP sound-danger model (ClapOrt.kt). null = not in this build / didn't load: YAMNet-only, as before */
     val clap: ClapSoundDanger? by lazy { ClapOrtEncoder.load(LG.app).also { clapError = it.second }.first }
     @Volatile var clapError: String? = null
+
+    /** the danger-sound popup's false-alarm memory (FalseAlarmMemory.kt), encrypted on this phone */
+    val faMemory: FalseAlarmMemory by lazy { FalseAlarmMemory(SecretTextStore(LG.store, "sound_false_alarm_memory")) }
     @Volatile private var lastSoundSignalMs = 0L
 
     /** sound + motion field test (FieldTest.kt): a log of numbers only, in app-private storage */
@@ -138,6 +141,7 @@ object HazardRuntime {
             },
             walking = { EscortManager.activeId != null },
             onSoundDanger = ::onSoundDanger,
+            remembered = { sd -> faMemory.remembered(sd.fingerprint, sd.score, sd.model) },
             canShow = ::canShowNow,
             onAlert = ::onAlert,
             record = { a, shown, why -> log.recordAlert(a, shown, why) },
@@ -158,7 +162,12 @@ object HazardRuntime {
                 }
             },
             // אחרי אישור מפורש בלבד: אותו מסלול כמו החזקת כפתור ה-SOS (trigger=manual)
-            startSos = { IncidentManager.startSos(LG.app, "loud", source = "hazard_alert") })
+            startSos = { IncidentManager.startSos(LG.app, "loud", source = "hazard_alert") },
+            onFalseAlarm = { a ->
+                val f = monitor.forgetAlert(a)
+                if (a.category == "danger_sound" && f.isNotEmpty() && prefs().dangerSoundMemory)
+                    clap?.let { faMemory.add(f, it.head.version) }
+            })
     }
 
     /** מצב האפליקציה: אין חלון במצוקה שקטה / ליווי שקט / SOS פעיל. */
