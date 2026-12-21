@@ -37,7 +37,7 @@ CONTEXT_POINTS = 6           # לכל נקודת הקשר (לילה / רחוב �
 CONFIDENCE_POINTS = 10       # ביטחון בזיהוי 0..1 -> -5..+5 (ציר נפרד מהחומרה)
 SIGNAL_SOURCES = ("manual", "wearable", "speech_keyword", "personal_help", "acoustic_ai", "loud_noise",
                   "motion_sensor", "retrigger", "fall", "impact", "struggle", "sudden_stop", "no_signal",
-                  "no_response", "danger_sound")
+                  "no_response", "danger_sound", "crash")
 
 BANDS = ((85, "critical", "קריטי"), (65, "high", "גבוה"), (45, "medium", "בינוני"), (0, "low", "נמוך"))
 

@@ -128,6 +128,7 @@ class SettingsActivity : AppCompatActivity() {
             LG.store.worshipFallback = key
             b.worshipMsg.text = getString(R.string.worship_saved)
         }, 1)
+        QuickSosSettingsSection(this, b.quickSosBox).build()
         DuressSettingsSection(this, b.duressBox).build()
         // התראות סכנה מ-AI: העדפות מוצפנות + זיהוי ברקע (כבוי כברירת מחדל)
         hazardSection = HazardSettingsSection(this, b.hazardBox) { hazardMicPerm.launch(Manifest.permission.RECORD_AUDIO) }

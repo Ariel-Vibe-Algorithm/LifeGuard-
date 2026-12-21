@@ -244,6 +244,16 @@ class SecureStore(context: Context) {
         get() = getSecret("checkin_codes")
         set(v) = putSecret("checkin_codes", v)
 
+    /** answer "צריך/ה עזרה?" by voice ("כן" / "עזרה"), on-device recognition only (VoiceAnswer). Default on. */
+    var voiceConfirm: Boolean
+        get() = prefs.getBoolean("voice_confirm", true)
+        set(v) = prefs.edit().putBoolean("voice_confirm", v).apply()
+
+    /** shake the phone to start SOS: off | silent | loud (ShakeDetector). Default off. */
+    var shakeMode: String
+        get() = prefs.getString("shake_mode", "off") ?: "off"
+        set(v) = prefs.edit().putString("shake_mode", v).apply()
+
     var batteryPromptShown: Boolean
         get() = prefs.getBoolean("battery_prompt_shown", false)
         set(v) = prefs.edit().putBoolean("battery_prompt_shown", v).apply()

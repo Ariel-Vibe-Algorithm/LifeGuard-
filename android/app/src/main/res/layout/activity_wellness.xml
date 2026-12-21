@@ -26,6 +26,12 @@
         android:textAppearance="@style/TextAppearance.LifeGuard.Headline" android:textColor="@color/lg_label" android:textStyle="bold"
         android:accessibilityLiveRegion="polite" />
 
+    <TextView
+        android:id="@+id/voiceHint" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="12dp" android:gravity="center" android:visibility="gone"
+        android:textAppearance="@style/TextAppearance.LifeGuard.Headline" android:textColor="@color/lg_label"
+        android:accessibilityLiveRegion="polite" />
+
     <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
 
     <!-- Duress code (DuressCodes): shown instead of okBtn when the user has set codes -->

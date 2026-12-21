@@ -253,7 +253,7 @@ class LifeGuardService : Service() {
     private fun applySensors() {
         val needGps = IncidentManager.isActive || EscortManager.activeId != null || LG.store.motionMonitoring
         location.update(highAccuracy = needGps)
-        fall.setEnabled(LG.store.fallDetection)
+        fall.setEnabled(LG.store.fallDetection || LG.store.shakeMode != "off")
     }
 
     // ------------------------------------------------------------ long-poll

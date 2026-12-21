@@ -105,7 +105,9 @@ object LG {
     fun onMotionPrompt(p: MotionFusion.Prompt) {
         val ft = org.lifeguard.app.hazard.HazardRuntime.fieldTest
         if (ft.suppressPrompts) { ft.prompt(p.assessment, shown = false); return }   // staged scenario: never a real SOS
-        val shown = wellness.startCheckin("motion", p.assessment.promptTextHe())
+        // a fall or a possible crash asks "צריך/ה עזרה?" (a spoken "כן" counts); other motion asks "הכל בסדר?"
+        val accident = p.assessment.signals.any { it.source == "fall" || it.source == "crash" }
+        val shown = wellness.startCheckin(if (accident) "accident" else "motion", p.assessment.promptTextHe())
         if (shown) pendingMotion = p.assessment
         ft.prompt(p.assessment, shown)
     }
@@ -113,7 +115,7 @@ object LG {
     /** risk ל-SOS שנפתח מ"הכל בסדר?": האותות שגרמו לשאלה (+ אותות חדשים בחלון), ותוצאת השאלה. */
     fun riskFor(reason: String, why: String): RiskAssessment {
         val nowMs = System.currentTimeMillis()
-        val base = if (reason == "motion") pendingMotion?.signals.orEmpty() else emptyList()
+        val base = if (reason == "motion" || reason == "accident") pendingMotion?.signals.orEmpty() else emptyList()
         val signals = (base + motion.recentSignals(nowMs)).distinct()
         pendingMotion = null
         // באין תשובה נוסף האות "no_response" (נכנס לביטחון המשולב)

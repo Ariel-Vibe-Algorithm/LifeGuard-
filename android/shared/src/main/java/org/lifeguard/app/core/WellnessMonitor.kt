@@ -115,7 +115,11 @@ class WellnessMonitor(
         const val STILL_MPS = 0.5
         const val STILL_SECONDS = 20.0
         val REASONS_HE = mapOf("fall" to "זוהתה נפילה", "impact" to "זוהתה מכה חזקה", "abrupt_stop" to "עצירה פתאומית",
-            "signal_loss" to "אין קליטה כבר כמה דקות", "motion" to "זוהתה תנועה חריגה")
+            "signal_loss" to "אין קליטה כבר כמה דקות", "motion" to "זוהתה תנועה חריגה",
+            "accident" to "ייתכן שקרתה תאונה או נפילה")
+
+        /** speed (m/s) between two fixes */
+        fun speedBetween(a: Fix, b: Fix) = speed(a, b)
 
         private fun speed(a: Fix, b: Fix): Double {
             val dt = b.t - a.t

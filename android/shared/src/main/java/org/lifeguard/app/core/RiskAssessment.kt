@@ -5,7 +5,7 @@ import org.json.JSONObject
 import java.util.Locale
 
 /**
- * אות שזוהה במכשיר. source: fall | impact | struggle | sudden_stop | no_signal | danger_sound (אותם ערכים כמו
+ * אות שזוהה במכשיר. source: fall | impact | struggle | sudden_stop | no_signal | danger_sound | crash (אותם ערכים כמו
  * SIGNAL_SOURCES בשרת). danger_sound = מודל הקול CLAP (צרחה / מכה) - אף פעם לא שואל לבד, רק יחד עם אות תנועה.
  * atMs = epoch במילישניות (שעון המכשיר).
  */
@@ -54,11 +54,11 @@ object RiskScorer {
 
     /** משקל חומרה לכל סוג אות (כפול הביטחון שלו) */
     val WEIGHTS = mapOf("fall" to 3.0, "impact" to 2.0, "struggle" to 3.0, "sudden_stop" to 2.0, "no_signal" to 1.5,
-        "no_response" to 1.0, "danger_sound" to 2.0)
+        "no_response" to 1.0, "danger_sound" to 2.0, "crash" to 3.0)
 
     val SOURCE_HE = mapOf("fall" to "נפילה", "impact" to "מכה חזקה", "struggle" to "תנועה אלימה/מאבק",
         "sudden_stop" to "עצירה פתאומית", "no_signal" to "אין קליטה", "no_response" to "אין תגובה לשאלה",
-        "danger_sound" to "צליל סכנה (צרחה / מכה)")
+        "danger_sound" to "צליל סכנה (צרחה / מכה)", "crash" to "תאונה אפשרית (מכה חזקה בזמן נסיעה)")
 
     /** why: null | "no_answer" | "help_requested" (תוצאת "הכל בסדר?") */
     fun assess(signals: List<MotionSignal>, why: String? = null, extraReasons: List<String> = emptyList()): RiskAssessment {

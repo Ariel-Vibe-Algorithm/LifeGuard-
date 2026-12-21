@@ -49,7 +49,33 @@ class WellnessCheckActivity : AppCompatActivity() {
         if (intent.getBooleanExtra(EXTRA_ESCORT, false)) escortMode() else wellnessMode()
     }
 
+    private var voice: VoiceAnswer? = null
+
+    override fun onDestroy() { voice?.stop(); voice = null; super.onDestroy() }
+
+    /** "כן" / "עזרה" in voice = the help button: SOS confirmed by the user, straight to volunteers + contacts. */
+    private fun startVoice(accident: Boolean) {
+        if (!LG.store.voiceConfirm) return
+        voice = VoiceAnswer.create(this, accident,
+            onHelp = { if (LG.wellness.pending != null) { LG.wellness.answer(false); finish() } },
+            onUnavailable = { b.voiceHint.visibility = View.GONE }) ?: return
+        b.voiceHint.text = getString(if (accident) R.string.voice_hint_accident else R.string.voice_hint)
+        b.voiceHint.visibility = View.VISIBLE
+        // the beep first gets attention; then quiet, so the recognizer can hear the answer
+        lifecycleScope.launch {
+            delay(VOICE_AFTER_MS)
+            if (LG.wellness.pending != null && !isFinishing) { LG.alarm.stopBeepIfAny(); voice?.start() }
+        }
+    }
+
     private fun wellnessMode() {
+        val accident = LG.wellness.pending?.reason == "accident"
+        if (accident) {
+            b.title.text = getString(R.string.accident_title)
+            b.helpBtn.text = getString(R.string.accident_help)
+            b.okBtn.text = getString(R.string.accident_ok)
+        }
+        startVoice(accident)
         val codes = LG.store.checkinCodes
         b.okBtn.setOnClickListener {
             if (codes == null) { LG.wellness.answer(true); finish() } else askCode(codes)
@@ -157,6 +183,7 @@ class WellnessCheckActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_ESCORT = "escort_check"
+        const val VOICE_AFTER_MS = 4_000L
         fun escortIntent(ctx: Context) = Intent(ctx, WellnessCheckActivity::class.java).putExtra(EXTRA_ESCORT, true)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
