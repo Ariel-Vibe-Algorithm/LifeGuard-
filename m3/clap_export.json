@@ -1,0 +1,47 @@
+{
+ "info": {
+  "version": "clap_svm_2026-12-21",
+  "kind": "clap_svm",
+  "encoder": "laion/clap-htsat-unfused audio encoder (pooled 768-d), models/clap_audio.onnx",
+  "window_s": 1.5,
+  "repeat_pad_s": 10.0,
+  "score_check": -0.5523834548324944,
+  "score_high": 0.8871597124770876,
+  "platt": [
+   2.4001183390496297,
+   -1.5243352372749999
+  ],
+  "base_threshold": 0.054675068211830075,
+  "high_threshold": 0.6467886686572757,
+  "head_sha256": "3eff0ee4657ea90675cd29c1bdb3e73a3b21b4ca23597b4570f0a8d8197e92e5",
+  "preregistered": "m3/clap_final/PREREG.json",
+  "p37_check": 0.6787669605159328,
+  "p37_high": 0.9250000660383512
+ },
+ "shipped_high_same_oof": {
+  "threshold": 0.6808474619092217,
+  "recall": 0.3022988505747126,
+  "false_flag_rate": 0.025870849460175187
+ },
+ "oof_clips": {
+  "danger": 870,
+  "normal": 4909
+ },
+ "neg_hours": 10.149583333333334,
+ "fa_cap_per_hour_from_m3_lr": 18.74367256423854,
+ "check": {
+  "threshold": -0.5523834548324944,
+  "recall": 0.9505747126436782,
+  "precision": 0.3893596986817326,
+  "false_flag_rate": 0.26420859645548994,
+  "fa_per_hour": 291.6375877499076
+ },
+ "high": {
+  "threshold": 0.8871597124770876,
+  "recall": 0.49195402298850577,
+  "precision": 0.7882136279926335,
+  "false_flag_rate": 0.02342635974740273,
+  "fa_per_hour": 18.719980294757583
+ },
+ "file_sha256": "7bf27c14e755753a4bbd7e24aaed1bdc4ee7e96fe97c41f7a3cffd69630e3f08"
+}

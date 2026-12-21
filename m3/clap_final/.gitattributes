@@ -1,0 +1,2 @@
+# Byte-exact: the sha256 in PREREG.json must match after checkout on any OS
+* -text

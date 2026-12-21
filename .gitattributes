@@ -1,0 +1,4 @@
+# Model weights: byte-exact, never line-ending converted
+*.onnx binary
+*.npz binary
+*.tflite binary
