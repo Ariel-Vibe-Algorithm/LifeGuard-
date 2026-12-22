@@ -134,9 +134,9 @@ page = f"""<!DOCTYPE html>
 <title>LifeGuard: מודל הקול ומודל הסביבה</title>
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-:root{{color-scheme:light;--ink:#10223a;--sky:#8fd0f2;--hit:#10223a;--or:#b84300;--line:#c9d5df;--soft:#e8f4fb}}
+:root{{color-scheme:light;--ink:#13262a;--sky:#cdeae5;--hit:#14383f;--or:#a13b00;--line:#c8dad6;--soft:#e8f3f1;--link:#196a64}}
 *{{box-sizing:border-box;min-width:0}}
-body{{margin:0;background:#fff;color:var(--ink);font:17px/1.6 Heebo,Arial,sans-serif}}
+body{{margin:0;background:#fff;color:var(--ink);font:17px/1.6 Heebo,Arial,sans-serif}}a{{color:var(--link)}}a:hover{{color:var(--hit)}}
 header,section{{padding:clamp(28px,4vw,56px) max(5vw,16px)}}header{{background:var(--sky)}}
 header>*,section>*{{max-width:1120px;margin-inline:auto}}
 h1{{font-size:clamp(32px,5vw,50px);line-height:1.1;margin-block:0 16px;text-wrap:balance}}h2{{font-size:28px;line-height:1.2;margin-block:0 14px}}
@@ -150,8 +150,8 @@ th,td{{text-align:start;padding:9px 10px;border-bottom:1px solid var(--line);ver
 .soft{{background:var(--soft)}}.lead{{font-size:21px;line-height:1.5}}.cap{{margin:0 0 6px;font-size:15px}}.win{{background:var(--soft);margin-inline:-20px;padding-inline:20px}}.win strong{{font-size:19px}}
 .three{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-block:20px}}.three div{{background:#fff;padding:18px 20px}}.big{{display:block;font-size:46px;line-height:1.1}}
 .demo{{background:var(--soft);padding:22px;margin-block:24px}}.demo label{{font-weight:700;font-size:19px}}.demo input{{width:100%;height:44px;margin:4px 0 0;accent-color:var(--ink)}}.demo input:focus-visible{{outline:3px solid var(--ink)}}.ends{{display:flex;justify-content:space-between;font-size:14px}}
-.meter{{position:relative;height:40px;background:#fff;border:2px solid var(--ink);margin:18px 0 12px}}.meter i{{position:absolute;inset-block:0;inset-inline-start:0;background:#7f93a8}}.meter i.on{{background:#ff7a1a}}.meter u{{position:absolute;top:-9px;bottom:-9px;width:4px;background:var(--ink)}}#say{{font-size:19px;font-weight:700;margin-block:0 6px;min-height:3.2em}}
-.sens td{{width:27%}}.sens small{{display:block;font-size:13px}}.bar{{display:block;height:12px;background:#dbe6ee;margin-block:5px 4px}}.bar i{{display:block;height:100%;background:var(--ink)}}.note{{font-size:15px}}
+.meter{{position:relative;height:40px;background:#fff;border:2px solid var(--ink);margin:18px 0 12px}}.meter i{{position:absolute;inset-block:0;inset-inline-start:0;background:#7f9a96}}.meter i.on{{background:#ff7a1a}}.meter u{{position:absolute;top:-9px;bottom:-9px;width:4px;background:var(--ink)}}#say{{font-size:19px;font-weight:700;margin-block:0 6px;min-height:3.2em}}
+.sens td{{width:27%}}.sens small{{display:block;font-size:13px}}.bar{{display:block;height:12px;background:#d7e6e3;margin-block:5px 4px}}.bar i{{display:block;height:100%;background:var(--ink)}}.note{{font-size:15px}}
 @media(max-width:800px){{.row{{grid-template-columns:1fr;gap:6px}}.steps{{grid-template-columns:1fr 1fr}}.sq b{{flex-basis:100%;height:0}}.three{{grid-template-columns:1fr}}.demo{{padding:16px}}#models table,#audio table,#sound table{{min-width:640px}}#clap table{{min-width:560px}}#sample table{{min-width:860px}}}}
 </style></head><body>
 <header><h1>LifeGuard: שומעים סכנה, ומכוונים לפי המקום</h1>
