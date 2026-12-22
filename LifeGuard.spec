@@ -19,8 +19,9 @@ try: datas += collect_data_files("onnxruntime")
 except Exception: pass
 try: datas += collect_data_files("tkintermapview")
 except Exception: pass
+# unittest נשאר: scipy.signal טוען אותו (numpy.testing), ובלעדיו מודל CLAP לא רץ ב-EXE
 a=Analysis(["main.py"], pathex=[], binaries=binaries, datas=datas, hiddenimports=hidden,
-           hookspath=[], hooksconfig={}, runtime_hooks=[], excludes=["pytest","unittest"], noarchive=False)
+           hookspath=[], hooksconfig={}, runtime_hooks=[], excludes=["pytest"], noarchive=False)
 pyz=PYZ(a.pure)
 exe=EXE(pyz,a.scripts,a.binaries,a.datas,[],name="LifeGuard",debug=False,
         bootloader_ignore_signals=False,strip=False,upx=True,console=False,

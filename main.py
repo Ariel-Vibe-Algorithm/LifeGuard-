@@ -1850,6 +1850,13 @@ class FeedbackWindow(tk.Toplevel):
 
 
 def main():
+    # EXE ארוז: אותו קובץ הוא גם סוכן הרקע (agent_bridge.agent_command) וגם בדיקת הבנייה. בלי זה "--agent" פתח חלון נוסף
+    if "--agent" in sys.argv[1:]:
+        import lifeguard_agent
+        return lifeguard_agent.main([a for a in sys.argv[1:] if a != "--agent"])
+    if "--selftest" in sys.argv[1:]:
+        import exe_selftest
+        sys.exit(exe_selftest.main(sys.argv[sys.argv.index("--selftest") + 1:]))
     # לחיצה על התראת Windows מפעילה: main.py --open "lifeguard://open?incident=inc_..." (קלט לא אמין -
     # parse_open_arg מאמת בקפדנות ומחזיר {} לכל דבר אחר)
     open_target = agent_bridge.parse_open_arg(sys.argv)
