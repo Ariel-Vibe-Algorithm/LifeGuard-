@@ -105,7 +105,7 @@ def _icon(widget, key, make):
     return cache[key]
 
 
-MARKER_TEXT = "#0A1F44"      # על אריחי המפה (בהירים תמיד) - נייבי קריא גם במצב כהה
+MARKER_TEXT = "#14383F"      # על אריחי המפה (בהירים תמיד) - נייבי קריא גם במצב כהה
 
 
 def me_marker(map_widget, lat, lon, text=None):
@@ -129,7 +129,7 @@ def place_marker(map_widget, lat, lon, text=None, color=None):
     if not T.HAS_PIL:
         return map_widget.set_marker(lat, lon, text=text)
     w, h = T.px(28), T.px(38)
-    col = color or "#0A1F44"
+    col = color or "#14383F"
     icon = _icon(map_widget, ("pin", w, h, col), lambda: _pin_pil(w, h, col))
     m = map_widget.set_marker(lat, lon, text=text, icon=icon, icon_anchor="s", text_color=MARKER_TEXT,
                               font=T.F(10, "bold"))
