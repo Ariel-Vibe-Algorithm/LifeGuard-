@@ -128,7 +128,8 @@ class LifeGuardEngine:
         self.on_hazard_alert = lambda kind, alert: None      # main.py מחבר לחלון ההתראה
         self.hazard_monitor = hazard_monitor.HazardMonitor(
             self.username, can_show=self._hazard_can_show,
-            on_alert=lambda kind, alert: self.on_hazard_alert(kind, alert), area_fn=self._hazard_area)
+            on_alert=lambda kind, alert: self.on_hazard_alert(kind, alert), area_fn=self._hazard_area,
+            walking_fn=self.is_safety_timer_active)
         self._hz_area = {"checked": 0.0, "located": 0.0, "area": None}
         self._escort_for_incident = None     # ליווי שהטיימר שלו פג - לקישור לאירוע שנפתח
 
@@ -1493,6 +1494,8 @@ class LifeGuardEngine:
         import hazard_alerts
         hazard_alerts.record_response(self.username, alert, response, reason)
         self.hazard_monitor.manager.close(alert, response)
+        # "false alarm" on a danger-sound popup: the same sound won't pop up again (false_alarm_memory.py)
+        self.hazard_monitor.forget_alert(alert, response == "false_alarm")
 
     def hazard_activate_sos(self, alert):
         """אחרי אישור מפורש בלבד (החלון שואל). אותו מסלול כמו לחיצה על הכפתור: הערכת סיכון + ספירה לאחור."""

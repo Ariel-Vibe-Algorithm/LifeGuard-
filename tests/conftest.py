@@ -27,6 +27,23 @@ def no_real_microphone(monkeypatch):
     voice_trigger_module._MIC_RELEASED.set()
 
 
+_EXIT_STATUS = {}
+
+
+def pytest_sessionfinish(session, exitstatus):
+    _EXIT_STATUS["code"] = int(exitstatus)
+
+
+def pytest_unconfigure(config):
+    """Leave with pytest's result once everything is reported. Test HTTP servers run in daemon threads; at
+    interpreter shutdown one of them can still write to stderr, and Python 3.11 then aborts with "Fatal Python
+    error: _enter_buffered_busy" - a failed CI run after every test passed. Skipping finalisation avoids it."""
+    if "code" in _EXIT_STATUS and not hasattr(config, "workerinput"):
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(_EXIT_STATUS["code"])
+
+
 def pytest_configure(config):
     config.addinivalue_line("markers", "real_toast: שולח התראת Windows אמיתית")
 
@@ -107,6 +124,30 @@ def _volunteer_identity_not_required(monkeypatch, request):
         return
     from server import volunteer_identity
     monkeypatch.setattr(volunteer_identity, "ID_REQUIRED", False)
+
+
+@pytest.fixture(scope="session")
+def shared_root():
+    """One Tk root for the whole session, like the real app. Creating Tk() again in the same process sometimes
+    fails in Tcl ("Can't find a usable init.tcl"), so it is made once here and retried; no usable Tk = skip."""
+    import time
+    import tkinter as tk
+    root, last = None, None
+    for _ in range(3):
+        try:
+            root = tk.Tk()
+            break
+        except tk.TclError as exc:
+            last = exc
+            time.sleep(0.5)
+    if root is None:
+        pytest.skip(f"no usable Tk: {last}")
+    root.withdraw()
+    yield root
+    try:
+        root.destroy()
+    except tk.TclError:
+        pass
 
 
 @pytest.fixture(autouse=True)

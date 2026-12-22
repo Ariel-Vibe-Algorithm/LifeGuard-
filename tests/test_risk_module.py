@@ -97,6 +97,7 @@ class PersonalVoiceTests(unittest.TestCase):
     def test_personal_help_detection_counts_as_speech_evidence(self):
         with mock.patch.object(risk_module, "record_audio", _audio(0.5)), \
              mock.patch.object(risk_module, "classify_distress_audio", return_value=AI_YES), \
+             mock.patch.object(risk_module, "analyze_audio_events", return_value=None), \
              mock.patch.object(risk_module, "personal_keywords", return_value=["help"]), \
              mock.patch.object(risk_module, "detect_dangerous_keywords", return_value=["help"]):
             r = risk_module.assess_risk(sensor_signals=[], username="u")

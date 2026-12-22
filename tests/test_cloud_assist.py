@@ -53,9 +53,15 @@ def test_slow_or_failing_cloud_never_blocks_local(monkeypatch):
 def test_user_setting_and_engine_states(temp_env, user, monkeypatch):
     import incident_store
     from engine import LifeGuardEngine, State
-    assert S.cloud_assist_enabled(user) is True                        # ברירת מחדל: פעיל
+    assert S.cloud_assist_enabled(user) is False                       # ברירת מחדל: כבוי, אודיו לא יוצא מהמחשב
+    assert S.cloud_assist_enabled(None) is False
     eng = LifeGuardEngine(username=user)
     try:
+        for st in (State.COUNTDOWN, State.ACTIVE_SOS, State.SILENT_TRACKING):
+            eng.state = st
+            assert eng._cloud_speech_now() is False                     # גם בזמן סכנה, כל עוד לא הפעילו
+        eng.state = State.IDLE
+        incident_store.set_setting(user, "cloud_speech_in_danger", "1")  # הפעלה אישית
         assert eng._cloud_speech_now() is False                         # רגיל -> מקומי בלבד (חיסכון)
         for st in (State.COUNTDOWN, State.ACTIVE_SOS, State.SILENT_TRACKING):
             eng.state = st

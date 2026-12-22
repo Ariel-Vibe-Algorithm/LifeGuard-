@@ -26,6 +26,7 @@ import json
 import os
 
 import config
+from load_once import locked
 
 VERSION = "audio_intel_v1"
 SEVERITY_POINTS = {"high": 3, "medium": 2, "low": 0, "info": 0}
@@ -41,11 +42,11 @@ _V2 = {"loaded": False, "model": None}
 
 
 def _v2_path():
-    base = getattr(config, "BASE_DIR", os.path.dirname(os.path.abspath(__file__)))
-    p = os.path.join(base, "models", "hazard_audio_v2.npz")
+    p = config.resource_path("models", "hazard_audio_v2.npz")
     return p if os.path.exists(p) else None
 
 
+@locked
 def _load_v2():
     """מנוע v2 (research_tools/hv2_*.py): רק קטגוריות שעברו את מבחן הלפני/אחרי (hazard_v2_benchmark.md).
     שאר הקטגוריות נשארות v1. בלי קובץ - v1 בלבד."""
@@ -83,11 +84,11 @@ def _v2_window_scores(m, cat, scores, emb, x16):
 
 
 def _anomaly_path():
-    base = getattr(config, "BASE_DIR", os.path.dirname(os.path.abspath(__file__)))
-    p = os.path.join(base, "models", "audio_anomaly.npz")
+    p = config.resource_path("models", "audio_anomaly.npz")
     return p if os.path.exists(p) else None
 
 
+@locked
 def _load_anomaly():
     """גלאי "צליל חריג" (research_tools/audio_anomaly.py). קיים רק אם עמד בקריטריוני הקבלה; אחרת None."""
     if _ANOM["loaded"]:
@@ -130,11 +131,11 @@ def anomaly(emb):
 
 
 def _model_path():
-    base = getattr(config, "BASE_DIR", os.path.dirname(os.path.abspath(__file__)))
-    p = os.path.join(base, "models", "hazard_audio.npz")
+    p = config.resource_path("models", "hazard_audio.npz")
     return p if os.path.exists(p) else None
 
 
+@locked
 def load():
     if _STATE["loaded"]:
         return _STATE["card"] is not None
@@ -314,6 +315,17 @@ def analyze(audio, sr, log_callback=None, area_ratio=None):
             report["suspected_unvalidated"].append({"category": cat, "label_he": u["label_he"], "score": round(s, 4),
                                                     "note": u["note"]})
     return report
+
+
+def preload():
+    """טוען ומחמם את כל מודלי הקול בניתוח אחד של רעש חלש. main.py מריץ אותו ברקע בפתיחת האפליקציה: הניתוח הראשון
+    אחרי הפתיחה לוקח 2-5 שניות, והערכת הסיכון מחכה רק RISK_ASSESS_MAX_WAIT_SECONDS. -> האם המנוע זמין."""
+    try:
+        import numpy as np
+        x = (0.01 * np.random.default_rng(0).standard_normal(16000 * 3)).astype("float32")
+        return analyze(x, 16000) is not None
+    except Exception:  # noqa: BLE001 - כמו חוסר זמינות: האפליקציה ממשיכה, והניתוח הבא ינסה שוב
+        return False
 
 
 def hazard_points(report):

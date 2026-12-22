@@ -6,7 +6,6 @@ from types import SimpleNamespace
 from PIL import Image
 
 import features_ui as FU
-from test_ui_navigation import shared_root  # noqa: F401
 
 
 def _photo_with_gps(tmp_path):

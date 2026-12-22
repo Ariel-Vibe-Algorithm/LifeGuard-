@@ -19,6 +19,36 @@ import auth_module
 import incident_store
 import voice_trigger_module
 
+# The benefits of listening for danger sounds only while walking (shown under the switch). Numbers: m3/clap_export.json
+# and the CLAP model's out-of-fold check (research_data/, 4.7 h of street / bus / station background).
+WALK_ONLY_BENEFITS = ("למה רק בדרך? ברחוב ובתחבורה ציבורית הזיהוי כמעט לא טועה (אפס התראות שווא ב-4.7 שעות של רעשי "
+                      "רחוב, אוטובוס ותחנה), אבל בבית ובאירועים צחוק, ספורט וילדים מקפיצים בטעות כ-19 חלונות בשעה. "
+                      "כך החלון קופץ רק כשאת/ה באמת בדרך, ולא מתרגלים להתעלם ממנו. "
+                      "בכל מצב ההקלטות לא נשמרות ולא יוצאות מהמחשב, והערכת הסיכון אחרי SOS ממשיכה לשמוע תמיד.")
+# The false-alarm memory (false_alarm_memory.py), shown with the number of remembered sounds.
+MEMORY_NOTE = ("זכורים כרגע {n} קטעי צליל. נשמרת רק \"טביעת קול\" מספרית, לא הקלטה, מוצפנת ורק במחשב הזה. "
+               "צליל חזק וברור במיוחד יתריע תמיד, גם אם דומה למה שסימנת. "
+               "בבדיקה: פי 2 פחות התראות חוזרות על אותו צליל, ובממוצע פחות מ-1 מכל 1,000 סכנות אמיתיות הוסתרה.")
+
+
+def memory_text(username):
+    try:
+        import false_alarm_memory as FAM
+        n = FAM.count(username)
+    except Exception:  # noqa: BLE001
+        n = 0
+    return MEMORY_NOTE.format(n=n)
+
+
+def clear_sound_memory(win):
+    """The "forget all" button: empties this user's false-alarm memory and updates the count."""
+    import false_alarm_memory as FAM
+    try:
+        FAM.clear(win.username)
+        win.hz_memory_label.configure(text=memory_text(win.username))
+    except Exception as exc:  # noqa: BLE001
+        win.hz_status.configure(text=f"❌ המחיקה נכשלה: {exc}", fg=T.RED)
+
 
 def _try(fn):
     try:
@@ -254,6 +284,22 @@ class SettingsWindow(tk.Toplevel):
         tk.Checkbutton(f, text="ניסיוני: חלון על צרחה / מכה גם בהאזנה ברקע (עלול להתריע על צחוק, קהל וספורט)",
                        variable=self.hz_danger_listen, font=T.F(10), bg=T.BG, fg=T.TEXT, selectcolor=T.CARD_BG_ALT,
                        activebackground=T.BG, anchor="e").pack(fill="x", padx=20)
+        self.hz_danger_walk = tk.BooleanVar(value=prefs.get("danger_sound_walk_only", True))
+        tk.Checkbutton(f, text="    רק בזמן \"ליווי הביתה\" (מומלץ)", variable=self.hz_danger_walk, font=T.F(10), bg=T.BG,
+                       fg=T.TEXT, selectcolor=T.CARD_BG_ALT, activebackground=T.BG, anchor="e").pack(fill="x", padx=20)
+        tk.Label(f, text=WALK_ONLY_BENEFITS, font=T.F(9), fg=T.TEXT_MUTED, bg=T.BG, anchor="e", justify="right",
+                 wraplength=480).pack(fill="x", padx=20)
+        self.hz_danger_memory = tk.BooleanVar(value=prefs.get("danger_sound_memory", True))
+        tk.Checkbutton(f, text="    ללמוד מהתראות שווא: צליל שסימנתי \"התראת שווא\" לא יקפיץ שוב", variable=self.hz_danger_memory,
+                       font=T.F(10), bg=T.BG, fg=T.TEXT, selectcolor=T.CARD_BG_ALT, activebackground=T.BG,
+                       anchor="e").pack(fill="x", padx=20)
+        mem_row = tk.Frame(f, bg=T.BG)
+        mem_row.pack(fill="x", padx=20)
+        self.hz_memory_label = tk.Label(mem_row, text=memory_text(self.username), font=T.F(9), fg=T.TEXT_MUTED, bg=T.BG,
+                                        anchor="e", justify="right", wraplength=380)
+        self.hz_memory_label.pack(side="right", fill="x", expand=True)
+        tk.Button(mem_row, text="🗑 לשכוח הכל", font=T.F(9), bg=T.CARD_BG_ALT, fg=T.TEXT, bd=0, padx=8, pady=2,
+                  cursor="hand2", command=lambda: clear_sound_memory(self)).pack(side="left")
         tk.Checkbutton(f, text="רטט (לא נתמך במחשב - קיים רק בטלפונים)", state="disabled", font=T.F(10), bg=T.BG,
                        fg=T.TEXT_MUTED, anchor="e").pack(fill="x", padx=20)
         import area_risk
@@ -290,6 +336,8 @@ class SettingsWindow(tk.Toplevel):
             HA.save_prefs(self.username, {"popups": bool(self.hz_popups.get()), "sound": bool(self.hz_sound.get()),
                                           "min_severity": sev, "language": lang,
                                           "danger_sound_listen": bool(self.hz_danger_listen.get()),
+                                          "danger_sound_walk_only": bool(self.hz_danger_walk.get()),
+                                          "danger_sound_memory": bool(self.hz_danger_memory.get()),
                                           "gunshot_listen": bool(self.hz_gunshot_listen.get())})
             import area_risk
             area_risk.set_enabled(self.username, bool(self.hz_area.get()))

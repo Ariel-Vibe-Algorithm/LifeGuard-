@@ -14,7 +14,10 @@ from server import news_layer as NL
 from server.lifeguard_server import LifeGuardService, create_server
 from backend_client import BackendClient
 
-NOW = dt.datetime(2026, 11, 8, 12, 0, tzinfo=dt.timezone.utc).timestamp()
+# Yesterday 12:00 UTC (14:00/15:00 in Israel, daytime): street_intel and the HTTP path use the real clock and
+# drop items older than NL.MAX_AGE_DAYS, so a fixed date made these tests fail a month after it was written.
+NOW = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=1)).replace(hour=12, minute=0, second=0,
+                                                                       microsecond=0).timestamp()
 HERZL = (32.8150, 34.9990)
 HAIFA = (32.8191, 34.9984)
 

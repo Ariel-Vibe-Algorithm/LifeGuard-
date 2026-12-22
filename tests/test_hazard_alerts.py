@@ -17,7 +17,6 @@ import pytest
 import hazard_alerts as HA
 import hazard_monitor as HM
 import incident_store
-from test_ui_navigation import shared_root  # noqa: F401
 
 
 class Clock:
@@ -76,7 +75,8 @@ def test_prefs_default_on_encrypted_and_persist(temp_env):
     assert "popups" not in raw                                            # מוצפן
     incident_store.close()                                                # "הפעלה מחדש"
     p = HA.load_prefs("dana")
-    assert p == {"popups": False, "sound": False, "vibration": False, "min_severity": "high", "language": "en"}
+    assert p == {**HA.DEFAULTS, "popups": False, "sound": False, "vibration": False, "min_severity": "high",
+                 "language": "en"}                                       # unset keys keep their defaults
     with pytest.raises(ValueError):
         HA.save_prefs("dana", {"min_severity": "extreme"})
 
@@ -88,10 +88,10 @@ def _report(events=(), distress=None, quality="ok"):
                         "threshold": 4.0, "model": "head", "near_threshold": False} for c, s in events]}
 
 
-def _monitor(temp_user, rep, can=(True, None), prefs=None):
+def _monitor(temp_user, rep, can=(True, None), prefs=None, walking=None):
     shown = []
     mon = HM.HazardMonitor(temp_user, can_show=lambda: can, on_alert=lambda k, a: shown.append((k, a)),
-                           analyze=lambda x, sr: rep, prefs_fn=lambda: prefs or dict(HA.DEFAULTS))
+                           analyze=lambda x, sr: rep, prefs_fn=lambda: prefs or dict(HA.DEFAULTS), walking_fn=walking)
     return mon, shown
 
 
@@ -137,15 +137,38 @@ def test_danger_sound_model_opens_popup_and_says_area_raised_sensitivity(temp_en
     rep = dict(_report([]), sound_danger=sd)
     mon0, shown0 = _monitor("noa", rep)                   # default: off in the continuous listener
     assert mon0.process(_audio()) == [] and shown0 == [] and HA.DEFAULTS["danger_sound_listen"] is False
-    mon, shown = _monitor("dana", rep, prefs=dict(HA.DEFAULTS, danger_sound_listen=True))
+    mon, shown = _monitor("dana", rep, prefs=dict(HA.DEFAULTS, danger_sound_listen=True, danger_sound_walk_only=False))
     out = mon.process(_audio())
     a = shown[0][1]
     assert [k for k, *_ in out] == ["new"] and a["category"] == "danger_sound" and a["severity"] == "medium"
     assert "פי 2.4" in a["explanation"] and a["meta"]["area_tier"] == "high"
     for lvl in ("none", "check"):                         # "check" is for risk assessment only, no popup
         mon2, shown2 = _monitor("eli", dict(_report([]), sound_danger=dict(sd, detected=lvl != "none", level=lvl)),
-                                prefs=dict(HA.DEFAULTS, danger_sound_listen=True))
+                                prefs=dict(HA.DEFAULTS, danger_sound_listen=True, danger_sound_walk_only=False))
         assert mon2.process(_audio()) == [] and shown2 == []
+
+
+def test_danger_sound_walk_only_pops_up_only_on_the_way(temp_env):
+    sd = {"detected": True, "level": "high", "probability": 0.9, "threshold": 0.05, "high_threshold": 0.65,
+          "area_ratio": None, "area_tier": "unknown", "model": "t"}
+    rep = dict(_report([]), sound_danger=sd)
+    on = dict(HA.DEFAULTS, danger_sound_listen=True)
+    assert HA.DEFAULTS["danger_sound_walk_only"] is True                  # recommended default
+    home, shown_home = _monitor("dana", rep, prefs=on, walking=lambda: False)
+    assert home.process(_audio()) == [] and shown_home == []              # at home: no popup
+    walk, shown_walk = _monitor("eli", rep, prefs=on, walking=lambda: True)
+    assert [k for k, *_ in walk.process(_audio())] == ["new"] and shown_walk[0][1]["category"] == "danger_sound"
+    nomon, shown_no = _monitor("noa", rep, prefs=on)                      # no engine state -> not on the way
+    assert nomon.process(_audio()) == [] and shown_no == []
+
+    def broken():
+        raise RuntimeError("engine gone")
+    err, shown_err = _monitor("avi", rep, prefs=on, walking=broken)        # unknown state: no popup, no crash
+    assert err.process(_audio()) == [] and shown_err == []
+    alw, shown_alw = _monitor("tal", rep, prefs=dict(on, danger_sound_walk_only=False), walking=lambda: False)
+    assert [k for k, *_ in alw.process(_audio())] == ["new"]               # "always" still works when chosen
+    other, shown_o = _monitor("roni", _report([("explosion", "high")]), prefs=on, walking=lambda: False)
+    assert [a["category"] for _, a in (other.process(_audio()) and shown_o)] == ["explosion"]   # other sounds unchanged
 
 
 def test_gunshot_popup_in_listener_is_off_by_default(temp_env):
@@ -337,6 +360,11 @@ def test_settings_section_saves_and_reloads(shared_root, temp_env):  # noqa: F81
         assert (p["popups"], p["min_severity"], p["language"]) == (False, "high", "en")
         texts = " ".join(w.cget("text") for w in frame.winfo_children() if isinstance(w, tk.Label))
         assert "נשארות פעילות תמיד" in texts and "לא פעיל" in texts                 # אין מאזין -> נאמר בגלוי
+        assert p["danger_sound_walk_only"] is True and p["danger_sound_memory"] is True   # recommended defaults
+        import false_alarm_memory as FAM
+        FAM.add("dana", [np.ones(768)], "m")
+        settings_ui.clear_sound_memory(obj)                                         # "forget all"
+        assert FAM.count("dana") == 0 and "זכורים כרגע 0" in obj.hz_memory_label.cget("text")
     finally:
         frame.destroy()
 

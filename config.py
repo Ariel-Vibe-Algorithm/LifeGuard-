@@ -81,6 +81,18 @@ if getattr(_sys, "frozen", False):
     BASE_DIR = os.path.dirname(os.path.abspath(_sys.executable))
 else:
     BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+CODE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def resource_path(*parts):
+    """Path of a read-only file shipped with the app (models...). In a PyInstaller EXE these are unpacked next to the
+    code (CODE_DIR), while BASE_DIR is the EXE's own folder (user data): looking only there made every BASE_DIR-based
+    model "missing" in the EXE. Shipped file first, then a copy the user put next to the EXE."""
+    shipped = os.path.join(CODE_DIR, *parts)
+    beside = os.path.join(BASE_DIR, *parts)
+    return beside if not os.path.exists(shipped) and os.path.exists(beside) else shipped
+
+
 DATA_DIR = os.path.join(BASE_DIR, "data")
 AUDIO_DIR = os.path.join(DATA_DIR, "audio_recordings")
 PHOTOS_DIR = os.path.join(DATA_DIR, "photos")
@@ -226,7 +238,7 @@ VOICE_TRIGGER_LANGUAGE = "he-IL"               # שפת זיהוי הדיבור 
 # שים/י לב: במצב זה גם מילות הקוד הסודיות (ביטול/שקט/כפייה) נשלחות לענן. ברירת מחדל: כבוי.
 CLOUD_SPEECH_FALLBACK = False
 # חיסכון בחשמל + דיוק: ברגיל זיהוי דיבור מקומי בלבד; בזמן סכנה (הערכה/ספירה/SOS/מעקב שקט) גם Google
-# במקביל, לדיוק נוסף. כיבוי גלובלי כאן, או אישי בהגדרות (cloud_speech_in_danger = "0").
+# במקביל - רק למי שהפעיל בהגדרות (cloud_speech_in_danger = "1"; ברירת מחדל: כבוי). False כאן = כבוי לכולם.
 CLOUD_ASSIST_IN_DANGER = True
 LOCAL_SPEECH_NUM_THREADS = 2                    # ליבות CPU לכל מודל (RTF≈0.12 נמדד עם 2)
 

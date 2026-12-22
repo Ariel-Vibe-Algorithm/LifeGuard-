@@ -195,7 +195,6 @@ def test_ledger_failure_never_blocks_the_event(quiet_engine, user):
 
 
 # ---------------------------------------------------------------- מסך היסטוריית האירועים
-from test_ui_navigation import shared_root  # noqa: E402,F401
 
 
 def test_history_window_shows_ledger_report(shared_root, user):  # noqa: F811
