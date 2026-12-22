@@ -60,6 +60,8 @@ def test_served_yamnet_matches_its_source():
     with open(os.path.join(WEB_MODELS, "yamnet.json"), encoding="utf-8") as fh:
         man = json.load(fh)
     src = os.path.join(ROOT, man["source"])
+    if not os.path.exists(src):
+        pytest.skip(f"מודל YAMNet לא הורד ({man['source']})")       # research/models is not in git
     with open(src, "rb") as fh:
         assert hashlib.sha256(fh.read()).hexdigest() == man["source_sha256"]
     with open(os.path.join(WEB_MODELS, "yamnet.bin"), "rb") as fh:
@@ -72,8 +74,11 @@ def test_js_equals_python_on_the_parity_vectors():
     node = shutil.which("node")
     if not node:
         pytest.skip("node לא מותקן")
+    # The fixture (contacts message "בשעה HH:MM") was built in Israel time; a CI runner in UTC would print
+    # another hour in JS. Run node in the fixture's zone so the check compares logic, not the machine clock.
+    env = dict(os.environ, TZ="Asia/Jerusalem")
     proc = subprocess.run([node, "run_hazard_parity.mjs"], cwd=E2E_DIR, capture_output=True, text=True,
-                          encoding="utf-8", errors="replace", timeout=600)
+                          encoding="utf-8", errors="replace", timeout=600, env=env)
     out = proc.stdout or ""
     line = next((ln for ln in reversed(out.splitlines()) if ln.startswith("PARITY_SUMMARY ")), None)
     assert line, f"no summary\nstdout:\n{out[-4000:]}\nstderr:\n{proc.stderr[-4000:]}"

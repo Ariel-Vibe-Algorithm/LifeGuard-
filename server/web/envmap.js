@@ -194,10 +194,10 @@ export class EnvMap {
     const cs = getComputedStyle(this.frame);
     const v = (n) => cs.getPropertyValue(n).trim();
     return {
-      ground: v('--map-ground') || '#EEF2F8', grid: v('--map-grid') || 'rgba(10,31,68,.07)',
+      ground: v('--map-ground') || '#E8F1EF', grid: v('--map-grid') || 'rgba(20, 56, 63,.07)',
       low: hexToRgb(v('--map-low')), mid: hexToRgb(v('--map-mid')), high: hexToRgb(v('--map-high')),
-      accent: v('--accent') || '#0B63E5', surface: v('--surface') || '#fff', brand: v('--brand') || '#0A1F44',
-      label2: v('--label-2') || '#47546A', label3: v('--label-3') || '#5F6B80',
+      accent: v('--accent') || '#1D6F6A', surface: v('--surface') || '#fff', brand: v('--brand') || '#14383F',
+      label2: v('--label-2') || '#4A5F62', label3: v('--label-3') || '#526669',
     };
   }
 

@@ -109,6 +109,30 @@ def _volunteer_identity_not_required(monkeypatch, request):
     monkeypatch.setattr(volunteer_identity, "ID_REQUIRED", False)
 
 
+@pytest.fixture(scope="session")
+def shared_root():
+    """One Tk root for the whole session, like the real app. Creating Tk() again in the same process sometimes
+    fails in Tcl ("Can't find a usable init.tcl"), so it is made once here and retried; no usable Tk = skip."""
+    import time
+    import tkinter as tk
+    root, last = None, None
+    for _ in range(3):
+        try:
+            root = tk.Tk()
+            break
+        except tk.TclError as exc:
+            last = exc
+            time.sleep(0.5)
+    if root is None:
+        pytest.skip(f"no usable Tk: {last}")
+    root.withdraw()
+    yield root
+    try:
+        root.destroy()
+    except tk.TclError:
+        pass
+
+
 @pytest.fixture(autouse=True)
 def _finalize_tk_garbage_on_main_thread():
     """אובייקטי Tk שנשארו מבדיקות ממשק (אריחי מפה, Variable) משתחררים ב-GC. אם ה-GC רץ ב-thread של

@@ -17,7 +17,6 @@ import pytest
 import hazard_alerts as HA
 import hazard_monitor as HM
 import incident_store
-from test_ui_navigation import shared_root  # noqa: F401
 
 
 class Clock:
@@ -76,7 +75,8 @@ def test_prefs_default_on_encrypted_and_persist(temp_env):
     assert "popups" not in raw                                            # מוצפן
     incident_store.close()                                                # "הפעלה מחדש"
     p = HA.load_prefs("dana")
-    assert p == {"popups": False, "sound": False, "vibration": False, "min_severity": "high", "language": "en"}
+    assert p == {**HA.DEFAULTS, "popups": False, "sound": False, "vibration": False, "min_severity": "high",
+                 "language": "en"}                                       # unset keys keep their defaults
     with pytest.raises(ValueError):
         HA.save_prefs("dana", {"min_severity": "extreme"})
 
