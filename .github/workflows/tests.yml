@@ -50,6 +50,10 @@ jobs:
           java-version: "17"
           cache: gradle
       - uses: android-actions/setup-android@v3
+        with:
+          # The default ('tools platform-tools') fails since cmdline-tools 16.0: the old 'tools' package is gone.
+          # Gradle installs the platform / build-tools it needs by itself (licenses are accepted by this step).
+          packages: platform-tools
       - name: Unit tests and debug APK
         run: |
           chmod +x gradlew

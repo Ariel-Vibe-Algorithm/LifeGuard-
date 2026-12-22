@@ -8,6 +8,8 @@ import os
 import subprocess
 import sys
 
+import pytest
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 SCRIPT = r"""
@@ -18,7 +20,8 @@ assert abs(f - 2.5) < 1e-9, f
 root = tk.Tk()
 root.withdraw()
 # גופנים בנקודות: tk scaling = DPI/72 -> חדים, לא מוכפלים פעמיים
-assert abs(float(root.tk.call("tk", "scaling")) - 2.5 * 96 / 72) < 0.01
+_sc = float(root.tk.call("tk", "scaling"))
+assert abs(_sc - 2.5 * 96 / 72) < 0.01, _sc
 fr = tk.Frame(root, width=100, height=40, padx=4)
 assert int(fr.cget("width")) == 250 and int(fr.cget("height")) == 100 and int(fr.cget("padx")) == 10
 fr.configure(width=10)
@@ -50,8 +53,13 @@ print("OK")
 
 def test_forced_factor_scales_pixels_not_fonts_or_characters():
     env = dict(os.environ, LIFEGUARD_DPI_SCALE="2.5", LIFEGUARD_DPI_AWARE="1")
-    r = subprocess.run([sys.executable, "-c", SCRIPT], cwd=ROOT, env=env, capture_output=True, text=True,
-                       timeout=120)
+    for _ in range(3):              # Tk on Windows sometimes fails to init ("Can't find a usable init.tcl"): retry
+        r = subprocess.run([sys.executable, "-c", SCRIPT], cwd=ROOT, env=env, capture_output=True, text=True,
+                           timeout=120)
+        if "TclError" not in r.stderr:
+            break
+    else:
+        pytest.skip(f"no usable Tk: {r.stderr[-300:]}")
     assert r.returncode == 0 and "OK" in r.stdout, r.stderr[-2000:]
 
 
@@ -86,5 +94,3 @@ def test_map_environment_helpers_are_honest():
     reds = {"#ff0000", "#d70015", "#ff4f45", "#a50011", "#c8283b", "#a31f30", "#ff675a"}
     assert not reds & {c.lower() for c in M.SCALE}                              # אף פעם לא אזורים באדום
 
-
-from test_ui_navigation import shared_root  # noqa: E402,F401

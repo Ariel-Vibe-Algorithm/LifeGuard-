@@ -12,15 +12,7 @@ import tkinter as tk
 import pytest
 
 
-@pytest.fixture(scope="session")
-def shared_root():
-    root = tk.Tk()
-    root.withdraw()
-    yield root
-    try:
-        root.destroy()
-    except tk.TclError:
-        pass
+# shared_root (one Tk root for the whole session) lives in conftest.py, so every module gets the same one.
 
 
 @pytest.fixture
