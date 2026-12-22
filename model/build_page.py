@@ -261,6 +261,23 @@ th,td{{text-align:start;padding:9px 10px;border-bottom:1px solid var(--line);ver
 <li><strong>לכלל יש יתרון קטן לא הוגן.</strong> ניסחנו אותו ב־2.12 אחרי שראינו את תוצאות 2025 של כל 530 האזורים, כולל אזורי ה־test. לכן המספרים שלו קצת אופטימיים. המבחן הנקי יהיה נתוני 2026.</li>
 <li><strong>הנתונים הם תיקי משטרה ביחס למספר התושבים.</strong> באזורי מסחר ותעשייה יש הרבה מבקרים ומעט תושבים, ולכן היחס שם גבוה. זה לא מדד לסיכון אישי של מי שעובר ברחוב.</li></ul>
 <p class="note">הקוד: <code>model/compare_models.py</code>. הנתונים: <code>dashboard/data/cleaned.csv</code>. מחקר השמע: <code>research/hazard_v3_freesound.md</code>.</p></section>
+<section id="team"><h2>מי עשה מה</h2>
+<p>לפי היסטוריית הקומיטים ב־main. השם של כל אחד מקשר לקומיטים שלו.</p>
+<div class="wrap" tabindex="0"><table><thead><tr><th>חבר צוות</th><th>מה עשה</th></tr></thead><tbody>
+<tr><td><a href="https://github.com/Ariel-Vibe-Algorithm/LifeGuard-/commits/main?author=danielemb1">דניאל למברסקי</a></td><td><ul>
+<li><strong>M2:</strong> הקים את פרויקט הנתונים: ניקוי הנתונים, מחברת ה־EDA, ה־Data Card והדשבורד. התובנה וה־baseline בראש המחברת, נספחי מחקר הקול במחברת, וצינור האימון מחדש על Freesound.</li>
+<li><strong>2.12:</strong> <code>baseline.md</code> (שני baselines, confusion matrix, יחידת הפיצול) וחלוקת ה־80/20 לפי אזור.</li>
+<li><strong>M3, חלק ב:</strong> שלושת המודלים מול ה־baseline והכלל, הבחירה בכלל, 30 השורות האקראיות וההסבר (ב1–ב4).</li>
+<li><strong>M3, חלק ג:</strong> הרגישות לפי אזור באפליקציה (<code>area_risk.py</code>) והכיול שלה, ותיקון התקנת Windows כך שזיהוי הקול פועל.</li>
+<li>מיזג את ה־PRים ל־main.</li></ul></td></tr>
+<tr><td><a href="https://github.com/Ariel-Vibe-Algorithm/LifeGuard-/commits/main?author=amitmosseri-cpu">עמית מוסרי</a></td><td><ul>
+<li><strong>M3, חלק א:</strong> מודל הקול: שלושה מודלים על הקלטות Freesound, המודל של 10 סוגי צלילים ובדיקתו החד־פעמית (84.8%), מודל ה־CLAP (95%, א6), והשורה שהמודל טעה בה (א5).</li>
+<li><strong>הדף והמחברת:</strong> סדר הדף, השורה שהכלל טעה בה (ב5), וסעיף „בדיקה כנה” במחברת.</li>
+<li><strong>באפליקציה:</strong> חיבור מודל הקול להערכת הסיכון, התראת ירי כבויה כברירת מחדל, ומפתח ההצפנה בשרת.</li></ul></td></tr>
+<tr><td><a href="https://github.com/Ariel-Vibe-Algorithm/LifeGuard-/commits/main?author=aamitochen">עמית כהן</a></td><td><ul>
+<li><strong>2.12:</strong> <code>rule_errors.md</code> (איפה הכלל של 2024 טועה: 18 אזורים ליד הסף), הוספת 2023 כתכונה (<code>ratio_2023</code>), והכלל „מסוכן ב־2023 או ב־2024”, שהוא הכלל שנבחר בחלק ב.</li></ul></td></tr>
+</tbody></table></div>
+<p class="note">חלק גדול מהקוד ומהטקסט נכתב בעזרת Claude Code, וזה מסומן בקומיטים (Co-Authored-By).</p></section>
 <script>{{
 const T = {demo}, $ = id => document.getElementById(id), max = 0.6, sound = 0.36;
 const draw = () => {{
