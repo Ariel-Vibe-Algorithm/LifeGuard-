@@ -81,6 +81,18 @@ if getattr(_sys, "frozen", False):
     BASE_DIR = os.path.dirname(os.path.abspath(_sys.executable))
 else:
     BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+CODE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def resource_path(*parts):
+    """Path of a read-only file shipped with the app (models...). In a PyInstaller EXE these are unpacked next to the
+    code (CODE_DIR), while BASE_DIR is the EXE's own folder (user data): looking only there made every BASE_DIR-based
+    model "missing" in the EXE. Shipped file first, then a copy the user put next to the EXE."""
+    shipped = os.path.join(CODE_DIR, *parts)
+    beside = os.path.join(BASE_DIR, *parts)
+    return beside if not os.path.exists(shipped) and os.path.exists(beside) else shipped
+
+
 DATA_DIR = os.path.join(BASE_DIR, "data")
 AUDIO_DIR = os.path.join(DATA_DIR, "audio_recordings")
 PHOTOS_DIR = os.path.join(DATA_DIR, "photos")

@@ -22,11 +22,10 @@ _STATE = {"loaded": False, "model": None, "head": None, "info": None, "error": N
 
 
 def _paths():
-    base = getattr(config, "BASE_DIR", os.path.dirname(os.path.abspath(__file__)))
-    cands_yam = [os.path.join(base, "models", "yamnet_float_embeddings.tflite"),
-                 os.path.join(base, "research", "models", "yamnet", "yamnet_float_embeddings.tflite")]
-    cands_head = [os.path.join(base, "models", "distress_head.npz"),
-                  os.path.join(base, "research", "models", "distress_head.npz")]
+    cands_yam = [config.resource_path("models", "yamnet_float_embeddings.tflite"),
+                 config.resource_path("research", "models", "yamnet", "yamnet_float_embeddings.tflite")]
+    cands_head = [config.resource_path("models", "distress_head.npz"),
+                  config.resource_path("research", "models", "distress_head.npz")]
     pick = lambda c: next((p for p in c if os.path.exists(p)), None)  # noqa: E731
     return pick(cands_yam), pick(cands_head)
 

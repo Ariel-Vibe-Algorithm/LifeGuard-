@@ -27,8 +27,7 @@ def load_sequence_rule():
     import json
     import os
     import config
-    base = getattr(config, "BASE_DIR", os.path.dirname(os.path.abspath(__file__)))
-    p = os.path.join(base, "models", "shout_sequence.json")
+    p = config.resource_path("models", "shout_sequence.json")
     try:
         with open(p, encoding="utf-8") as fh:
             r = json.load(fh)

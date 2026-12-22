@@ -41,8 +41,7 @@ _V2 = {"loaded": False, "model": None}
 
 
 def _v2_path():
-    base = getattr(config, "BASE_DIR", os.path.dirname(os.path.abspath(__file__)))
-    p = os.path.join(base, "models", "hazard_audio_v2.npz")
+    p = config.resource_path("models", "hazard_audio_v2.npz")
     return p if os.path.exists(p) else None
 
 
@@ -83,8 +82,7 @@ def _v2_window_scores(m, cat, scores, emb, x16):
 
 
 def _anomaly_path():
-    base = getattr(config, "BASE_DIR", os.path.dirname(os.path.abspath(__file__)))
-    p = os.path.join(base, "models", "audio_anomaly.npz")
+    p = config.resource_path("models", "audio_anomaly.npz")
     return p if os.path.exists(p) else None
 
 
@@ -130,8 +128,7 @@ def anomaly(emb):
 
 
 def _model_path():
-    base = getattr(config, "BASE_DIR", os.path.dirname(os.path.abspath(__file__)))
-    p = os.path.join(base, "models", "hazard_audio.npz")
+    p = config.resource_path("models", "hazard_audio.npz")
     return p if os.path.exists(p) else None
 
 
