@@ -1160,11 +1160,11 @@ class ProfileScreen(tk.Frame):
                      sub="באירוע אמיתי התמונות נשמרות כראיה מוצפנת ולא מטושטשת (לזיהוי התוקף), ולא נכנסות לאימון.",
                      size=11)
         T.separator(b)
-        self.cloud_speech = tk.BooleanVar(master=self, value=app.get_setting("cloud_speech_in_danger", "1") == "1")
+        self.cloud_speech = tk.BooleanVar(master=self, value=app.get_setting("cloud_speech_in_danger", "0") == "1")
         T.toggle_row(b, "שיפור זיהוי הדיבור בזמן סכנה בעזרת Google", self.cloud_speech,
                      setter("cloud_speech_in_danger", self.cloud_speech),
-                     sub="ברגיל הזיהוי מקומי בלבד (חוסך חשמל, בלי רשת). בזמן סכנה בלבד קטעי דיבור נשלחים גם ל-Google "
-                         "לדיוק נוסף.", size=11)
+                     sub="כבוי: כל זיהוי הדיבור נעשה במחשב ושום הקלטה לא יוצאת ממנו. פעיל: בזמן סכנה בלבד קטעי דיבור "
+                         "נשלחים גם ל-Google, לדיוק נוסף.", size=11)
         T.separator(b)
         self.agent_var = tk.BooleanVar(master=self, value=app.get_setting("background_agent", "1") == "1")
         T.toggle_row(b, "לקבל התראות חירום גם כשהתוכנה סגורה (סוכן רקע שעולה עם Windows)", self.agent_var,
