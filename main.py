@@ -1849,7 +1849,19 @@ class FeedbackWindow(tk.Toplevel):
         self.destroy()
 
 
+def _preload_sound_models():
+    import audio_intel
+    audio_intel.preload()
+
+
 def main():
+    # EXE ארוז: אותו קובץ הוא גם סוכן הרקע (agent_bridge.agent_command) וגם בדיקת הבנייה. בלי זה "--agent" פתח חלון נוסף
+    if "--agent" in sys.argv[1:]:
+        import lifeguard_agent
+        return lifeguard_agent.main([a for a in sys.argv[1:] if a != "--agent"])
+    if "--selftest" in sys.argv[1:]:
+        import exe_selftest
+        sys.exit(exe_selftest.main(sys.argv[sys.argv.index("--selftest") + 1:]))
     # לחיצה על התראת Windows מפעילה: main.py --open "lifeguard://open?incident=inc_..." (קלט לא אמין -
     # parse_open_arg מאמת בקפדנות ומחזיר {} לכל דבר אחר)
     open_target = agent_bridge.parse_open_arg(sys.argv)
@@ -1867,6 +1879,9 @@ def main():
     root.title("LifeGuard Engine")
     root.geometry("560x760")
     root.configure(bg=T.BG)
+
+    # מודלי הקול נטענים ברקע כבר בחלון ההתחברות, כדי שהערכת הסיכון הראשונה לא תחכה להם
+    root.after(300, lambda: threading.Thread(target=_preload_sound_models, name="LG-SoundPreload", daemon=True).start())
 
     def on_login_success(username, password=None):
         LifeGuardApp(root, username, password, open_target=open_target)
