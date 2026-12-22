@@ -83,7 +83,7 @@ def test_map_environment_helpers_are_honest():
     marks = M.cell_marks({"lighting": 4, "accident_hotspot": True, "nightlife": None, "reports": 2},
                          {"lighting": True, "accidents": True, "nightlife": True, "reports": False})
     assert [m[0] for m in marks] == ["lighting", "accidents"]
-    reds = {"#ff0000", "#d70015", "#ff4f45", "#a50011"}
+    reds = {"#ff0000", "#d70015", "#ff4f45", "#a50011", "#c8283b", "#a31f30", "#ff675a"}
     assert not reds & {c.lower() for c in M.SCALE}                              # אף פעם לא אזורים באדום
 
 

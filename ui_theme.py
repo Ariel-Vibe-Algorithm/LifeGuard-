@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 ui_theme.py
-מערכת העיצוב של LifeGuard ל-Windows (Tk): כחול נייבי, לבן וכחול - לפי design/tokens.json ו-DESIGN_SYSTEM_HE.md.
+מערכת העיצוב של LifeGuard ל-Windows (Tk): טורקיז "ים רגוע", לבן ואדום ל-SOS בלבד - לפי design/tokens.json ו-DESIGN_SYSTEM_HE.md.
 
 מה יש כאן, לפי הסדר:
 1. חדות במסכי DPI גבוה (enable_dpi_awareness / px): בלי מודעות DPI, Windows מותח את כל החלון כתמונה (פי 2.5 במסך
@@ -416,32 +416,32 @@ _install_bidi()
 # =====================================================================================
 # 3. ערכות צבע (design/tokens.json) - בהירה וכהה
 # =====================================================================================
-# כחול האקסנט ‎#0B63E5 ולא ‎#007AFF של אפל: לבן על ‎#007AFF = 4.0:1 בלבד. כל טקסט עובר 4.5:1 על המשטח שלו.
+# אקסנט טורקיז עמוק ‎#1D6F6A: לבן עליו = 5.9:1 (טורקיז בהיר יותר לא עובר 4.5:1 עם לבן). כל טקסט עובר 4.5:1 על המשטח שלו.
 PALETTES = {
     "light": dict(
-        BG="#F4F6FA", CARD_BG="#FFFFFF", CARD_BG_ALT="#EEF2F8", FILL="#E6EBF3", BORDER="#D5DCE7",
-        TEXT="#0B1426", TEXT_SECONDARY="#47546A", TEXT_MUTED="#5F6B80", TEXT_ON_DARK="#FFFFFF",
-        BLUE="#0B63E5", BLUE_DARK="#0950BA", LIGHT_BLUE="#E3EEFF", LINK="#0B5ACF", ON_ACCENT="#FFFFFF",
-        RED="#D70015", RED_DARK="#A50011", RED_BG="#FFE9EA", SOS_FILL="#D70015",
-        GREEN="#1E7F3B", GREEN_BG="#E4F5E9", YELLOW="#A44A00", YELLOW_BG="#FFF1DE", ORANGE="#C93400",
-        NAVY="#0A1F44", NAVY_2="#132E5C", BRAND="#0A1F44", ON_NAVY="#FFFFFF", ON_NAVY_MUTED="#C3CFE4",
-        NAV_BG="#FFFFFF", FOCUS="#0B63E5", SHADOW="#E3E8F0",
-        MAP_LOW="#DCE8FB", MAP_MID="#7FA8EC", MAP_HIGH="#0A1F44", ROUTE_ALT="#8592A8", ROUTE_CASING="#FFFFFF",
-        MAP_BG="#EEF2F8",
+        BG="#F2F7F6", CARD_BG="#FFFFFF", CARD_BG_ALT="#E8F1EF", FILL="#E3EDEA", BORDER="#D3E2DF",
+        TEXT="#13262A", TEXT_SECONDARY="#4A5F62", TEXT_MUTED="#526669", TEXT_ON_DARK="#FFFFFF",
+        BLUE="#1D6F6A", BLUE_DARK="#165A56", LIGHT_BLUE="#DCEFEC", LINK="#196A64", ON_ACCENT="#FFFFFF",
+        RED="#C8283B", RED_DARK="#A31F30", RED_BG="#FBE6E9", SOS_FILL="#C8283B",
+        GREEN="#28723F", GREEN_BG="#E5F3EA", YELLOW="#9A5A12", YELLOW_BG="#FBF0E1", ORANGE="#C93400",
+        NAVY="#14383F", NAVY_2="#1F4C54", BRAND="#14383F", ON_NAVY="#FFFFFF", ON_NAVY_MUTED="#BCD9D4",
+        NAV_BG="#FFFFFF", FOCUS="#1D6F6A", SHADOW="#DFE9E7",
+        MAP_LOW="#D7ECE8", MAP_MID="#6FB0A7", MAP_HIGH="#14383F", ROUTE_ALT="#82979A", ROUTE_CASING="#FFFFFF",
+        MAP_BG="#E8F1EF",
     ),
     "dark": dict(
-        BG="#060D1A", CARD_BG="#0F1B2E", CARD_BG_ALT="#16243B", FILL="#1E2E48", BORDER="#26375A",
-        TEXT="#EEF2F8", TEXT_SECONDARY="#B2BDD0", TEXT_MUTED="#97A3B8", TEXT_ON_DARK="#FFFFFF",
-        BLUE="#4C93FF", BLUE_DARK="#2F7BF0", LIGHT_BLUE="#13294D", LINK="#8DB4FF", ON_ACCENT="#06101F",
-        RED="#FF4F45", RED_DARK="#C41A26", RED_BG="#3A1416", SOS_FILL="#D41F2B",
+        BG="#061214", CARD_BG="#0D1C1F", CARD_BG_ALT="#142A2D", FILL="#183034", BORDER="#244347",
+        TEXT="#EAF3F1", TEXT_SECONDARY="#ADC4C1", TEXT_MUTED="#91A9A6", TEXT_ON_DARK="#FFFFFF",
+        BLUE="#4DBDB0", BLUE_DARK="#35A397", LIGHT_BLUE="#103532", LINK="#8FD3CB", ON_ACCENT="#04120F",
+        RED="#FF675A", RED_DARK="#C41A26", RED_BG="#3A1416", SOS_FILL="#D41F2B",
         GREEN="#4ADE80", GREEN_BG="#123222", YELLOW="#FFB547", YELLOW_BG="#3A2710", ORANGE="#FF8A4C",
-        NAVY="#0B1A33", NAVY_2="#16243B", BRAND="#8DB4FF", ON_NAVY="#FFFFFF", ON_NAVY_MUTED="#A9B8D3",
-        NAV_BG="#0B1526", FOCUS="#8DB4FF", SHADOW="#03070F",
-        MAP_LOW="#1A2B47", MAP_MID="#3E6BB8", MAP_HIGH="#B7CEFF", ROUTE_ALT="#7D8AA3", ROUTE_CASING="#0F1B2E",
-        MAP_BG="#16243B",
+        NAVY="#0A1C1F", NAVY_2="#142A2D", BRAND="#8FD3CB", ON_NAVY="#FFFFFF", ON_NAVY_MUTED="#A6C7C2",
+        NAV_BG="#0A181B", FOCUS="#8FD3CB", SHADOW="#020809",
+        MAP_LOW="#14302D", MAP_MID="#2F8379", MAP_HIGH="#B5E4DE", ROUTE_ALT="#7A9594", ROUTE_CASING="#0D1C1F",
+        MAP_BG="#142A2D",
     ),
 }
-_SHADOW_RGBA = {"light": (10, 31, 68, 34), "dark": (0, 0, 0, 150)}
+_SHADOW_RGBA = {"light": (20, 56, 63, 34), "dark": (0, 0, 0, 150)}
 THEME = "light"
 THEME_LABELS = {"light": "בהיר", "dark": "כהה", "system": "לפי Windows"}
 
@@ -1626,7 +1626,7 @@ def flash_feedback(label_widget, text, color=None, ms=6000):
 # 8. ברירות מחדל לכל שורש Tk (שדות קלט, רשימות, תפריטים, ttk) לפי הערכה הפעילה
 # =====================================================================================
 def style_root(root):
-    field = CARD_BG_ALT if THEME == "light" else "#0B1526"
+    field = CARD_BG_ALT if THEME == "light" else "#0A181B"
     opts = {
         "*Entry.background": field, "*Entry.foreground": TEXT, "*Entry.insertBackground": TEXT,
         "*Entry.selectBackground": BLUE, "*Entry.selectForeground": ON_ACCENT, "*Entry.relief": "flat",
@@ -1640,8 +1640,8 @@ def style_root(root):
         "*Text.selectBackground": BLUE, "*Text.selectForeground": ON_ACCENT,
         "*Listbox.background": field, "*Listbox.foreground": TEXT, "*Listbox.selectBackground": BLUE,
         "*Listbox.selectForeground": ON_ACCENT,
-        "*Checkbutton.selectColor": CARD_BG_ALT if THEME == "light" else "#0B1526",
-        "*Checkbutton.activeForeground": TEXT, "*Radiobutton.selectColor": CARD_BG_ALT if THEME == "light" else "#0B1526",
+        "*Checkbutton.selectColor": CARD_BG_ALT if THEME == "light" else "#0A181B",
+        "*Checkbutton.activeForeground": TEXT, "*Radiobutton.selectColor": CARD_BG_ALT if THEME == "light" else "#0A181B",
         "*Radiobutton.activeForeground": TEXT,
         "*Menubutton.background": CARD_BG_ALT, "*Menubutton.foreground": TEXT, "*Menubutton.relief": "flat",
         "*Menubutton.activeBackground": FILL, "*Menubutton.activeForeground": TEXT,
@@ -1685,7 +1685,7 @@ def _check_pil(s, on_, kind, bg):
     x0 = gap * SS
     box = (x0 + SS, SS, W - SS, H - SS)
     edge = mix(TEXT_MUTED, bg, 0.25)
-    fill = BLUE if on_ else (CARD_BG if THEME == "light" else "#0B1526")
+    fill = BLUE if on_ else (CARD_BG if THEME == "light" else "#0A181B")
     bw = max(1, int(px(1.6) * SS))
     if kind == "radio":
         d.ellipse(box, fill=_rgb(BLUE if on_ else edge))

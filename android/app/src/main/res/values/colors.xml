@@ -7,43 +7,43 @@
 -->
 <resources>
     <!-- ===== tokens (light) ===== -->
-    <color name="lg_brand_navy">#0A1F44</color>
-    <color name="lg_brand_navy_2">#132E5C</color>
-    <color name="lg_bg">#F4F6FA</color>
+    <color name="lg_brand_navy">#14383F</color>
+    <color name="lg_brand_navy_2">#1F4C54</color>
+    <color name="lg_bg">#F2F7F6</color>
     <color name="lg_surface">#FFFFFF</color>
-    <color name="lg_surface_2">#EEF2F8</color>
-    <color name="lg_fill">#E6EBF3</color>
-    <color name="lg_separator">#D5DCE7</color>
-    <color name="lg_label">#0B1426</color>
-    <color name="lg_label_secondary">#47546A</color>
-    <color name="lg_label_tertiary">#5F6B80</color>
-    <color name="lg_accent">#0B63E5</color>
-    <color name="lg_accent_pressed">#0950BA</color>
-    <color name="lg_accent_tint">#E3EEFF</color>
+    <color name="lg_surface_2">#E8F1EF</color>
+    <color name="lg_fill">#E3EDEA</color>
+    <color name="lg_separator">#D3E2DF</color>
+    <color name="lg_label">#13262A</color>
+    <color name="lg_label_secondary">#4A5F62</color>
+    <color name="lg_label_tertiary">#526669</color>
+    <color name="lg_accent">#1D6F6A</color>
+    <color name="lg_accent_pressed">#165A56</color>
+    <color name="lg_accent_tint">#DCEFEC</color>
     <color name="lg_on_accent">#FFFFFF</color>
-    <color name="lg_sos">#D70015</color>
-    <color name="lg_sos_pressed">#A50011</color>
-    <color name="lg_sos_tint">#FFE9EA</color>
-    <color name="lg_success">#1E7F3B</color>
-    <color name="lg_success_tint">#E4F5E9</color>
-    <color name="lg_warning">#A44A00</color>
-    <color name="lg_warning_tint">#FFF1DE</color>
-    <color name="lg_focus">#0B63E5</color>
-    <color name="lg_map_layer_low">#DCE8FB</color>
-    <color name="lg_map_layer_mid">#7FA8EC</color>
-    <color name="lg_map_layer_high">#0A1F44</color>
+    <color name="lg_sos">#C8283B</color>
+    <color name="lg_sos_pressed">#A31F30</color>
+    <color name="lg_sos_tint">#FBE6E9</color>
+    <color name="lg_success">#28723F</color>
+    <color name="lg_success_tint">#E5F3EA</color>
+    <color name="lg_warning">#9A5A12</color>
+    <color name="lg_warning_tint">#FBF0E1</color>
+    <color name="lg_focus">#1D6F6A</color>
+    <color name="lg_map_layer_low">#D7ECE8</color>
+    <color name="lg_map_layer_mid">#6FB0A7</color>
+    <color name="lg_map_layer_high">#14383F</color>
     <!-- neutral fill for the discreet (silent) SOS: grey, not red, white text -->
-    <color name="lg_neutral_fill">#5F6B80</color>
-    <color name="lg_card_shadow">#140A1F44</color>
+    <color name="lg_neutral_fill">#526669</color>
+    <color name="lg_card_shadow">#1414383F</color>
 
     <!-- ===== fixed fills (same in both modes, white text on top) ===== -->
-    <color name="lg_fill_sos">#D70015</color>
-    <color name="lg_fill_sos_pressed">#A50011</color>
-    <color name="lg_fill_success">#1E7F3B</color>
-    <color name="lg_fill_warning">#A44A00</color>
-    <color name="lg_fill_accent">#0B63E5</color>
-    <color name="lg_fill_neutral">#47546A</color>
-    <color name="lg_fill_navy">#0A1F44</color>
+    <color name="lg_fill_sos">#C8283B</color>
+    <color name="lg_fill_sos_pressed">#A31F30</color>
+    <color name="lg_fill_success">#28723F</color>
+    <color name="lg_fill_warning">#9A5A12</color>
+    <color name="lg_fill_accent">#1D6F6A</color>
+    <color name="lg_fill_neutral">#4A5F62</color>
+    <color name="lg_fill_navy">#14383F</color>
     <color name="lg_on_fill">#FFFFFF</color>
 
     <!-- ===== legacy names (kept so existing code keeps compiling) -> tokens ===== -->
