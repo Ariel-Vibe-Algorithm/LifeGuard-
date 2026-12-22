@@ -105,6 +105,8 @@ class HomeScreen(tk.Frame):
         cols.grid_columnconfigure(0, weight=9, uniform="home")
         self._build_status(right)
         self._build_sos(right)
+        import danger_meter_ui
+        self.danger_meter = danger_meter_ui.DangerMeterCard(right, app)
         self._build_shortcuts(left)
         self._build_tools(left)
         import features_ui
@@ -123,6 +125,7 @@ class HomeScreen(tk.Frame):
         self.readiness.refresh()
         self.diagnostics.refresh()
         self.national.refresh()
+        self.danger_meter.refresh()
 
     # ---------- מצב במבט אחד ----------
     def _build_status(self, parent):

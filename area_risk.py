@@ -64,14 +64,19 @@ def _inside(y, x, rings):
     return odd
 
 
-def lookup(location, now=None):
-    """location: dict של location_module. -> {known, ratio, level, sensitivity}."""
+def usable_location(location, now=None):
+    """מיקום מדויק וטרי מספיק כדי לדעת באיזה אזור נמצאים."""
     now = time.time() if now is None else now
     if not location or not location.get("available", True) or location.get("lat") is None or location.get("lon") is None:
-        return dict(UNKNOWN)
+        return False
     acc = location.get("accuracy_m_estimate")
     good = location.get("is_precise") or (location.get("source") == "windows_location" and acc and acc <= MAX_ACCURACY_M)
-    if not good or now - float(location.get("timestamp") or now) > FRESH_SECONDS:
+    return bool(good) and now - float(location.get("timestamp") or now) <= FRESH_SECONDS
+
+
+def lookup(location, now=None):
+    """location: dict של location_module. -> {known, ratio, level, sensitivity}."""
+    if not usable_location(location, now):
         return dict(UNKNOWN)
     data = _load(AREAS_PATH, gzip.open)
     y, x = float(location["lat"]) * 1e5, float(location["lon"]) * 1e5

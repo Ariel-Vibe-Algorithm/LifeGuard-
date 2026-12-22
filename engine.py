@@ -131,6 +131,7 @@ class LifeGuardEngine:
             on_alert=lambda kind, alert: self.on_hazard_alert(kind, alert), area_fn=self._hazard_area,
             walking_fn=self.is_safety_timer_active)
         self._hz_area = {"checked": 0.0, "located": 0.0, "area": None}
+        self._meter_loc = {"checked": 0.0, "loc": None}
         self._escort_for_incident = None     # ליווי שהטיימר שלו פג - לקישור לאירוע שנפתח
 
         self._recover_interrupted_incidents()
@@ -1488,6 +1489,21 @@ class LifeGuardEngine:
         if now - c["located"] > area_risk.FRESH_SECONDS:
             c["area"] = None
         return c["area"]
+
+    DANGER_METER_LOCATION_S = 30
+
+    def danger_level(self):
+        """רמת הסכנה עכשיו למד שבמסך הבית (danger_meter). רץ ב-thread של הממשק ברקע. None = לא לעדכן את התצוגה
+        (מעקב שקט: שום דבר על המסך לא משתנה)."""
+        import danger_meter
+        if self.state == State.SILENT_TRACKING:
+            return None
+        c, now = self._meter_loc, time.time()
+        if now - c["checked"] >= self.DANGER_METER_LOCATION_S:
+            c["checked"] = now
+            c["loc"] = location_module.get_location(allow_ip_fallback=False)
+        return danger_meter.assess(c["loc"], self.hazard_monitor.recent_sounds(), now=now,
+                                   listening=self._voice_listener is not None and self.hazard_monitor.running())
 
     def hazard_respond(self, alert, response, reason=None):
         """רישום תגובת המשתמש/ת וסגירת האירוע (שקט לפי סוג התגובה). לא מבצע את הפעולה עצמה."""
