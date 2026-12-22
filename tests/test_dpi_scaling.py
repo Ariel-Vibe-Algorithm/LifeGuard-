@@ -21,7 +21,9 @@ root = tk.Tk()
 root.withdraw()
 # גופנים בנקודות: tk scaling = DPI/72 -> חדים, לא מוכפלים פעמיים
 _sc = float(root.tk.call("tk", "scaling"))
-assert abs(_sc - 2.5 * 96 / 72) < 0.01, _sc
+# Tk rounds scaling through the screen size in mm (a CI runner gave 3.345 for 3.333); 0.05 still tells
+# 2.5x (3.33) from unscaled (1.33) or doubled (8.3)
+assert abs(_sc - 2.5 * 96 / 72) < 0.05, _sc
 fr = tk.Frame(root, width=100, height=40, padx=4)
 assert int(fr.cget("width")) == 250 and int(fr.cget("height")) == 100 and int(fr.cget("padx")) == 10
 fr.configure(width=10)
