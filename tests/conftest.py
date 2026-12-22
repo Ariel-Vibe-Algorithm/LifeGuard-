@@ -27,6 +27,23 @@ def no_real_microphone(monkeypatch):
     voice_trigger_module._MIC_RELEASED.set()
 
 
+_EXIT_STATUS = {}
+
+
+def pytest_sessionfinish(session, exitstatus):
+    _EXIT_STATUS["code"] = int(exitstatus)
+
+
+def pytest_unconfigure(config):
+    """Leave with pytest's result once everything is reported. Test HTTP servers run in daemon threads; at
+    interpreter shutdown one of them can still write to stderr, and Python 3.11 then aborts with "Fatal Python
+    error: _enter_buffered_busy" - a failed CI run after every test passed. Skipping finalisation avoids it."""
+    if "code" in _EXIT_STATUS and not hasattr(config, "workerinput"):
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(_EXIT_STATUS["code"])
+
+
 def pytest_configure(config):
     config.addinivalue_line("markers", "real_toast: שולח התראת Windows אמיתית")
 
