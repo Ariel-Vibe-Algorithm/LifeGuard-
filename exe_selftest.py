@@ -19,6 +19,9 @@ def run():
     x = (0.4 * np.sin(2 * np.pi * 900 * t) + 0.02 * np.random.default_rng(0).standard_normal(t.size)).astype("float32")
     out = {"frozen": bool(getattr(sys, "frozen", False)), "sound_danger": sound_danger.status()}
     t0 = time.perf_counter()
+    out["preloaded"] = audio_intel.preload()                    # what main.py does when the app opens
+    out["seconds_preload"] = round(time.perf_counter() - t0, 2)
+    t0 = time.perf_counter()
     report = audio_intel.analyze(x, sr) or {}
     out["seconds"] = round(time.perf_counter() - t0, 2)
     danger = report.get("sound_danger") or {}

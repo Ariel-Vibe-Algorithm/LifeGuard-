@@ -34,6 +34,8 @@ import os
 
 import numpy as np
 
+from load_once import locked
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(HERE, "models", "sound_danger.npz")
 CLAP_HEAD_PATH = os.path.join(HERE, "models", "sound_danger_clap.npz")
@@ -194,6 +196,7 @@ def _load_clap():
 
 
 # ------------------------------------------------------------------ model
+@locked
 def load(path=None):
     """The CLAP model if it can run here, else the YAMNet model. An explicit path loads that YAMNet-feature model."""
     if _STATE["loaded"]:

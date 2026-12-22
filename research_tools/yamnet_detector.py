@@ -22,6 +22,7 @@ import hashlib
 import json
 import math
 import os
+import threading
 
 import numpy as np
 
@@ -77,8 +78,13 @@ class Yamnet:
         self.out_scores, self.out_emb = outs[0]["index"], outs[1]["index"]
         self.chunk_frames = max(2, int(chunk_frames))
         self._len = None
+        self._lock = threading.Lock()      # ההאזנה ברקע והערכת הסיכון חולקות מפרש אחד, והוא לא בטוח לשני threads
 
     def _run(self, x):
+        with self._lock:
+            return self._run_locked(x)
+
+    def _run_locked(self, x):
         if self._len != len(x):
             self.it.resize_tensor_input(self.inp, [len(x)])
             self.it.allocate_tensors()

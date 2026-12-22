@@ -1849,6 +1849,11 @@ class FeedbackWindow(tk.Toplevel):
         self.destroy()
 
 
+def _preload_sound_models():
+    import audio_intel
+    audio_intel.preload()
+
+
 def main():
     # EXE ארוז: אותו קובץ הוא גם סוכן הרקע (agent_bridge.agent_command) וגם בדיקת הבנייה. בלי זה "--agent" פתח חלון נוסף
     if "--agent" in sys.argv[1:]:
@@ -1874,6 +1879,9 @@ def main():
     root.title("LifeGuard Engine")
     root.geometry("560x760")
     root.configure(bg=T.BG)
+
+    # מודלי הקול נטענים ברקע כבר בחלון ההתחברות, כדי שהערכת הסיכון הראשונה לא תחכה להם
+    root.after(300, lambda: threading.Thread(target=_preload_sound_models, name="LG-SoundPreload", daemon=True).start())
 
     def on_login_success(username, password=None):
         LifeGuardApp(root, username, password, open_target=open_target)

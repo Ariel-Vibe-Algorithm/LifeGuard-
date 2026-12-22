@@ -17,6 +17,7 @@ import json
 import os
 
 import config
+from load_once import locked
 
 _STATE = {"loaded": False, "model": None, "head": None, "info": None, "error": None}
 
@@ -30,6 +31,7 @@ def _paths():
     return pick(cands_yam), pick(cands_head)
 
 
+@locked
 def load():
     """טוען פעם אחת. מחזיר True אם הזיהוי זמין."""
     if _STATE["loaded"]:
