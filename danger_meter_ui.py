@@ -1,94 +1,155 @@
 # -*- coding: utf-8 -*-
-"""danger_meter_ui.py - כרטיס "רמת הסכנה סביבך" במסך הבית. הלוגיקה והכללים: danger_meter.py."""
+"""
+danger_meter_ui.py - אינדיקטור קטן בראש מסך הבית: "נראה בטוח" / "לא בטוח" / "לא ידוע".
+לחיצה פותחת חלון קטן: למה, ודירוג של המשתמש/ת. הלוגיקה והכללים: danger_meter.py.
+"""
 import tkinter as tk
 
 import danger_meter
 import ui_theme as T
-from app_screens import run_bg, section_header
+from app_screens import run_bg
 
 REFRESH_MS = 5000
-STEPS = {"low": 1, "medium": 2, "high": 3, "unknown": 0}
+ICON = {"low": "✓", "medium": "!", "high": "!", "unknown": "?"}
+FAILED = {"level": "unknown", "level_he": danger_meter.LEVEL_HE["unknown"], "up": [], "down": [], "rated": None,
+          "notes": ["הבדיקה נכשלה. ננסה שוב בעוד כמה שניות."]}
 
 
 def colors(level):
-    return {"low": T.GREEN, "medium": T.YELLOW, "high": T.RED}.get(level, T.TEXT_MUTED)
+    """(טקסט, רקע)"""
+    return {"low": (T.GREEN, T.GREEN_BG), "medium": (T.YELLOW, T.YELLOW_BG),
+            "high": (T.RED, T.RED_BG)}.get(level, (T.TEXT_MUTED, T.CARD_BG_ALT))
 
 
-class DangerMeterCard:
+class DangerIndicator:
     def __init__(self, parent, app):
         self.app = app
+        self.window = None
+        self.result = None
         self._busy = False
+        self._again = False
         self._timer = None
-        self.card, b = T.card(parent)
-        self.card.pack(fill="x", pady=(0, 14))
-        section_header(b, "🧭 רמת הסכנה סביבך",
-                       "לפי האזור, השעה, מקומות בטוחים קרובים וצלילי סכנה. דיבור חזק לא מעלה את הרמה.")
-        self.body = tk.Frame(b, bg=T.CARD_BG)
-        self.level = T.label(self.body, "בודק...", 20, T.TEXT_MUTED, bold=True, anchor="e")
-        self.level.pack(fill="x")
-        self.bar = tk.Canvas(self.body, height=T.px(10), bg=T.CARD_BG, highlightthickness=0)
-        self.bar.pack(fill="x", pady=(4, 6))
-        self.bar.bind("<Configure>", lambda e: self._draw())
-        self.why = T.label(self.body, "", 11, T.TEXT_SECONDARY, anchor="e", wraplength=440)
-        self.why.pack(fill="x")
-        self.note = T.label(self.body, "", 10, T.TEXT_MUTED, anchor="e", wraplength=440)
-        self.note.pack(fill="x", pady=(4, 0))
-        for w in (self.why, self.note):
-            T.autowrap(w)
-        self.button = T.big_button(b, "", self.toggle, bg=T.CARD_BG_ALT, size=10, pady=4)
-        self.button.pack(side="bottom", anchor="w", pady=(8, 0))
         self.on = danger_meter.enabled(app.username)
-        self.shown = "unknown"
-        self._layout()
+        self.button = T.PillButton(parent, text="", command=self.open, fill=T.CARD_BG_ALT, fg=T.TEXT_MUTED, size=12,
+                                   padx=14, pady=6)
+        self.button.pack(side="left", anchor="n", pady=(6, 0))
+        self._paint()
 
-    def _layout(self):
-        self.button.configure(text="כיבוי" if self.on else "הפעלה")
-        if self.on:
-            self.body.pack(fill="x")
+    def _paint(self):
+        if not self.on:
+            text, (fg, bg) = "אינדיקטור כבוי", colors(None)
+        elif self.result is None:
+            text, (fg, bg) = "בודק...", colors(None)
         else:
-            self.body.pack_forget()
+            text, (fg, bg) = f"{ICON[self.result['level']]}  {self.result['level_he']}", colors(self.result["level"])
+        self.button.configure(text=text, fg=fg, bg=bg)
 
-    def toggle(self):
-        self.on = not self.on
-        danger_meter.set_enabled(self.app.username, self.on)
-        self._layout()
-        self.refresh()
-
+    # ---------- רענון ----------
     def refresh(self):
-        """בדיקה ברקע, וחוזר חלילה כל 5 שניות כל עוד המצב פעיל והכרטיס קיים."""
-        if self._timer is not None:
-            self.card.after_cancel(self._timer)
-            self._timer = None
-        if not self.on or not self.card.winfo_exists():
+        """בדיקה ברקע, וחוזר חלילה כל 5 שניות כל עוד האינדיקטור פעיל וקיים."""
+        if not self.button.winfo_exists():
             return
-        self._timer = self.card.after(REFRESH_MS, self._tick)
-        if not self._busy and self.card.winfo_ismapped():
+        if self._timer is not None:
+            self.button.after_cancel(self._timer)
+            self._timer = None
+        if not self.on:
+            return
+        self._timer = self.button.after(REFRESH_MS, self._tick)
+        if self._busy:
+            self._again = True                   # דירוג באמצע בדיקה: בודקים שוב מיד אחריה
+        elif self.button.winfo_ismapped():
             self._busy = True
-            run_bg(self.app, self.app.engine.danger_level, self._apply, self._failed)
+            run_bg(self.app, self.app.engine.danger_level, self._apply, lambda _e: self._apply(FAILED))
 
     def _tick(self):
         self._timer = None
+        self._again = False
         self.refresh()
-
-    def _failed(self, _exc):
-        self._apply({"level": "unknown", "level_he": danger_meter.LEVEL_HE["unknown"], "up": [], "down": [],
-                     "notes": ["הבדיקה נכשלה. ננסה שוב בעוד כמה שניות."]})
 
     def _apply(self, r):
         self._busy = False
-        if r is None or not self.on or not self.card.winfo_exists():
+        if not self.button.winfo_exists():
             return
-        self.shown = r["level"]
-        self.level.configure(text=r["level_he"], fg=colors(r["level"]))
-        self.why.configure(text="\n".join([f"▲ {x}" for x in r["up"]] + [f"▼ {x}" for x in r["down"]]))
-        self.note.configure(text="\n".join(r["notes"]))
-        self._draw()
+        if self._again:
+            self._again = False
+            self.refresh()
+            return
+        if r is None or not self.on:
+            return
+        changed = r != self.result
+        self.result = r
+        if changed:
+            self._paint()
+            self._fill()
 
-    def _draw(self):
-        w, h, gap = self.bar.winfo_width(), T.px(10), T.px(4)
-        seg = (w - 2 * gap) / 3
-        self.bar.delete("all")
-        for i in range(3):                       # מימין לשמאל, כמו הטקסט
-            x1 = w - i * (seg + gap)
-            self.bar.create_rectangle(x1 - seg, 0, x1, h, outline="",
-                                      fill=colors(self.shown) if i < STEPS[self.shown] else T.CARD_BG_ALT)
+    # ---------- חלון: למה + דירוג ----------
+    def open(self):
+        if self.window is not None and self.window.winfo_exists():
+            self.window.lift()
+            return
+        w = self.window = tk.Toplevel(self.app.root)
+        w.title("LifeGuard | המקום שבו אני נמצא/ת")
+        w.configure(bg=T.BG)
+        w.bind("<Escape>", lambda e: w.destroy())
+        c, b = T.card(w)
+        c.pack(fill="both", expand=True, padx=14, pady=14)
+        self.title = T.label(b, "", 20, T.TEXT, bold=True, anchor="e")
+        self.title.pack(fill="x")
+        self.why = T.label(b, "", 11, T.TEXT_SECONDARY, anchor="e", wraplength=360)
+        self.why.pack(fill="x", pady=(4, 0))
+        self.note = T.label(b, "", 10, T.TEXT_MUTED, anchor="e", wraplength=360)
+        self.note.pack(fill="x", pady=(4, 0))
+        self.rate_box = tk.Frame(b, bg=T.CARD_BG)
+        T.label(self.rate_box, "מה המצב לדעתך?", 13, T.TEXT, bold=True, anchor="e").pack(fill="x", pady=(14, 6))
+        row = tk.Frame(self.rate_box, bg=T.CARD_BG)
+        row.pack(fill="x")
+        T.PillButton(row, text="בטוח כאן", command=lambda: self.rate(True), fill=T.GREEN_BG, fg=T.GREEN,
+                     size=12).pack(side="right")
+        T.PillButton(row, text="לא בטוח כאן", command=lambda: self.rate(False), fill=T.RED_BG, fg=T.RED,
+                     size=12).pack(side="right", padx=8)
+        hint = T.label(self.rate_box, "הדירוג תקף לשעה, כאן ובסביבה הקרובה. הוא לא שולח התראה: בסכנה לוחצים SOS.", 10,
+                       T.TEXT_MUTED, anchor="e", wraplength=340)
+        hint.pack(fill="x", pady=(8, 0))
+        foot = tk.Frame(b, bg=T.CARD_BG)
+        foot.pack(side="bottom", fill="x", pady=(10, 0))
+        self.switch = T.plain_button(foot, "", self.toggle, size=10)
+        self.switch.pack(side="left")
+        self.undo = T.plain_button(foot, "ביטול הדירוג", lambda: self.rate(None), size=10)
+        for x in (self.why, self.note, hint):
+            T.autowrap(x)
+        self._fill()
+        w.update_idletasks()
+        x, y = self.button.winfo_rootx(), self.button.winfo_rooty() + self.button.winfo_height()
+        w.geometry(f"400x460+{max(0, int(T.unpx(x)))}+{max(0, int(T.unpx(y)) + 6)}")      # geometry מוגדל לפי המסך
+        w.transient(self.app.root)
+        w.focus_set()
+
+    def _fill(self):
+        if self.window is None or not self.window.winfo_exists():
+            return
+        r = self.result if self.on else None
+        text = r["level_he"] if r else "בודק..." if self.on else "האינדיקטור כבוי"
+        self.title.configure(text=text, fg=colors(r["level"] if r else None)[0])
+        self.why.configure(text="\n".join([f"▲ {x}" for x in r["up"]] + [f"▼ {x}" for x in r["down"]]) if r else "")
+        self.note.configure(text="\n".join(r["notes"]) if r else "")
+        self.switch.configure(text="כיבוי האינדיקטור" if self.on else "הפעלת האינדיקטור")
+        if self.on:
+            self.rate_box.pack(fill="x")
+        else:
+            self.rate_box.pack_forget()
+        if r and r.get("rated") is not None:
+            self.undo.pack(side="right")
+        else:
+            self.undo.pack_forget()
+
+    def rate(self, safe):
+        self.app.engine.rate_danger(safe)
+        self.refresh()
+
+    def toggle(self):
+        self.on = not self.on
+        self.result = None
+        danger_meter.set_enabled(self.app.username, self.on)
+        self._paint()
+        self._fill()
+        self.refresh()

@@ -1,11 +1,13 @@
 # -*- coding: utf-8 -*-
 """
-danger_meter.py - רמת הסכנה סביב המשתמש/ת עכשיו, לתצוגה במסך הבית.
+danger_meter.py - רמת הסכנה סביב המשתמש/ת עכשיו, לאינדיקטור הקטן במסך הבית ("נראה בטוח" / "לא בטוח").
 
-שלושה מקורות:
+מקורות:
 - **המקום**: פשיעה באזור ביחס לחציון העיר (area_risk), לילה ורחוב בלי תאורה (context_risk). מעלים.
 - **מקום בטוח קרוב**: תחנת משטרה, תחנת כיבוי או בית חולים עם מיון (הרשימה המובנית, בלי אינטרנט). מוריד.
 - **צלילי סכנה** שמודלי הקול זיהו ב-10 הדקות האחרונות (hazard_monitor). מעלים.
+- **הדירוג של המשתמש/ת** ("בטוח כאן" / "לא בטוח כאן"): גובר על המקום, לשעה ועד 200 מ' משם. נשמר בזיכרון בלבד.
+  "בטוח" מאפס את המקום ואת הצלילים שלפני הדירוג; צליל סכנה חדש אחריו נספר כרגיל.
 
 כללים:
 - **עוצמת קול היא לא קלט.** אין כאן מד רעש ואין RMS: רק סוג הצליל שהמודל זיהה. דיבור חזק לא מעלה את הרמה.
@@ -32,17 +34,20 @@ REPEAT_MIN_GAP_S = 2.0        # אותו צליל שנחתך לשני מקטעי
 VOICE_KINDS = ("distress_voice", "scream", "danger_sound")
 SOUND_POINTS = {"high": 3, "medium": 2, "low": 1}
 
+RATING_S = 3600               # דירוג תקף שעה, ובאותו מקום
+RATING_M = 200
+
 LEVEL_MEDIUM = 2
 LEVEL_HIGH = 3
-LEVEL_HE = {"low": "נמוכה", "medium": "בינונית", "high": "גבוהה", "unknown": "לא ידועה"}
+LEVEL_HE = {"low": "נראה בטוח", "medium": "לא בטוח", "high": "לא בטוח", "unknown": "לא ידוע"}
 SOUND_HE = {"distress_voice": "קול מצוקה", "scream": "צרחה", "danger_sound": "צרחה או מכה"}
 
 
 def enabled(username):
-    """מצב שמפעילים בלחיצה במסך הבית (כבוי כברירת מחדל: הוא משתמש במיקום באופן קבוע)."""
+    """פעיל כברירת מחדל (בקשת בעל המוצר); אפשר לכבות בחלון האינדיקטור."""
     try:
         import incident_store
-        return incident_store.get_setting(username, _KEY, None) == "on"
+        return incident_store.get_setting(username, _KEY, None) != "off"
     except Exception:  # noqa: BLE001
         return False
 
@@ -87,7 +92,18 @@ def sound_points(sounds, now):
     return best, top
 
 
-def assess(location, sounds=(), now=None, listening=False, places=None):
+def rating_applies(rating, location, now):
+    """דירוג = {"safe", "ts", "lat", "lon"}; בלי מיקום (באחד מהצדדים) - לפי הזמן בלבד."""
+    if not rating or not 0 <= now - rating["ts"] <= RATING_S:
+        return False
+    if rating.get("lat") is None or not area_risk.usable_location(location, now):
+        return True
+    import map_module
+    return map_module._haversine_m(rating["lat"], rating["lon"], float(location["lat"]),
+                                   float(location["lon"])) <= RATING_M
+
+
+def assess(location, sounds=(), now=None, listening=False, places=None, rating=None):
     """-> {"level", "level_he", "score", "up": [...], "down": [...], "notes": [...]}. טקסטים בעברית לתצוגה."""
     import context_risk
     now = time.time() if now is None else now
@@ -113,6 +129,13 @@ def assess(location, sounds=(), now=None, listening=False, places=None):
             notes.append("אין נתוני פשיעה לאזור הזה. זה לא אומר שהוא בטוח.")
     else:
         notes.append("אין כרגע מיקום מדויק, ולכן אי אפשר לדעת את רמת האזור.")
+    rated = rating["safe"] if rating_applies(rating, location, now) else None
+    if rated:
+        place = 0
+        sounds = [s for s in sounds if s["ts"] > rating["ts"]]
+        down.append("דירגת: בטוח כאן")
+    elif rated is False:
+        up.append("דירגת: לא בטוח כאן")
     pts, top = sound_points(sounds, now)
     if top:
         mins = int((now - top["ts"]) // 60)
@@ -120,8 +143,9 @@ def assess(location, sounds=(), now=None, listening=False, places=None):
         up.append(f"נשמע צליל סכנה: {name} ({'עכשיו' if mins < 1 else 'לפני דקה' if mins == 1 else f'לפני {mins} דקות'})")
     if not listening:
         notes.append("המיקרופון לא מאזין כרגע, ולכן צלילים לא נכללים.")
-    score = place + pts
+    score = max(place + pts, LEVEL_HIGH if rated is False else 0)
     level = "high" if score >= LEVEL_HIGH else "medium" if score >= LEVEL_MEDIUM else "low"
-    if level == "low" and not (area["known"] or safe):
+    if level == "low" and not (area["known"] or safe or rated):
         level = "unknown"
-    return {"level": level, "level_he": LEVEL_HE[level], "score": score, "up": up, "down": down, "notes": notes}
+    return {"level": level, "level_he": LEVEL_HE[level], "score": score, "up": up, "down": down, "notes": notes,
+            "rated": rated}

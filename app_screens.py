@@ -93,6 +93,8 @@ class HomeScreen(tk.Frame):
         outer.pack(fill="both", expand=True)
         head = tk.Frame(body, bg=T.BG)
         head.pack(fill="x", padx=26, pady=(18, 2))
+        import danger_meter_ui
+        self.danger_meter = danger_meter_ui.DangerIndicator(head, app)     # קטן, בצד שמאל של הכותרת
         T.label(head, f"שלום, {app.display_name}", 24, T.TEXT, bold=True, anchor="e").pack(fill="x")
         T.label(head, _today_he(), 11, T.TEXT_MUTED, anchor="e").pack(fill="x")
         cols = tk.Frame(body, bg=T.BG)
@@ -105,8 +107,6 @@ class HomeScreen(tk.Frame):
         cols.grid_columnconfigure(0, weight=9, uniform="home")
         self._build_status(right)
         self._build_sos(right)
-        import danger_meter_ui
-        self.danger_meter = danger_meter_ui.DangerMeterCard(right, app)
         self._build_shortcuts(left)
         self._build_tools(left)
         import features_ui

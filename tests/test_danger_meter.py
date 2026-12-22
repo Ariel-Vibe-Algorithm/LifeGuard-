@@ -88,16 +88,60 @@ def test_engine_freezes_the_display_in_silent_tracking():
     assert engine.LifeGuardEngine.danger_level(e) is None
 
 
-def test_card_shows_the_level_only_after_it_is_turned_on(shared_root):
+def rate(safe, ago=60, **kw):
+    return dict({"safe": safe, "ts": NOW - ago, "lat": LOC["lat"], "lon": LOC["lon"]}, **kw)
+
+
+def rated(rating, sounds=(), loc=LOC, known=True):
+    a = {"known": known, "ratio": 2.4, "level": "high" if known else "unknown", "sensitivity": 0}
+    c = {"score": 1, "phase": "night", "lighting": "unknown"}
+    with mock.patch.object(area_risk, "lookup", return_value=a), mock.patch.object(context_risk, "assess", return_value=c):
+        return D.assess(loc, sounds, now=NOW, listening=True, places=[], rating=rating)
+
+
+def test_the_users_rating_wins_over_the_place():
+    assert rated(None)["level"] == "high"
+    assert rated(rate(True))["level"] == "low" and rated(rate(True))["rated"] is True
+    assert rated(rate(True), known=False)["level"] == "low"
+    assert run(places=[POLICE])["level"] == "low"
+    assert rated(rate(False), known=False)["level"] == "high"
+
+
+def test_a_safe_rating_clears_earlier_sounds_but_never_a_new_one():
+    assert rated(rate(True, ago=60), [snd("gunshot", "high", ago=90)])["level"] == "low"
+    assert rated(rate(True, ago=60), [snd("gunshot", "high", ago=5)])["level"] == "high"
+
+
+def test_a_rating_ends_after_an_hour_or_when_moving_away():
+    assert rated(rate(True, ago=3700))["rated"] is None
+    assert rated(rate(True, lat=LOC["lat"] + 0.01))["rated"] is None
+    assert rated(rate(True, lat=None, lon=None))["rated"] is True
+
+
+def test_engine_keeps_the_rating_in_memory_only():
+    import engine
+    e = types.SimpleNamespace(_meter_loc={"loc": dict(LOC, timestamp=None)}, _meter_rating=None)
+    engine.LifeGuardEngine.rate_danger(e, False)
+    assert e._meter_rating["safe"] is False and e._meter_rating["lat"] == LOC["lat"]
+    engine.LifeGuardEngine.rate_danger(e, None)
+    assert e._meter_rating is None
+
+
+def test_indicator_shows_opens_and_rates(shared_root):
     import danger_meter_ui
-    app = types.SimpleNamespace(username="meter-card", engine=mock.Mock(), _post=lambda f, *a: f(*a))
-    with mock.patch.object(D, "enabled", return_value=False), mock.patch.object(D, "set_enabled") as saved:
-        card = danger_meter_ui.DangerMeterCard(shared_root, app)
-        card._apply({"level": "high", "level_he": "גבוהה", "up": ["לילה"], "down": [], "notes": []})
-        assert card.level.cget("text") != "גבוהה"
-        card.toggle()
-        saved.assert_called_once_with("meter-card", True)
-        card._apply({"level": "high", "level_he": "גבוהה", "up": ["לילה"], "down": [], "notes": []})
-        assert card.level.cget("text") == "גבוהה" and "לילה" in card.why.cget("text")
-        card.toggle()
-    card.card.destroy()
+    app = types.SimpleNamespace(username="meter-ui", root=shared_root, engine=mock.Mock(), _post=lambda f, *a: f(*a))
+    res = {"level": "high", "level_he": D.LEVEL_HE["high"], "up": ["לילה"], "down": [], "notes": [], "rated": False}
+    with mock.patch.object(D, "enabled", return_value=True), mock.patch.object(D, "set_enabled") as saved:
+        ind = danger_meter_ui.DangerIndicator(shared_root, app)
+        ind._apply(res)
+        assert "לא בטוח" in ind.button.cget("text")
+        ind.open()
+        assert "לילה" in ind.why.cget("text") and ind.undo.winfo_manager()
+        ind.rate(True)
+        app.engine.rate_danger.assert_called_once_with(True)
+        ind.toggle()
+        saved.assert_called_once_with("meter-ui", False)
+        ind._apply(res)                                    # a late result doesn't bring it back
+        assert "כבוי" in ind.button.cget("text") and not ind.rate_box.winfo_manager()
+    ind.window.destroy()
+    ind.button.destroy()
