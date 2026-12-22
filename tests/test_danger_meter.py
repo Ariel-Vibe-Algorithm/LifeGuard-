@@ -44,12 +44,38 @@ def test_far_or_non_er_places_do_not_count():
     assert D.nearest_safe_place(LOC, [dict(POLICE, type="hospital", name="מרפאת שיניים", emergency="no")]) is None
 
 
-def test_unknown_is_never_low():
-    r = run(known=False)
-    assert r["level"] == "unknown" and "לא אומר שהוא בטוח" in r["notes"][0]
-    for loc in (None, dict(LOC, is_precise=False, source="ip"), dict(LOC, timestamp=NOW - 3600)):
-        assert D.assess(loc, now=NOW, places=[POLICE])["level"] == "unknown"
-    assert D.assess(None, [snd("gunshot", "high")], now=NOW)["level"] == "high"
+def test_without_crime_data_only_the_sound_decides():
+    far = dict(LOC, is_precise=False, source="ip")
+    for kw in ({"known": False}, {"known": False, "night": True}, {"loc": None}, {"loc": far},
+               {"loc": dict(LOC, timestamp=NOW - 3600)}):
+        quiet = run(**kw)
+        assert quiet["level"] == "low" and quiet["level_he"] == "לא נשמעה סכנה"          # not "looks safe"
+        assert run(sounds=[snd("danger_sound")], **kw)["level_he"] == "לא בטוח"
+        assert run(sounds=[snd("gunshot", "high")], **kw)["level"] == "high"
+    assert run()["level_he"] == "נראה בטוח"
+
+
+def test_never_says_unknown_and_never_green_when_nothing_is_checked():
+    r = run(known=False, listening=False)
+    assert r["level"] == "off" and r["level_he"] == "ההאזנה כבויה"
+    assert run(listening=False)["level"] == "low"                                      # crime data is still there
+    assert not any("לא ידוע" in t for t in list(D.LEVEL_HE.values()) + [D.LEVEL_HE_SOUND_ONLY])
+
+
+def test_engine_asks_again_soon_while_there_is_no_location_yet():
+    import engine
+    e = types.SimpleNamespace(state=engine.State.IDLE, _meter_loc={"checked": 0.0, "loc": None}, _meter_rating=None,
+                              _voice_listener=None, hazard_monitor=mock.Mock(recent_sounds=lambda: []),
+                              DANGER_METER_LOCATION_S=30)
+    with mock.patch.object(engine.location_module, "get_location", return_value={"available": False}) as get, \
+         mock.patch.object(engine.time, "time", side_effect=lambda: clock[0]):
+        for clock in ([1000.0], [1002.0], [1005.0]):
+            engine.LifeGuardEngine.danger_level(e)
+        assert get.call_count == 2
+        get.return_value = dict(LOC, timestamp=1010.0)
+        for clock in ([1010.0], [1016.0], [1041.0]):
+            engine.LifeGuardEngine.danger_level(e)
+        assert get.call_count == 4
 
 
 def test_one_voice_like_sound_is_weak_and_a_repeat_counts_in_full():

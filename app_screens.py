@@ -93,8 +93,6 @@ class HomeScreen(tk.Frame):
         outer.pack(fill="both", expand=True)
         head = tk.Frame(body, bg=T.BG)
         head.pack(fill="x", padx=26, pady=(18, 2))
-        import danger_meter_ui
-        self.danger_meter = danger_meter_ui.DangerIndicator(head, app)     # קטן, בצד שמאל של הכותרת
         T.label(head, f"שלום, {app.display_name}", 24, T.TEXT, bold=True, anchor="e").pack(fill="x")
         T.label(head, _today_he(), 11, T.TEXT_MUTED, anchor="e").pack(fill="x")
         cols = tk.Frame(body, bg=T.BG)
@@ -138,6 +136,8 @@ class HomeScreen(tk.Frame):
         self.app.recording_label.pack(side="left")
         self.app.status_label = T.label(b, "● ממתין", 22, T.GREEN, bold=True, anchor="e")
         self.app.status_label.pack(fill="x", pady=(6, 2))
+        import danger_meter_ui
+        self.danger_meter = danger_meter_ui.DangerIndicator(b, self.app)
         self.app.reach_label = T.label(b, "מתחבר לשרת LifeGuard...", 12, T.TEXT_SECONDARY, anchor="e",
                                        wraplength=440)
         self.app.reach_label.pack(fill="x")

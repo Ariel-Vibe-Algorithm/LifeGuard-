@@ -1500,7 +1500,8 @@ class LifeGuardEngine:
         if self.state == State.SILENT_TRACKING:
             return None
         c, now = self._meter_loc, time.time()
-        if now - c["checked"] >= self.DANGER_METER_LOCATION_S:
+        found = bool((c["loc"] or {}).get("available"))          # שירות המיקום עונה רק אחרי כמה שניות
+        if now - c["checked"] >= (self.DANGER_METER_LOCATION_S if found else 4):
             c["checked"] = now
             c["loc"] = location_module.get_location(allow_ip_fallback=False)
         return danger_meter.assess(c["loc"], self.hazard_monitor.recent_sounds(), now=now,

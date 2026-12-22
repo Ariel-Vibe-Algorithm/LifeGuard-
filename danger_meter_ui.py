@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-danger_meter_ui.py - אינדיקטור קטן בראש מסך הבית: "נראה בטוח" / "לא בטוח" / "לא ידוע".
+danger_meter_ui.py - אינדיקטור קטן במסך הבית, מתחת ל"מצב הבטיחות שלך": "נראה בטוח" / "לא נשמעה סכנה" / "לא בטוח".
 לחיצה פותחת חלון קטן: למה, ודירוג של המשתמש/ת. הלוגיקה והכללים: danger_meter.py.
 """
 import tkinter as tk
@@ -10,8 +10,8 @@ import ui_theme as T
 from app_screens import run_bg
 
 REFRESH_MS = 5000
-ICON = {"low": "✓", "medium": "!", "high": "!", "unknown": "?"}
-FAILED = {"level": "unknown", "level_he": danger_meter.LEVEL_HE["unknown"], "up": [], "down": [], "rated": None,
+ICON = {"low": "✓", "medium": "!", "high": "!", "off": "🎙️"}
+FAILED = {"level": "off", "level_he": "הבדיקה נכשלה", "up": [], "down": [], "rated": None,
           "notes": ["הבדיקה נכשלה. ננסה שוב בעוד כמה שניות."]}
 
 
@@ -32,16 +32,18 @@ class DangerIndicator:
         self.on = danger_meter.enabled(app.username)
         self.button = T.PillButton(parent, text="", command=self.open, fill=T.CARD_BG_ALT, fg=T.TEXT_MUTED, size=12,
                                    padx=14, pady=6)
-        self.button.pack(side="left", anchor="n", pady=(6, 0))
+        self.button.pack(fill="x", pady=(4, 6))
         self._paint()
 
     def _paint(self):
         if not self.on:
-            text, (fg, bg) = "אינדיקטור כבוי", colors(None)
+            text, (fg, bg) = "המקום שלך: האינדיקטור כבוי", colors(None)
         elif self.result is None:
-            text, (fg, bg) = "בודק...", colors(None)
+            text, (fg, bg) = "המקום שלך: בודק...", colors(None)
         else:
-            text, (fg, bg) = f"{ICON[self.result['level']]}  {self.result['level_he']}", colors(self.result["level"])
+            r = self.result
+            text = f"{ICON[r['level']]}  המקום שלך: {r['level_he']} · {'דירגת' if r['rated'] is not None else 'לדירוג'} ‹"
+            fg, bg = colors(r["level"])
         self.button.configure(text=text, fg=fg, bg=bg)
 
     # ---------- רענון ----------
