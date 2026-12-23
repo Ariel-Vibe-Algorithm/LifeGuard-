@@ -126,6 +126,10 @@ class ApiClient(
         return IncidentView.parse(call("POST", "incidents", b))
     }
 
+    /** מזהה האירוע שנפתח מה-SOS הזה. 404 = ה-SOS לא הגיע לשרת (ולא נפתח כלום). */
+    fun incidentIdByClient(clientId: String): String =
+        call("GET", "incidents/by-client/${seg(clientId)}").str("id") ?: throw ApiException(404, "not_found", "")
+
     /** בעלים: מאשר/ת שאירוע "unconfirmed" הוא חירום -> confirmed_by_user + מתנדבים. */
     fun confirmIncident(incidentId: String): IncidentView =
         IncidentView.parse(call("POST", "incidents/${seg(incidentId)}/confirm"))

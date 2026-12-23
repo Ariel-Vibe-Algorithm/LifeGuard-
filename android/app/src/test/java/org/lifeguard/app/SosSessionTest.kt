@@ -21,7 +21,9 @@ import org.junit.Before
 import org.junit.Test
 import org.lifeguard.app.alert.AlarmPlayer
 import org.lifeguard.app.api.ApiException
+import org.lifeguard.app.core.NoSignalPolicy
 import org.lifeguard.app.core.PendingSos
+import org.lifeguard.app.core.SmsState
 import org.lifeguard.app.service.IncidentManager
 import org.lifeguard.app.service.SmsGateway
 import org.lifeguard.app.service.SmsSender
@@ -186,6 +188,159 @@ class SosSessionTest {
         }
     }
 
+    // ---------------------------------------------------------------- an old SOS after login: ask first
+    /** An SOS queued [minutesAgo], one failed send, then the login is lost and the same account logs in again. */
+    private fun oldSosAfterLogin(minutesAgo: Int, reachedServer: String? = null, mode: String = "loud") {
+        store.localSiren = false
+        store.pendingSos = PendingSos("sos-1", mode, LG.nowSec() - minutesAgo * 60, null, attempts = 1)
+        if (reachedServer != null) fake.incidents["sos-1"] = reachedServer
+        loseSession()
+        smsResult(SmsState.SENT, secondsAgo = 60)
+        store.beginSession("token-dana-2", "dana", "Dana")
+    }
+
+    @Test fun a_recent_sos_is_sent_after_login_without_asking() {
+        oldSosAfterLogin(29)
+        assertNull(IncidentManager.heldSos)
+        assertTrue(IncidentManager.isActive)
+        IncidentManager.processOutbox(app)
+        assertEquals(mapOf("sos-1" to "active"), fake.statuses())
+    }
+
+    @Test fun an_old_sos_waits_for_an_answer_and_blocks_nothing() {
+        oldSosAfterLogin(31)
+        val smsBefore = sms.sent.size
+        assertEquals("sos-1", IncidentManager.heldSos?.clientId)
+        assertFalse("not an active emergency: no recording, a new SOS isn't blocked", IncidentManager.isActive)
+        IncidentManager.networkUp = { false }
+        repeat(3) { IncidentManager.processOutbox(app) }
+        assertTrue(fake.statuses().isEmpty())
+        assertEquals(smsBefore, sms.sent.size)
+    }
+
+    @Test fun an_old_sos_without_a_lost_login_is_still_sent_by_itself() {
+        store.pendingSos = PendingSos("sos-1", "loud", LG.nowSec() - 5 * 3600, null, attempts = 40)
+        IncidentManager.processOutbox(app)
+        assertEquals(mapOf("sos-1" to "active"), fake.statuses())
+    }
+
+    @Test fun yes_sends_the_old_sos_now() {
+        oldSosAfterLogin(300)
+        IncidentManager.startSos(app, "loud", source = "late_confirm")
+        assertTrue(IncidentManager.isActive)
+        IncidentManager.processOutbox(app)
+        assertEquals(mapOf("sos-1" to "active"), fake.statuses())
+        assertEquals("inc-sos-1", store.activeIncidentId)
+        assertTrue("the first SMS is remembered, so 'I'm safe' reaches the contacts too", store.sosSmsSent)
+    }
+
+    @Test fun yes_opens_a_new_incident_when_the_old_one_was_already_closed() {
+        oldSosAfterLogin(300, reachedServer = "resolved")
+        IncidentManager.startSos(app, "loud", source = "late_confirm")
+        repeat(2) { IncidentManager.processOutbox(app) }
+        assertEquals(2, fake.statuses().size)
+        val opened = fake.statuses().filterValues { it == "active" }.keys.single()
+        assertEquals("inc-$opened", store.activeIncidentId)
+        assertNull(store.pendingSos)
+    }
+
+    @Test fun yes_joins_the_old_incident_when_it_is_still_open_and_silent_stays_silent() {
+        oldSosAfterLogin(300, reachedServer = "active")
+        IncidentManager.startSos(app, "silent", source = "shake")
+        IncidentManager.processOutbox(app)
+        assertEquals(mapOf("sos-1" to "active"), fake.statuses())
+        assertEquals("silent", IncidentManager.activeMode)
+    }
+
+    @Test fun no_never_rings_the_contacts_and_closes_only_what_was_opened() {
+        for (reached in listOf(null, "active")) {
+            fake.incidents.clear(); fake.creates = 0
+            oldSosAfterLogin(300, reachedServer = reached)
+            IncidentManager.resolve(app)
+            IncidentManager.processPendingResolve()
+            assertEquals(0, fake.creates)
+            assertEquals(if (reached == null) emptyMap() else mapOf("sos-1" to "resolved"), fake.statuses())
+            assertNull(store.pendingSos)
+            assertNull(store.pendingResolveId)
+        }
+        assertTrue(sms.sent.last(), "Dana is safe now" in sms.sent.last())
+    }
+
+    // ---------------------------------------------------------------- the SMS after a lost login
+    @Test fun a_failed_sms_is_sent_again_every_minute_without_a_login() {
+        queueSos()
+        loseSession()
+        assertEquals(1, sms.sent.size)
+        smsResult(SmsState.FAILED, secondsAgo = 10)
+        assertTrue(IncidentManager.retrySmsWithoutLogin(app))
+        assertEquals("a minute hasn't passed", 1, sms.sent.size)
+        smsResult(SmsState.FAILED, secondsAgo = 61, attempts = 7)       // more than the 5 tries of an ordinary SOS
+        assertTrue(IncidentManager.retrySmsWithoutLogin(app))
+        assertEquals(2, sms.sent.size)
+        assertTrue("the name is still known: " + sms.sent[1], "Dana needs help" in sms.sent[1])
+        assertTrue("waiting for the result", IncidentManager.retrySmsWithoutLogin(app))
+        smsResult(SmsState.SENT, secondsAgo = 1)
+        assertFalse("sent: the service can stop", IncidentManager.retrySmsWithoutLogin(app))
+        assertEquals(2, sms.sent.size)
+    }
+
+    @Test fun the_sms_retries_end() {
+        queueSos()
+        loseSession()
+        smsResult(SmsState.FAILED, secondsAgo = 61, attempts = NoSignalPolicy.SMS_MAX_ATTEMPTS_NO_LOGIN)
+        assertFalse("out of tries", IncidentManager.retrySmsWithoutLogin(app))
+        smsResult(SmsState.FAILED, secondsAgo = 3600, attempts = 1)
+        assertFalse("the phone was off for an hour: no late SMS", IncidentManager.retrySmsWithoutLogin(app))
+        smsResult(SmsState.SENDING, secondsAgo = 300)
+        assertFalse("no result ever came", IncidentManager.retrySmsWithoutLogin(app))
+        store.pendingSos = null
+        assertFalse("nothing queued", IncidentManager.retrySmsWithoutLogin(app))
+        assertEquals(1, sms.sent.size)
+    }
+
+    private fun smsResult(state: SmsState, secondsAgo: Int, attempts: Int = 1) {
+        store.pendingSos = store.pendingSos!!.copy(smsState = state, smsAttempts = attempts, lastSmsAt = LG.nowSec() - secondsAgo)
+    }
+
+    // ---------------------------------------------------------------- an incident that is already on the server
+    @Test fun an_active_incident_can_be_closed_after_login() {
+        queueSos()
+        IncidentManager.processOutbox(app)
+        fake.unauthorized = true
+        loseSession(); loseSession()
+        fake.unauthorized = false
+        store.beginSession("token-dana-2", "dana", "Dana")
+        assertEquals("inc-sos-1", store.activeIncidentId)
+        assertEquals("loud", IncidentManager.activeMode)
+        IncidentManager.verifyActive()
+        assertTrue(IncidentManager.isActive)
+        IncidentManager.resolve(app)
+        IncidentManager.processPendingResolve()
+        assertEquals(mapOf("sos-1" to "resolved"), fake.statuses())
+    }
+
+    @Test fun an_active_incident_that_was_closed_meanwhile_is_dropped_after_login() {
+        queueSos()
+        IncidentManager.processOutbox(app)
+        loseSession()
+        fake.incidents["sos-1"] = "resolved"
+        store.beginSession("token-dana-2", "dana", "Dana")
+        IncidentManager.verifyActive()
+        assertFalse(IncidentManager.isActive)
+    }
+
+    @Test fun an_active_incident_is_not_kept_for_another_account_or_an_ordinary_logout() {
+        queueSos()
+        IncidentManager.processOutbox(app)
+        loseSession()
+        store.beginSession("token-noa", "noa", "Noa")
+        assertNull(store.activeIncidentId)
+        store.activeIncidentId = "inc-noa"
+        store.clearSession()
+        assertNull(store.activeIncidentId)
+        assertEquals("", store.ownerName)
+    }
+
     private fun cancelInFlight(falseAlarm: Boolean) {
         fake.createArrived = CountDownLatch(1)
         fake.answerCreate = CountDownLatch(1)
@@ -202,6 +357,7 @@ class SosSessionTest {
     /** Like the real server: the same client_id returns the same incident. */
     private class FakeServer : Dispatcher() {
         val incidents: MutableMap<String, String> = Collections.synchronizedMap(LinkedHashMap())
+        @Volatile var creates = 0
         @Volatile var unauthorized = false
         @Volatile var dropCreateAnswer = false
         @Volatile var createArrived: CountDownLatch? = null
@@ -214,6 +370,7 @@ class SosSessionTest {
             val path = request.path.orEmpty().substringBefore('?')
             if (request.method == "POST" && path.endsWith("/incidents")) {
                 val cid = JSONObject(request.body.readUtf8()).getString("client_id")
+                creates++
                 incidents.putIfAbsent(cid, "active")
                 createArrived?.countDown()
                 answerCreate?.await(10, TimeUnit.SECONDS)
@@ -224,6 +381,10 @@ class SosSessionTest {
                 val cid = path.substringAfterLast("/inc-")
                 incidents[cid] = JSONObject(request.body.readUtf8()).getString("status")
                 return incident(cid)
+            }
+            if (request.method == "GET") {
+                val cid = path.substringAfterLast(if ("/by-client/" in path) "/by-client/" else "/inc-")
+                if (cid in incidents) return incident(cid)
             }
             return json(404, JSONObject().put("error", "not_found").put("message", path))
         }
@@ -248,6 +409,8 @@ class SosSessionTest {
         override fun getNoBackupFilesDir(): File = dir
         override fun getFilesDir(): File = dir
         override fun getPackageName() = "org.lifeguard.app"
+        /** No permissions, so a new SOS doesn't wait for GPS. */
+        override fun checkPermission(p: String, pid: Int, uid: Int) = android.content.pm.PackageManager.PERMISSION_DENIED
         override fun getSharedPreferences(name: String?, mode: Int) = prefs.getOrPut(name.orEmpty()) { MemoryPrefs() }
         override fun getSystemService(name: String): Any? =
             if (name == Context.NOTIFICATION_SERVICE) bare(NotificationManager::class.java) else null

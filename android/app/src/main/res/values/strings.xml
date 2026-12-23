@@ -6,6 +6,7 @@
     <string name="service_connected">LifeGuard מחובר</string>
     <string name="service_connected_text">מוכן לקבל התראות חירום מאנשי הקשר שלך</string>
     <string name="service_offline_text">אין חיבור לשרת - מנסה שוב…</string>
+    <string name="service_login_needed">ההתחברות פגה - פתח/י את האפליקציה והתחבר/י מחדש</string>
     <string name="service_sos_active">קריאת חירום פעילה - המיקום נשלח</string>
 
     <!-- ערוצי התראות -->
@@ -44,6 +45,13 @@
     <string name="sms_sent">נשלח גם SMS ישיר לאנשי הקשר</string>
     <string name="sms_sending">שולח SMS ישיר לאנשי הקשר…</string>
     <string name="sms_failed">שליחת SMS נכשלה - מנסה שוב</string>
+    <!-- SOS ישן שנשאר מהתחברות שאבדה: שואלים לפני ששולחים. שקט = ניסוח שגרתי -->
+    <string name="held_sos_loud">קריאת SOS מ-%1$s לא נשלחה לשרת, כי ההתחברות פגה.\nלשלוח אותה עכשיו לאנשי הקשר?</string>
+    <string name="held_sos_loud_yes">כן, צריך/ה עזרה עכשיו</string>
+    <string name="held_sos_loud_no">לא, אני בטוח/ה</string>
+    <string name="held_sos_silent">הבקשה מ-%1$s לא הושלמה. לשלוח אותה עכשיו?</string>
+    <string name="held_sos_silent_yes">שליחה</string>
+    <string name="held_sos_silent_no">לא צריך</string>
     <string name="im_safe">אני בטוח/ה</string>
     <string name="finish">סיום</string>
     <string name="open_chat">צ\'אט</string>

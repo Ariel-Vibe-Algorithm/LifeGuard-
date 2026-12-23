@@ -13,9 +13,11 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -58,6 +60,10 @@ class LifeGuardService : Service() {
     private var micForeground = false
     private var micBlockedReason: String? = null
     @Volatile private var started = false
+    /** הלולאות של ההתחברות הנוכחית */
+    private var loops: Job? = null
+    /** אין התחברות ויש SOS: השירות נשאר חי רק בשביל ה-SMS */
+    private var smsOnly: Job? = null
     private var lastPresence = 0.0
     private var lastStatusText: String? = null
 
@@ -82,13 +88,17 @@ class LifeGuardService : Service() {
         // לשירות לקבל את סוג ה-microphone. ננסה מיד (בלי להמתין לניסיון החוזר).
         hazardRetryAt = 0L
         startInForeground(keepMic = (micForeground && (audio.isRecording || hazard.isRunning)) || hazardWanted())
-        if (!LG.store.isLoggedIn) { IncidentManager.onSessionLost(this); stopSelf(); return START_NOT_STICKY }
         if (intent?.action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
-        if (!started) {
-            started = true
-            scope.launch { pollLoop() }
-            scope.launch { tickLoop() }
-            scope.launch { IncidentManager.verifyActive(); EscortManager.sync() }
+        if (!LG.store.isLoggedIn) { runWithoutLogin(); return if (LG.store.pendingSos != null) START_STICKY else START_NOT_STICKY }
+        synchronized(this) {
+            if (!started) {
+                started = true
+                loops = scope.launch {
+                    launch { pollLoop() }
+                    launch { tickLoop() }
+                    launch { IncidentManager.verifyActive(); EscortManager.sync() }
+                }
+            }
         }
         applySensors()
         if (intent?.action == ACTION_WAKE) wakeNow(intent.getLongExtra(EXTRA_WAKELOCK_MS, 0L))
@@ -259,8 +269,8 @@ class LifeGuardService : Service() {
     // ------------------------------------------------------------ long-poll
     private suspend fun pollLoop() {
         var backoff = 1L
-        while (scope.isActive) {
-            if (!LG.store.isLoggedIn) { IncidentManager.onSessionLost(this); stopSelf(); return }
+        while (currentCoroutineContext().isActive) {
+            if (!LG.store.isLoggedIn) { runWithoutLogin(); return }
             try {
                 val api = LG.api()
                 // התקנה חדשה / התחברות: לא "משחזרים" היסטוריה - רק מה שעוד לא התקבל באף מכשיר
@@ -272,6 +282,8 @@ class LifeGuardService : Service() {
                 NotificationHandler.saveCursor()
                 backoff = 1
             } catch (e: ApiException) {
+                // הלולאה כבר בוטלה: ה-401 שייך להתחברות הקודמת, ואסור שימחק את החדשה
+                if (!currentCoroutineContext().isActive) return
                 if (e.isAuth) { onAuthLost(); return }
                 LG.connectivity.onFailure(LG.nowSec())
                 delay(backoff * 1000); backoff = minOf(backoff * 2, 30)
@@ -290,7 +302,7 @@ class LifeGuardService : Service() {
     // ------------------------------------------------------------ tick
     private suspend fun tickLoop() {
         var n = 0L
-        while (scope.isActive) {
+        while (currentCoroutineContext().isActive) {
             withTimeoutOrNull(1000) { kick.receive() }
             n++
             try {
@@ -318,6 +330,7 @@ class LifeGuardService : Service() {
                 }
                 maybePresence()
             } catch (e: ApiException) {
+                if (!currentCoroutineContext().isActive) return
                 if (e.isAuth) { onAuthLost(); return }
             } catch (_: IOException) {
             } catch (_: IllegalStateException) {
@@ -370,7 +383,32 @@ class LifeGuardService : Service() {
         FcmManager.onLogout()
         LG.store.clearSession(keepPendingSos = true)
         LG.emit(UiEvent.LoggedOut)
-        stopSelf()
+        runWithoutLogin()
+    }
+
+    /**
+     * אין התחברות. בלי SOS בתור (או כשה-SMS כבר יצא) השירות נעצר; אחרת הוא נשאר חי ומנסה את ה-SMS שוב פעם בדקה.
+     * מיקרופון וחיישנים נכבים; המיקום נשאר, כי הוא נכנס ל-SMS. התחברות מחדש (onStartCommand) מחזירה הכל.
+     */
+    private fun runWithoutLogin() {
+        synchronized(this) {
+            started = false
+            loops?.cancel()
+            if (smsOnly?.isActive == true) return
+            smsOnly = scope.launch {
+                IncidentManager.onSessionLost(this@LifeGuardService)
+                runCatching { audio.stop() }
+                runCatching { hazard.stop() }
+                fall.setEnabled(false)
+                lastStatusText = getString(R.string.service_login_needed)
+                while (IncidentManager.retrySmsWithoutLogin(this@LifeGuardService)) {
+                    Notifier.updateService(this@LifeGuardService, getString(R.string.service_login_needed))
+                    delay(5000)
+                }
+                if (!LG.store.isLoggedIn) stopSelf()
+            }
+        }
+        runCatching { LG.api().cancelPoll() }       // long-poll של ההתחברות הקודמת
     }
 
     companion object {

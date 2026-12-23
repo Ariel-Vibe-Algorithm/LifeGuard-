@@ -69,7 +69,7 @@ object LG {
         wellness = WellnessMonitor(
             clock = { System.currentTimeMillis() / 1000.0 },
             // לא שואלים "הכל בסדר?" כשכבר יש אירוע פעיל/ממתין (כולל מצוקה שקטה - שם אסור להציג כלום)
-            isBusy = { store.activeIncidentId != null || store.pendingSos != null },
+            isBusy = { IncidentManager.isActive },
             listener = object : WellnessMonitor.Listener {
                 override fun onAsk(reason: String, reasonText: String, deadline: Double) {
                     alarm.startBeep()
