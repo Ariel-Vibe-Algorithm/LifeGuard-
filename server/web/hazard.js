@@ -6,15 +6,27 @@
 // always says what is really happening. Audio is analysed in memory on the device (Web Worker) and dropped: nothing is
 // recorded, stored or sent. A detection NEVER starts SOS, contacts anyone or dials - it only offers, and every
 // significant action needs an explicit confirmation.
+//
+// The CLAP sound-danger model (clap_engine.js, ~80MB with its runtime) is downloaded for every user in the background,
+// once, after the app has loaded and is idle (product-owner decision 21.12.2026), so it is ready on the way without
+// costing a wait. It runs only while listening, only with "danger sound" turned on, and its popup (level "high") only
+// during "ליווי הביתה" unless the user chose otherwise. If it is missing or fails, everything else works as before.
 import {
   STRINGS, LABELS_EN, EXPLAIN_EN, FALSE_REASONS, REASONS_EN, MIN_SEVERITY_OPTIONS, MIN_SEVERITY_OPTIONS_EN, RESPONSES,
   WINDOW_S, cleanPrefs, MonitorCore, contactsMessage, fmt,
 } from './hazard_core.js';
+import { ORT_DIR, ORT_FILES, sha256hex as clapSha256 } from './clap_engine.js';
 
 export const MODEL_CACHE = 'lg-hazard-models-v1';          // also in sw.js (kept on activate, served offline)
 const M_YAMNET = '/app/models/yamnet.json';
 const M_BIN = '/app/models/yamnet.bin';
 const M_HEADS = '/app/models/hazard_heads.json';
+// CLAP sound-danger model: served by the server from the repo's models/ (lifeguard_server._clap_model); the runtime
+// (onnxruntime-web) from server/web/vendor/. Same origin only - nothing is loaded from any other host.
+const C_HEAD = '/app/models/clap_head.json';
+const C_BIN = '/app/models/clap_head.bin';
+const C_ONNX = '/app/models/clap_audio.onnx';
+const CLAP_RETRY_S = [120, 600, 1800, 3600, 6 * 3600];       // background download: silent retries, then every 6 h
 const LOG_DB = 'lg-hazard';
 const LOG_STORE = 'alerts';
 const LOG_MAX = 300;                                        // per user, newest kept
@@ -35,6 +47,12 @@ const LISTEN_HE = {
   error: 'ההאזנה לא פעילה',
 };
 
+// settings_ui.WALK_ONLY_BENEFITS ("from the computer" -> "from the device")
+const WALK_ONLY_BENEFITS = 'למה רק בדרך? ברחוב ובתחבורה ציבורית הזיהוי כמעט לא טועה (אפס התראות שווא ב-4.7 שעות של רעשי '
+  + 'רחוב, אוטובוס ותחנה), אבל בבית ובאירועים צחוק, ספורט וילדים מקפיצים בטעות כ-19 חלונות בשעה. '
+  + 'כך החלון קופץ רק כשאת/ה באמת בדרך, ולא מתרגלים להתעלם ממנו. '
+  + 'בכל מצב ההקלטות לא נשמרות ולא יוצאות מהמכשיר.';
+
 const UA = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
 const IS_IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && typeof navigator !== 'undefined' && navigator.maxTouchPoints > 1);
 const CAN_VIBRATE = !IS_IOS && typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
@@ -49,6 +67,9 @@ export function createHazard(ctx) {
     user: null, prefs: cleanPrefs({}), monitor: null, clockOffset: 0, modals: new Map(), seqRule: null,
     listen: { state: 'off', detail: '', windows: 0, skipped: 0, lastMs: 0, quality: null, progress: null },
     cap: null, worker: null, workerReady: null, busy: false, pending: null, reqId: 0, waits: new Map(),
+    // CLAP: state none (not on the device yet) / cached / loading / ready (in the worker) / error (could not load here)
+    clap: { state: 'none', error: null, version: null, loadMs: 0, lastMs: 0, downloading: false },
+    clapDl: { timer: null, running: null, tries: 0 },
   };
   const subs = new Set();
   const notify = () => { for (const f of [...subs]) { try { f(); } catch { /* a closed view */ } } };
@@ -351,7 +372,7 @@ export function createHazard(ctx) {
   // ---------------------------------------------------------------- monitor (detections -> alerts)
   function newMonitor() {
     S.monitor = new MonitorCore({
-      sequenceRule: S.seqRule, canShow: () => ctx.canShow(), prefsFn: () => S.prefs, clock: now,
+      sequenceRule: S.seqRule, canShow: () => ctx.canShow(), prefsFn: () => S.prefs, clock: now, walkingFn: walkingNow,
       record: (alert, shown, why) => { logRecord(alert, shown, why); },
       onAlert: (kind, alert) => showAlert(kind, alert),
     });
@@ -360,6 +381,7 @@ export function createHazard(ctx) {
   function onReport(rep) {
     S.listen.windows += 1;
     S.listen.quality = rep && rep.quality ? rep.quality.status : null;
+    if (rep && rep.clap_ms) S.clap.lastMs = rep.clap_ms;
     if (S.monitor && rep) S.monitor.process([rep], now());
     notify();
   }
@@ -430,6 +452,127 @@ export function createHazard(ctx) {
     return { man, bin, heads };
   }
 
+  // ---------------------------------------------------------------- CLAP sound-danger model (downloaded in the background)
+  /** The files, with the sha256 each must have: the head's own list (clap_head.json) + the vendored runtime. */
+  function clapFiles(head) {
+    return [
+      { key: 'bin', url: C_BIN, sha256: head.bin_sha256, type: 'application/octet-stream' },
+      { key: 'onnx', url: C_ONNX, sha256: head.onnx_sha256, type: 'application/octet-stream' },
+      ...ORT_FILES.map((f) => ({ key: f.name.endsWith('.wasm') ? 'wasm' : 'ort', url: ORT_DIR + f.name, sha256: f.sha256, type: f.type })),
+    ];
+  }
+
+  /** One file into MODEL_CACHE (skipped when the cached copy is this exact version). keep: also return its bytes. */
+  async function clapFile(cache, f, keep) {
+    const hit = cache && await cache.match(f.url);
+    if (hit && hit.headers.get('X-LG-Sha256') === f.sha256) {
+      if (!keep) return null;
+      const buf = await hit.arrayBuffer();
+      const hx = await clapSha256(buf);
+      if (hx == null || hx === f.sha256) return buf;
+      await cache.delete(f.url);                                 // damaged on disk: fetch it again below
+    }
+    const r = await fetch(f.url, { cache: 'no-store' });
+    if (!r.ok) throw new Error(`${f.url} -> ${r.status}`);
+    const buf = await r.arrayBuffer();
+    const hx = await clapSha256(buf);
+    if (hx != null && hx !== f.sha256) throw new Error(`${f.url}: sha256 mismatch`);
+    if (cache) {
+      try {
+        // a Response copies the bytes it is given (Fetch "extract a body"), so buf stays usable for the caller
+        await cache.put(f.url, new Response(buf, { headers: { 'Content-Type': f.type, 'X-LG-Sha256': f.sha256 } }));
+      } catch { /* storage full: works this time, retried later */ }
+    }
+    return keep ? buf : null;
+  }
+
+  /** Background: make sure every CLAP file is on the device. Silent; throws only to schedule a retry. */
+  async function clapDownload() {
+    if (S.clapDl.running) return S.clapDl.running;
+    S.clapDl.running = (async () => {
+      const cache = await modelCache();
+      if (!cache) return false;                                  // no Cache Storage: loaded from the network when used
+      S.clap.downloading = true;
+      notify();
+      try {
+        const head = await getJSON(cache, C_HEAD);
+        for (const f of clapFiles(head)) await clapFile(cache, f, false);
+        if (S.clap.state === 'none') S.clap.state = 'cached';
+        S.clapDl.tries = 0;
+        return true;
+      } finally {
+        S.clap.downloading = false;
+        notify();
+      }
+    })();
+    try { return await S.clapDl.running; } finally { S.clapDl.running = null; }
+  }
+
+  function scheduleClapDownload(delayS) {
+    if (S.clapDl.timer || typeof window === 'undefined') return;
+    S.clapDl.timer = setTimeout(() => {
+      S.clapDl.timer = null;
+      const run = () => clapDownload().then(() => ensureClap()).catch(() => {
+        const i = Math.min(S.clapDl.tries, CLAP_RETRY_S.length - 1);
+        S.clapDl.tries += 1;
+        scheduleClapDownload(CLAP_RETRY_S[i]);                   // on failure: retry later, silently
+      });
+      // only when the page is idle, so the download never competes with what the user is doing
+      if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 30000 }); else run();
+    }, delayS * 1000);
+  }
+
+  async function clapCachedState() {
+    try {
+      if (!(await caches.has(MODEL_CACHE))) return 'none';     // caches.open() would create an empty cache just by looking
+      const c = await caches.open(MODEL_CACHE);
+      const head = await c.match(C_HEAD);
+      if (!head) return 'none';
+      const files = clapFiles(await head.json());
+      for (const f of files) {
+        const r = await c.match(f.url);
+        if (!r || r.headers.get('X-LG-Sha256') !== f.sha256) return 'none';
+      }
+      return 'cached';
+    } catch { return 'none'; }
+  }
+
+  /** Is the user on the way now ("ליווי הביתה" active)? Unknown = no. */
+  function walkingNow() {
+    try { return !!(ctx.walking && ctx.walking()); } catch { return false; }
+  }
+
+  /** Run CLAP on this window? Only when its popup could fire (hazard_monitor's rule; MonitorCore checks it again). */
+  function clapNeeded() {
+    const p = S.prefs;
+    return S.clap.state === 'ready' && p.danger_sound_listen && (!p.danger_sound_walk_only || walkingNow());
+  }
+
+  /** Load CLAP into the running worker (when listening with "danger sound" on). Failure = the detector works without it.
+   *  force: the e2e test hook (loads it whatever the switch says). */
+  async function ensureClap(force = false) {
+    if (!S.worker || (!force && !S.prefs.danger_sound_listen) || ['loading', 'ready', 'error'].includes(S.clap.state)) return;
+    const w = S.worker;
+    S.clap.state = 'loading';
+    S.clap.error = null;
+    notify();
+    try {
+      const cache = await modelCache();
+      const head = await getJSON(cache, C_HEAD);
+      const buf = {};
+      for (const f of clapFiles(head)) {
+        const b = await clapFile(cache, f, f.key !== 'ort');    // the worker imports the runtime module by URL
+        if (b) buf[f.key] = b;
+      }
+      if (S.worker !== w) { S.clap.state = await clapCachedState(); return; }   // listening stopped meanwhile
+      w.postMessage({ type: 'clap_init', head, bin: buf.bin, onnx: buf.onnx, wasm: buf.wasm }, [buf.bin, buf.onnx, buf.wasm]);
+    } catch (e) {
+      S.clap.state = await clapCachedState();
+      S.clap.error = String((e && e.message) || e);
+      notify();
+    }
+  }
+
   function ensureWorker() {
     if (S.workerReady) return S.workerReady;
     S.workerReady = (async () => {
@@ -454,6 +597,7 @@ export function createHazard(ctx) {
       w.onmessage = (ev) => onWorker(ev.data || {});
       S.worker = w;
       notify();
+      ensureClap();                                   // in the background; windows are analysed without it meanwhile
       return w;
     })();
     S.workerReady.catch(() => { S.workerReady = null; });
@@ -463,6 +607,8 @@ export function createHazard(ctx) {
   function onWorker(d) {
     const wait = d.id != null ? S.waits.get(d.id) : null;
     if (wait) { S.waits.delete(d.id); wait(d); return; }
+    if (d.type === 'clap_ready') { Object.assign(S.clap, { state: 'ready', version: d.version, loadMs: d.ms, error: null }); notify(); return; }
+    if (d.type === 'clap_error') { Object.assign(S.clap, { state: 'error', error: d.message }); notify(); return; }
     if (d.type === 'report') {
       S.busy = false;
       if (d.ms) S.listen.lastMs = d.ms;
@@ -475,7 +621,8 @@ export function createHazard(ctx) {
     if (!S.worker) return;
     if (S.busy) { if (S.pending) S.listen.skipped += 1; S.pending = { audio, sr }; return; }   // queue of one, like Windows
     S.busy = true;
-    S.worker.postMessage({ type: 'window', id: null, audio, sr }, [audio.buffer]);
+    // area_ratio: the PWA has no area-risk data (area_risk.py is desktop-only), so the base threshold - never "safe"
+    S.worker.postMessage({ type: 'window', id: null, audio, sr, clap: clapNeeded(), area_ratio: null }, [audio.buffer]);
   }
 
   async function workerCall(msg, transfer) {
@@ -582,6 +729,8 @@ export function createHazard(ctx) {
     if (S.worker) { S.worker.terminate(); S.worker = null; }
     S.workerReady = null;
     S.busy = false;
+    // its memory went with the worker; after an error the next start tries again (the cause may have been memory)
+    if (S.clap.state !== 'none') S.clap.state = 'cached';
     setListen('off');
   }
 
@@ -608,6 +757,15 @@ export function createHazard(ctx) {
     return t;
   }
 
+  function clapText() {
+    const c = S.clap;
+    if (c.state === 'ready') return `המודל הקולי פעיל (${c.version || 'CLAP'})${c.lastMs ? ` · ${(c.lastMs / 1000).toFixed(1)} ש' לקטע` : ''}.`;
+    if (c.state === 'loading') return 'טוען את המודל הקולי...';
+    if (c.state === 'error') return 'המודל הקולי לא נטען במכשיר הזה - שאר הזיהוי עובד כרגיל.';
+    if (c.state === 'cached') return 'המודל הקולי שמור במכשיר.';
+    return c.downloading ? 'המודל הקולי יורד ברקע...' : 'המודל הקולי עוד לא במכשיר - הוא יורד ברקע כשהאפליקציה פתוחה ופנויה.';
+  }
+
   // ---------------------------------------------------------------- views
   function sub(fn) { subs.add(fn); ctx.onCleanup(() => subs.delete(fn)); }
 
@@ -623,6 +781,13 @@ export function createHazard(ctx) {
     const [popups, popupsRow] = sw('hz-popups', 'hz-popups', p.popups, 'חלונות קופצים על סכנה שזוהתה');
     const [gunshot, gunshotRow] = sw('hz-gunshot-listen', 'hz-gunshot-listen', p.gunshot_listen,
       'ניסיוני: חלון על ירי גם בהאזנה ברקע (זיקוקים ותופים מזוהים לפעמים כירי)');
+    // the CLAP sound-danger model (settings_ui.py's switches; the false-alarm memory is desktop-only)
+    const [danger, dangerRow] = sw('hz-danger-listen', 'hz-danger-listen', p.danger_sound_listen,
+      'ניסיוני: חלון על צרחה / מכה גם בהאזנה ברקע (עלול להתריע על צחוק, קהל וספורט)');
+    const [walkOnly, walkRow] = sw('hz-danger-walk', 'hz-danger-walk', p.danger_sound_walk_only, 'רק בזמן "ליווי הביתה" (מומלץ)');
+    walkRow.classList.add('hz-sub');
+    const walkNote = h('p', { class: 'help', 'data-test': 'hz-danger-walk-note' }, WALK_ONLY_BENEFITS);
+    const clapLine = h('p', { class: 'small muted', 'data-test': 'hz-clap-line', role: 'status' });
     const [sound, soundRow] = sw('hz-sound', 'hz-sound', p.sound, 'צליל התראה');
     const [vib, vibRow] = sw('hz-vibration', 'hz-vibration', p.vibration && CAN_VIBRATE, 'רטט', !CAN_VIBRATE);
     const sevSel = h('select', { id: 'hz-min-sev', 'data-test': 'hz-min-sev' },
@@ -632,7 +797,12 @@ export function createHazard(ctx) {
     langSel.value = p.language;
     const saved = h('p', { class: 'small', 'data-test': 'hz-saved', role: 'status' });
     const ok = () => { saved.className = 'okmsg small'; saved.textContent = '✅ נשמר במכשיר הזה'; };
-    for (const [el, key] of [[popups, 'popups'], [gunshot, 'gunshot_listen'], [sound, 'sound'], [vib, 'vibration']]) el.addEventListener('change', () => { savePrefs({ [key]: el.checked }); ok(); });
+    for (const [el, key] of [[popups, 'popups'], [gunshot, 'gunshot_listen'], [sound, 'sound'], [vib, 'vibration'], [walkOnly, 'danger_sound_walk_only']]) el.addEventListener('change', () => { savePrefs({ [key]: el.checked }); ok(); });
+    danger.addEventListener('change', () => {
+      savePrefs({ danger_sound_listen: danger.checked });
+      ok();
+      if (danger.checked) ensureClap();                     // already listening: load it now (no-op otherwise)
+    });
     sevSel.addEventListener('change', () => { savePrefs({ min_severity: sevSel.value }); ok(); });
     langSel.addEventListener('change', () => { savePrefs({ language: langSel.value }); ok(); });
     listen.addEventListener('change', async () => {
@@ -655,7 +825,8 @@ export function createHazard(ctx) {
     const delModel = h('button', { type: 'button', class: 'link', 'data-test': 'hz-model-delete' }, 'מחיקת המודל מהמכשיר');
     delModel.addEventListener('click', async () => {
       stopListening(); savePrefs({ listen: false }); listen.checked = false;
-      try { await caches.delete(MODEL_CACHE); } catch { /* ignore */ }
+      // only the listening model (YAMNet); the CLAP model is kept for everyone (it would just download again)
+      try { if (await caches.has(MODEL_CACHE)) { const c = await caches.open(MODEL_CACHE); for (const u of [M_YAMNET, M_BIN, M_HEADS]) await c.delete(u); } } catch { /* ignore */ }
       drawModel();
     });
     const drawLog = async () => {
@@ -674,7 +845,9 @@ export function createHazard(ctx) {
       modelLine.textContent = has ? 'מודל הזיהוי (YAMNet + ראשי הזיהוי, ~15MB) שמור במכשיר הזה.' : 'מודל הזיהוי עוד לא הורד. הוא יורד פעם אחת (~15MB) רק כשמפעילים את ההאזנה.';
       delModel.hidden = !has;
     };
+    const drawClap = () => { clapLine.textContent = clapText(); };
     const draw = () => {
+      drawClap();
       listenStatus.textContent = listenText();
       listenStatus.className = 'small ' + (S.listen.state === 'error' ? 'error' : S.listen.state === 'running' ? 'okmsg' : 'muted');
       if (S.listen.state === 'error' || S.listen.state === 'off') listen.checked = S.listen.state !== 'error' && S.prefs.listen;
@@ -688,7 +861,10 @@ export function createHazard(ctx) {
       h('p', { class: 'help', 'data-test': 'hz-listen-note' }, 'עובד רק כשהאפליקציה פתוחה על המסך והמסך דולק. דפדפנים (ובמיוחד באייפון) לא מאפשרים לאפליקציית רשת להאזין ברקע או כשהמסך נעול - ואז אין זיהוי. ההפעלה הראשונה מורידה מודל זיהוי (~15MB). הניתוח נעשה במכשיר; שום דבר לא מוקלט, לא נשמר ולא נשלח.'),
       listenStatus,
       h('hr'),
-      popupsRow, gunshotRow, soundRow, vibRow,
+      popupsRow, gunshotRow, dangerRow, walkRow, walkNote,
+      h('p', { class: 'help', 'data-test': 'hz-clap-note' }, 'המודל הקולי (כ-80MB) יורד ברקע פעם אחת, לכל המשתמשים, כדי שיהיה מוכן בדרך. הוא רץ רק כשההאזנה פועלת והמתג הזה דלוק; הניתוח נעשה במכשיר בלבד - שום דבר לא מוקלט, לא נשמר ולא נשלח.'),
+      clapLine,
+      soundRow, vibRow,
       CAN_VIBRATE ? null : h('p', { class: 'help', 'data-test': 'hz-vibration-note' }, IS_IOS ? 'באייפון אין רטט לאפליקציות רשת (Safari לא תומך ב-Vibration API).' : 'הדפדפן הזה לא תומך ברטט.'),
       h('label', { for: 'hz-min-sev' }, 'להציג מ:'), sevSel,
       h('label', { for: 'hz-lang' }, 'שפת החלון'), langSel,
@@ -755,9 +931,30 @@ export function createHazard(ctx) {
         yamnet: async (wave) => { const d = await workerCall({ type: 'yamnet', audio: b64(wave) }); return { n: d.n, scores: Array.from(d.scores || []), emb: Array.from(d.emb || []), error: d.error }; },
         analyze: async (wave, sr) => { const d = await workerCall({ type: 'window', audio: b64(wave), sr }); return d.error ? { error: d.error } : d.report; },
         stopWorker: () => stopListening(),
+        clapStatus: () => ({ ...S.clap, needed: clapNeeded(), walking: walkingNow() }),
+        clapDownload: async () => { try { return { ok: await clapDownload(), state: S.clap.state }; } catch (e) { return { ok: false, error: String(e && e.message || e) }; } },
+        clapLoad: async () => {
+          await ensureWorker();
+          await ensureClap(true);
+          await new Promise((resolve) => { const t = setInterval(() => { if (!['loading'].includes(S.clap.state)) { clearInterval(t); resolve(); } }, 100); });
+          return { ...S.clap };
+        },
+        clap: async (x16, area = null) => { const d = await workerCall({ type: 'clap', x16: b64(x16), area_ratio: area }); return d.error ? { error: d.error } : { result: d.result, scores: d.scores, ms: d.ms }; },
       };
     }
   } catch { /* storage blocked: no hook */ }
+
+  // ---------------------------------------------------------------- CLAP: background download for every user
+  if (typeof window !== 'undefined' && typeof caches !== 'undefined') {
+    const start = () => {
+      clapCachedState().then((st) => { if (S.clap.state === 'none') { S.clap.state = st; notify(); } });
+      scheduleClapDownload(5);                              // checks / fetches what is missing, after the app settled
+    };
+    if (document.readyState === 'complete') start(); else window.addEventListener('load', start, { once: true });
+    window.addEventListener('online', () => {               // back online with a retry pending: don't wait for it
+      if (S.clapDl.tries && S.clapDl.timer) { clearTimeout(S.clapDl.timer); S.clapDl.timer = null; scheduleClapDownload(5); }
+    });
+  }
 
   return { settingsCard, homeCard, sessionStart, sessionEnd, stopListening, state: S };
 }

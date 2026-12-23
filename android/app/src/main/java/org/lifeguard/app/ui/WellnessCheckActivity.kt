@@ -5,6 +5,8 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Bundle
+import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -18,9 +20,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.lifeguard.app.LG
 import org.lifeguard.app.R
+import org.lifeguard.app.core.DuressCodes
 import org.lifeguard.app.core.WellnessMonitor
 import org.lifeguard.app.databinding.ActivityWellnessBinding
 import org.lifeguard.app.service.EscortManager
+import org.lifeguard.app.service.IncidentManager
 import org.lifeguard.app.service.LifeGuardService
 import kotlin.math.ceil
 
@@ -45,8 +49,37 @@ class WellnessCheckActivity : AppCompatActivity() {
         if (intent.getBooleanExtra(EXTRA_ESCORT, false)) escortMode() else wellnessMode()
     }
 
+    private var voice: VoiceAnswer? = null
+
+    override fun onDestroy() { voice?.stop(); voice = null; super.onDestroy() }
+
+    /** "כן" / "עזרה" in voice = the help button: SOS confirmed by the user, straight to volunteers + contacts. */
+    private fun startVoice(accident: Boolean) {
+        if (!LG.store.voiceConfirm) return
+        voice = VoiceAnswer.create(this, accident,
+            onHelp = { if (LG.wellness.pending != null) { LG.wellness.answer(false); finish() } },
+            onUnavailable = { b.voiceHint.visibility = View.GONE }) ?: return
+        b.voiceHint.text = getString(if (accident) R.string.voice_hint_accident else R.string.voice_hint)
+        b.voiceHint.visibility = View.VISIBLE
+        // the beep first gets attention; then quiet, so the recognizer can hear the answer
+        lifecycleScope.launch {
+            delay(VOICE_AFTER_MS)
+            if (LG.wellness.pending != null && !isFinishing) { LG.alarm.stopBeepIfAny(); voice?.start() }
+        }
+    }
+
     private fun wellnessMode() {
-        b.okBtn.setOnClickListener { LG.wellness.answer(true); finish() }
+        val accident = LG.wellness.pending?.reason == "accident"
+        if (accident) {
+            b.title.text = getString(R.string.accident_title)
+            b.helpBtn.text = getString(R.string.accident_help)
+            b.okBtn.text = getString(R.string.accident_ok)
+        }
+        startVoice(accident)
+        val codes = LG.store.checkinCodes
+        b.okBtn.setOnClickListener {
+            if (codes == null) { LG.wellness.answer(true); finish() } else askCode(codes)
+        }
         b.helpBtn.setOnClickListener { LG.wellness.answer(false); finish() }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -58,6 +91,35 @@ class WellnessCheckActivity : AppCompatActivity() {
                     b.countdown.text = getString(R.string.wellness_countdown, left)
                     if (left == 0) LifeGuardService.start(this@WellnessCheckActivity, kick = true)
                     delay(500)
+                }
+            }
+        }
+    }
+
+    /** Duress code (DuressCodes): the regular and the duress code close the screen the same way. */
+    private fun askCode(codes: String) {
+        b.okBtn.visibility = View.GONE
+        b.codeBox.visibility = View.VISIBLE
+        b.codeInput.requestFocus()
+        getSystemService(InputMethodManager::class.java)?.showSoftInput(b.codeInput, InputMethodManager.SHOW_IMPLICIT)
+        b.codeOk.setOnClickListener {
+            val entered = b.codeInput.text.toString()
+            b.codeOk.isEnabled = false
+            lifecycleScope.launch {
+                val v = withContext(Dispatchers.Default) { runCatching { DuressCodes.check(codes, entered) }.getOrNull() }
+                when (v) {
+                    DuressCodes.Verdict.OK -> { LG.wellness.answer(true); finish() }
+                    DuressCodes.Verdict.DURESS -> {
+                        val reason = LG.wellness.pending?.reason ?: "checkin"
+                        LG.wellness.answer(true)
+                        IncidentManager.startSos(applicationContext, "silent", source = "duress_code:$reason")
+                        finish()
+                    }
+                    else -> {   // wrong (or unreadable codes): the countdown keeps running -> SOS as if no answer
+                        b.codeInput.text.clear()
+                        b.codeMsg.text = getString(R.string.wellness_code_wrong)
+                        b.codeOk.isEnabled = true
+                    }
                 }
             }
         }
@@ -121,6 +183,7 @@ class WellnessCheckActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_ESCORT = "escort_check"
+        const val VOICE_AFTER_MS = 4_000L
         fun escortIntent(ctx: Context) = Intent(ctx, WellnessCheckActivity::class.java).putExtra(EXTRA_ESCORT, true)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }

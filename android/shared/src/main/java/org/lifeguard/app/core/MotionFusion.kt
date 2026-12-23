@@ -15,8 +15,10 @@ import kotlin.math.sqrt
  * - struggle: תנועה חריגה/אלימה מתמשכת - שונות תאוצה גבוהה וגם קצב סיבוב גבוה, לא מחזורית (≠ ריצה), כמה שניות.
  * - sudden_stop: מהירות ≥4 מ'/ש' ואז עמידה 20 שנ' (אותה לוגיקה כמו WellnessMonitor.detectAbruptStop).
  * - no_signal: אין קליטה בזמן ליווי (מוזן מבחוץ; רק להערכת הסיכון).
+ * - crash: מכה של ≥4g תוך 20 שנ' ממהירות נסיעה (≥5.5 מ'/ש' ≈ 20 קמ"ש) ולא טלפון שנפל לבד = תאונת דרכים אפשרית.
  *
- * כלל: אות בודד אף פעם לא שולח SOS ואף לא שואל לבד. שאלה דורשת ≥2 סוגי אותות שונים תוך חלון (90 שנ').
+ * כלל: אות בודד אף פעם לא שולח SOS. שאלה דורשת ≥2 סוגי אותות שונים תוך חלון (90 שנ'), חוץ מ-crash ששואל
+ * מיד לבד (מכה כזו בזמן נסיעה נדירה, ובתאונה כל דקה חשובה). גם אז זו רק שאלה: SOS רק ב"כן" / "צריך עזרה" או בלי תשובה.
  * SOS קורה רק דרך WellnessMonitor: אין תשובה לשאלה או "צריך/ה עזרה".
  *
  * "טלפון שנפל/נזרק": נפילה חופשית *עמוקה* (<0.15g ≥200 מ"ש) = הטלפון עצמו באוויר, לא אדם שנופל איתו בכיס
@@ -45,6 +47,9 @@ class MotionFusion(
         val struggleGyroRad: Double = 2.5,
         val struggleRepeatMs: Long = 30_000,
         val bufferMs: Long = 8_000,
+        val crashG: Double = 4.0,
+        val vehicleMps: Double = 5.5,
+        val vehicleWindowMs: Long = 20_000,
     )
 
     /** תוצאה כששווה לשאול "הכל בסדר?" */
@@ -63,6 +68,9 @@ class MotionFusion(
     private var struggleSince: Long? = null
     private var lastStruggleSignal = Long.MIN_VALUE / 2
     private var fixes = ArrayList<WellnessMonitor.Fix>()
+    /** the last time (epoch ms) the phone moved at vehicle speed (GPS) */
+    @Volatile var lastVehicleMs = Long.MIN_VALUE / 2
+        private set
 
     /** כל אות חדש (גם אם לא הוביל לשאלה) - לתיעוד. */
     @Volatile var onSignal: ((MotionSignal) -> Unit)? = null
@@ -94,7 +102,11 @@ class MotionFusion(
         val due = pendingImpacts.filter { tMs - it.first >= cfg.impactEvalDelayMs }
         if (due.isNotEmpty()) {
             pendingImpacts.removeAll(due.toSet())
-            for ((at, peak) in due) evaluateImpact(at, peak)?.let { prompt = add(it) ?: prompt }
+            for ((at, peak) in due) {
+                val crash = evaluateCrash(at, peak)
+                if (crash != null) prompt = addAlone(crash)
+                else evaluateImpact(at, peak)?.let { prompt = add(it) ?: prompt }
+            }
         }
 
         fall.onSample(tMs, x, y, z)?.let { d ->
@@ -108,10 +120,13 @@ class MotionFusion(
         return prompt
     }
 
-    /** מיקום GPS (שניות epoch). עצירה פתאומית -> אות sudden_stop. */
+    /** מיקום GPS (שניות epoch; speedMps - המהירות שה-GPS מדווח, אם יש). עצירה פתאומית -> אות sudden_stop. */
     @Synchronized
-    fun onLocation(tSec: Double, lat: Double, lon: Double): Prompt? {
-        fixes = ArrayList(fixes.filter { tSec - it.t <= 120 } + WellnessMonitor.Fix(tSec, lat, lon))
+    fun onLocation(tSec: Double, lat: Double, lon: Double, speedMps: Double? = null): Prompt? {
+        val fix = WellnessMonitor.Fix(tSec, lat, lon)
+        val computed = fixes.lastOrNull()?.let { if (tSec - it.t in 1.0..30.0) WellnessMonitor.speedBetween(it, fix) else null }
+        if (maxOf(speedMps ?: 0.0, computed ?: 0.0) >= cfg.vehicleMps) lastVehicleMs = (tSec * 1000).toLong()
+        fixes = ArrayList(fixes.filter { tSec - it.t <= 120 } + fix)
         if (!WellnessMonitor.detectAbruptStop(fixes)) return null
         fixes = arrayListOf(fixes.last())
         return add(MotionSignal("sudden_stop", 0.7, (tSec * 1000).toLong(),
@@ -169,6 +184,24 @@ class MotionFusion(
         rot?.let { parts += "סיבוב ${Math.toDegrees(it).roundToInt()}°/שנ'" }
         parts += "שקט אחרי המכה"
         return MotionSignal("fall", c.coerceAtMost(0.95), impact, parts.joinToString(", "))
+    }
+
+    /** a signal that asks on its own (crash): kept with the window's other signals for the risk assessment */
+    private fun addAlone(sig: MotionSignal): Prompt {
+        signals += sig
+        signals.removeAll { sig.atMs - it.atMs > cfg.windowMs }
+        onSignal?.invoke(sig)
+        val a = RiskScorer.assess(signals.toList())
+        signals.clear()
+        return Prompt(a)
+    }
+
+    // ------------------------------------------------------------ תאונה
+    private fun evaluateCrash(at: Long, peak: Double): MotionSignal? {
+        if (peak < cfg.crashG || at - lastVehicleMs !in 0..cfg.vehicleWindowMs) return null
+        if (deepFreeFallMs(at - 1500, at) >= cfg.deepFreeFallMs) { rejected += "crash:device_drop"; return null }
+        val c = (0.8 + (peak - cfg.crashG) / 20.0).coerceAtMost(0.95)
+        return MotionSignal("crash", c, at, "מכה חזקה %.1fg בזמן נסיעה".format(java.util.Locale.US, peak))
     }
 
     // ------------------------------------------------------------ מכה

@@ -6,6 +6,7 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import org.json.JSONObject
 import org.lifeguard.app.BuildConfig
+import org.lifeguard.app.core.NoSignalPolicy
 import org.lifeguard.app.core.PendingSos
 import org.lifeguard.app.core.WorshipPref
 import java.security.KeyStore
@@ -239,24 +240,83 @@ class SecureStore(context: Context) {
             putSecret("worship_fallback", v)
         }
 
+    /** Duress code for "הכל בסדר?" (DuressCodes.make: two salted hashes), encrypted; null = no codes. Kept on logout. */
+    var checkinCodes: String?
+        get() = getSecret("checkin_codes")
+        set(v) = putSecret("checkin_codes", v)
+
+    /** answer "צריך/ה עזרה?" by voice ("כן" / "עזרה"), on-device recognition only (VoiceAnswer). Default on. */
+    var voiceConfirm: Boolean
+        get() = prefs.getBoolean("voice_confirm", true)
+        set(v) = prefs.edit().putBoolean("voice_confirm", v).apply()
+
+    /** shake the phone to start SOS: off | silent | loud (ShakeDetector). Default off. */
+    var shakeMode: String
+        get() = prefs.getString("shake_mode", "off") ?: "off"
+        set(v) = prefs.edit().putString("shake_mode", v).apply()
+
     var batteryPromptShown: Boolean
         get() = prefs.getBoolean("battery_prompt_shown", false)
         set(v) = prefs.edit().putBoolean("battery_prompt_shown", v).apply()
 
-    /** התנתקות: מוחק טוקן ומצב אירועים. מספרי ה-SMS וההגדרות נשמרים. */
-    fun clearSession() {
+    /**
+     * התנתקות: מוחק טוקן ומצב אירועים. מספרי ה-SMS וההגדרות נשמרים.
+     * keepPendingSos: כשההתחברות אבדה (401) ולא המשתמש/ת התנתק/ה - SOS שממתין לשליחה, סגירה שממתינה ("אני בטוח/ה")
+     * והאירוע הפעיל (כדי שאפשר יהיה לסגור אותו מהטלפון) לא נמחקים. הם יישלחו לשרת רק אחרי שאותו חשבון מתחבר מחדש (beginSession), וה-SMS הישיר כבר יצא
+     * (IncidentManager.onSessionLost).
+     */
+    fun clearSession(keepPendingSos: Boolean = false) {
         token = null
-        pendingSos = null
+        // נקרא גם מהשירות וגם מהמסך על אותו 401: בפעם השנייה username כבר ריק - לא דורסים את הבעלים
+        val owner = if (keepPendingSos) username ?: sessionLostUser else null
+        val ownerDisplay = if (keepPendingSos) displayName ?: sessionLostName else null
+        if (!keepPendingSos) {
+            pendingSos = null
+            prefs.edit().remove("active_incident_id").remove("active_incident_mode").remove("active_incident_activation")
+                .remove("pending_confirm").remove("requested_helper_kinds").remove("sos_sms_sent").remove("evidence_key")
+                .remove("pending_resolve_id").remove("pending_resolve_status").apply()
+        }
         prefs.edit().remove("username").remove("display_name").remove("last_notification_id")
-            .remove("active_incident_id").remove("active_incident_mode").remove("pending_resolve_id")
-            .remove("support_incident_id").remove("requested_helper_kinds")
-            .remove("escort_id").remove("escort_deadline_ms").remove("sos_sms_sent").remove("evidence_key")
-            .remove("pending_resolve_status").remove("escort_kind").remove("escort_mode")
-            .remove("active_incident_activation").remove("pending_confirm").remove("recording_policy")
+            .remove("support_incident_id")
+            .remove("escort_id").remove("escort_deadline_ms")
+            .remove("escort_kind").remove("escort_mode")
+            .remove("recording_policy")
             .remove("policy_fetched_ms").remove("always_contacts").remove("sharing_paused").remove("pending_pause")
             .remove("live_last_upload_ms").remove("live_last_fix_ms").remove("live_refused_until_ms")
             .remove("live_last_accuracy").apply()
         rideQueue = null
+        sessionLostUser = owner
+        sessionLostName = ownerDisplay
+    }
+
+    /** החשבון שההתחברות שלו אבדה (401) בזמן שהיו אצלו SOS / סגירה בתור. null = אין מה לשמור לו. */
+    private var sessionLostUser: String?
+        get() = prefs.getString("session_lost_user", null)
+        set(v) = prefs.edit().putString("session_lost_user", v).apply()
+
+    /** השם ל-SMS שיוצא אחרי שההתחברות אבדה */
+    private var sessionLostName: String?
+        get() = prefs.getString("session_lost_name", null)
+        set(v) = prefs.edit().putString("session_lost_name", v).apply()
+
+    /** השם ב-SMS לאנשי הקשר - גם כשההתחברות אבדה בזמן ה-SOS */
+    val ownerName: String get() = displayName ?: username ?: sessionLostName ?: sessionLostUser ?: ""
+
+    /**
+     * התחברות. חשבון אחר מזה שה-SOS שבתור שייך אליו: התור נמחק ולא נשלח בשמו.
+     * אותו חשבון, ו-SOS שנשאר מהתחברות שאבדה לפני יותר מחצי שעה: לא נשלח לבד, המסך הראשי שואל.
+     */
+    fun beginSession(token: String, username: String, displayName: String) {
+        val previous = this.username ?: sessionLostUser
+        if (previous != null && previous != username) clearSession()
+        pendingSos?.let {
+            if (NoSignalPolicy.shouldAskAfterLogin(it, System.currentTimeMillis() / 1000.0)) pendingSos = it.copy(needsAnswer = true)
+        }
+        sessionLostUser = null
+        sessionLostName = null
+        this.token = token
+        this.username = username
+        this.displayName = displayName
     }
 
     companion object {

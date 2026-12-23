@@ -69,7 +69,7 @@ object LG {
         wellness = WellnessMonitor(
             clock = { System.currentTimeMillis() / 1000.0 },
             // לא שואלים "הכל בסדר?" כשכבר יש אירוע פעיל/ממתין (כולל מצוקה שקטה - שם אסור להציג כלום)
-            isBusy = { store.activeIncidentId != null || store.pendingSos != null },
+            isBusy = { IncidentManager.isActive },
             listener = object : WellnessMonitor.Listener {
                 override fun onAsk(reason: String, reasonText: String, deadline: Double) {
                     alarm.startBeep()
@@ -94,19 +94,28 @@ object LG {
             },
         )
         // אותות תנועה בזמן אירוע פעיל נרשמים ביומן הראיות
-        motion.onSignal = { s -> if (IncidentManager.isActive) Evidence.motion(s) }
+        motion.onSignal = { s ->
+            if (IncidentManager.isActive) Evidence.motion(s)
+            org.lifeguard.app.hazard.HazardRuntime.fieldTest.motion(s)      // field test: numbers only (FieldTest.kt)
+        }
         lastNotificationIdInit()
     }
 
     /** תוצאה מ-MotionFusion: ≥2 אותות מאששים -> "הכל בסדר?" (לא SOS ישיר). */
     fun onMotionPrompt(p: MotionFusion.Prompt) {
-        if (wellness.startCheckin("motion", p.assessment.promptTextHe())) pendingMotion = p.assessment
+        val ft = org.lifeguard.app.hazard.HazardRuntime.fieldTest
+        if (ft.suppressPrompts) { ft.prompt(p.assessment, shown = false); return }   // staged scenario: never a real SOS
+        // a fall or a possible crash asks "צריך/ה עזרה?" (a spoken "כן" counts); other motion asks "הכל בסדר?"
+        val accident = p.assessment.signals.any { it.source == "fall" || it.source == "crash" }
+        val shown = wellness.startCheckin(if (accident) "accident" else "motion", p.assessment.promptTextHe())
+        if (shown) pendingMotion = p.assessment
+        ft.prompt(p.assessment, shown)
     }
 
     /** risk ל-SOS שנפתח מ"הכל בסדר?": האותות שגרמו לשאלה (+ אותות חדשים בחלון), ותוצאת השאלה. */
     fun riskFor(reason: String, why: String): RiskAssessment {
         val nowMs = System.currentTimeMillis()
-        val base = if (reason == "motion") pendingMotion?.signals.orEmpty() else emptyList()
+        val base = if (reason == "motion" || reason == "accident") pendingMotion?.signals.orEmpty() else emptyList()
         val signals = (base + motion.recentSignals(nowMs)).distinct()
         pendingMotion = null
         // באין תשובה נוסף האות "no_response" (נכנס לביטחון המשולב)

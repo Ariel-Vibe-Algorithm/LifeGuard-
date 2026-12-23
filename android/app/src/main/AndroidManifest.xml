@@ -102,6 +102,15 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/identity_paths" />
         </provider>
+        <!-- sound + motion field test: copies of the numbers-only logs in cache/fieldtest, shared only when the
+             participant taps "export" (HazardSettingsSection) -->
+        <provider
+            android:name=".hazard.FieldTestFileProvider"
+            android:authorities="${applicationId}.fieldtest"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/fieldtest_paths" />
+        </provider>
 
         <!-- "LifeGuard זיהה סכנה אפשרית" (זיהוי צליל במכשיר): פעולות רק בלחיצה + אישור; לעולם לא SOS אוטומטי -->
         <activity

@@ -14,19 +14,25 @@ import org.lifeguard.app.LG
 import org.lifeguard.app.UiEvent
 import org.lifeguard.app.core.SmsState
 
+/** What IncidentManager needs from SMS (tests put a fake here). */
+interface SmsGateway {
+    fun hasPermission(ctx: Context): Boolean
+    fun send(ctx: Context, numbers: List<String>, text: String, kind: String): Int
+}
+
 /** SMS ישיר מהטלפון (כשאין אינטרנט). נשלח ברקע בלי ממשק - מתאים גם למצוקה שקטה. */
-object SmsSender {
+object SmsSender : SmsGateway {
     const val KIND_HELP = "help"
     const val KIND_SAFE = "safe"
     const val KIND_TEST = "test"
     private var req = 0
 
-    fun hasPermission(ctx: Context) =
+    override fun hasPermission(ctx: Context) =
         ContextCompat.checkSelfPermission(ctx, Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED &&
             ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_MESSAGING)
 
     /** @return מספר ההודעות שנמסרו למערכת לשליחה (0 = לא נשלח כלום) */
-    fun send(ctx: Context, numbers: List<String>, text: String, kind: String): Int {
+    override fun send(ctx: Context, numbers: List<String>, text: String, kind: String): Int {
         if (!hasPermission(ctx) || numbers.isEmpty()) return 0
         val sm: SmsManager = if (Build.VERSION.SDK_INT >= 31) ctx.getSystemService(SmsManager::class.java)
         else @Suppress("DEPRECATION") SmsManager.getDefault()

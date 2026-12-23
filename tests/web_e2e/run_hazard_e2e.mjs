@@ -20,6 +20,11 @@ const USERS = JSON.parse(process.env.LG_HAZARD_USERS || '{}');
 const PW = process.env.LG_E2E_PW;
 const A = USERS.A, B = USERS.B;
 const YFX = JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures', 'yamnet_parity.json'), 'utf8'));
+const CFX = JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures', 'clap_parity.json'), 'utf8'));
+// the CLAP sound-danger model + runtime: downloaded for every user in the background (product-owner decision 21.12.2026)
+const CLAP_FILES = ['/app/models/clap_head.json', '/app/models/clap_head.bin', '/app/models/clap_audio.onnx',
+  '/app/vendor/onnxruntime-web/ort.wasm.bundle.min.mjs', '/app/vendor/onnxruntime-web/ort-wasm-simd-threaded.wasm'];
+const YAMNET_FILES = ['/app/models/yamnet.json', '/app/models/yamnet.bin', '/app/models/hazard_heads.json'];
 
 const steps = [];
 const pageErrors = [];
@@ -130,10 +135,10 @@ try {
   ub = await launch('B');
   const pa = ua.page, pb = ub.page;
   const modelReqs = [];
-  pa.on('request', (r) => { if (r.url().includes('/app/models/')) modelReqs.push(r.url()); });
+  pa.on('request', (r) => { if (YAMNET_FILES.some((f) => r.url().includes(f))) modelReqs.push(r.url()); });
   let tokA, tokB, incId;
 
-  await step('login A and B; first load downloads no model', async () => {
+  await step('login A and B; first load downloads no YAMNet model (only the CLAP model, in the background)', async () => {
     await login(pa, A);
     await login(pb, B);
     tokA = (await api(null, 'POST', '/auth/login', { username: A.username, password: PW, device: 'e2e-verifier' })).token;
@@ -147,12 +152,14 @@ try {
       await navigator.serviceWorker.ready;
       const keys = await caches.keys();
       const shell = await caches.open(keys.find((k) => k.startsWith('lg-shell')));
-      return { keys, shell: (await shell.keys()).map((r) => new URL(r.url).pathname) };
+      const models = keys.includes('lg-hazard-models-v1') ? (await (await caches.open('lg-hazard-models-v1')).keys()).map((r) => new URL(r.url).pathname) : [];
+      return { keys, shell: (await shell.keys()).map((r) => new URL(r.url).pathname), models };
     });
-    if (caches.keys.includes('lg-hazard-models-v1')) throw new Error('model cache exists before opt-in');
-    if (!caches.shell.includes('/app/hazard.js') || caches.shell.some((p) => p.startsWith('/app/models/'))) throw new Error('shell cache ' + caches.shell.join(','));
+    if (caches.models.some((p) => YAMNET_FILES.includes(p))) throw new Error('YAMNet model cached before opt-in: ' + caches.models);
+    if (!caches.shell.includes('/app/hazard.js') || !caches.shell.includes('/app/clap_engine.js')
+      || caches.shell.some((p) => p.startsWith('/app/models/') || p.startsWith('/app/vendor/'))) throw new Error('shell cache ' + caches.shell.join(','));
     const swc = (await (await fetch(BASE + '/app/sw.js')).text()).match(/const CACHE = '([^']+)'/)[1];
-    if (['lg-shell-v7', 'lg-shell-v8'].includes(swc)) throw new Error('SW cache version not bumped');
+    if (['lg-shell-v7', 'lg-shell-v8', 'lg-shell-v9'].includes(swc)) throw new Error('SW cache version not bumped');
     const csp = (await fetch(BASE + '/app/')).headers.get('content-security-policy');
     return { model_requests: 0, caches: caches.keys, sw_cache: swc, csp };
   });
@@ -163,9 +170,11 @@ try {
     const d = await T(pa, () => {
       const q = (t) => document.querySelector(`[data-test=${t}]`);
       return { listen: q('hz-listen').checked, popups: q('hz-popups').checked, gunshot: q('hz-gunshot-listen').checked, sound: q('hz-sound').checked, vib: q('hz-vibration').checked,
-        sev: q('hz-min-sev').value, lang: q('hz-lang').value, always: q('hz-always').textContent, note: q('hz-listen-note').textContent };
+        sev: q('hz-min-sev').value, lang: q('hz-lang').value, always: q('hz-always').textContent, note: q('hz-listen-note').textContent,
+        danger: q('hz-danger-listen').checked, walk: q('hz-danger-walk').checked, clapNote: q('hz-clap-note').textContent };
     });
-    if (d.listen || !d.popups || d.gunshot || !d.sound || d.sev !== 'medium' || d.lang !== 'he') throw new Error('defaults ' + JSON.stringify(d));
+    if (d.listen || !d.popups || d.gunshot || !d.sound || d.sev !== 'medium' || d.lang !== 'he' || d.danger || !d.walk) throw new Error('defaults ' + JSON.stringify(d));
+    if (!/יורד ברקע פעם אחת/.test(d.clapNote)) throw new Error('CLAP download note missing: ' + d.clapNote);
     if (!/נשארות פעילות תמיד/.test(d.always) || !/רק כשהאפליקציה פתוחה/.test(d.note)) throw new Error('honest texts missing');
     await pa.select('[data-test=hz-min-sev]', 'high');
     await pa.select('[data-test=hz-lang]', 'en');
@@ -408,6 +417,51 @@ try {
     const cached = await T(pa, async () => (await (await caches.open('lg-hazard-models-v1')).keys()).map((r) => new URL(r.url).pathname));
     if (!cached.includes('/app/models/yamnet.bin')) throw new Error('model not cached after opt-in use: ' + cached);
     return { ...out, model_cache: cached };
+  });
+
+  await step('CLAP model downloaded in the background (no opt-in); in-browser CLAP (worker + onnxruntime-web WASM) == Python', async () => {
+    const t0 = Date.now();
+    const cached = await waitFor(async () => {
+      const keys = await T(pa, async () => ((await caches.has('lg-hazard-models-v1')) ? (await (await caches.open('lg-hazard-models-v1')).keys()).map((r) => new URL(r.url).pathname) : []));
+      return CLAP_FILES.every((f) => keys.includes(f)) ? keys : null;
+    }, 240000, 'CLAP files in the model cache');
+    const downloadS = Math.round((Date.now() - t0) / 1000);
+    const loaded = await hz(pa, 'clapLoad');
+    if (loaded.state !== 'ready') throw new Error('CLAP did not load: ' + JSON.stringify(loaded));
+    const out = { download_wait_s: downloadS, load_ms: loaded.loadMs, version: loaded.version };
+    let worst = 0;
+    for (const [name, c] of Object.entries(CFX.clips)) {
+      for (const [key, py] of Object.entries(c.assess)) {
+        const r = await hz(pa, 'clap', c.x16, key === 'None' ? null : Number(key));
+        if (r.error) throw new Error(r.error);
+        const js = r.result;
+        worst = Math.max(worst, Math.abs(js.probability - py.probability));
+        if (js.level !== py.level || js.detected !== py.detected || Math.abs(js.probability - py.probability) > 1e-3
+          || js.area_tier !== py.area_tier) throw new Error(`${name}/${key}: js ${JSON.stringify(js)} py ${JSON.stringify(py)}`);
+        r.scores.forEach((s, i) => { if (Math.abs(s - c.scores[i]) > 1e-3) throw new Error(`${name} window ${i}: score ${s} py ${c.scores[i]}`); });
+        out[`${name}/${key}`] = `${js.level} ${js.probability} (${r.ms} ms)`;
+      }
+    }
+    return { ...out, max_abs_probability: worst, cache: cached.filter((p) => CLAP_FILES.includes(p)).length };
+  });
+
+  await step('live windows with "danger sound" on: CLAP runs in the worker on the captured windows, off again cleanly', async () => {
+    await hz(pa, 'stopWorker');
+    await go(pa, '#profile');
+    await click(pa, '[data-test=hz-danger-listen]');
+    await click(pa, '[data-test=hz-danger-walk]');           // "always" for this check (no escort in this test)
+    await click(pa, '[data-test=hz-listen]');
+    await waitText(pa, '[data-test=hz-listen-status]', /מאזין עכשיו/, 30000, 'listening');
+    const st = await waitFor(async () => { const s = await hz(pa, 'clapStatus'); return s.state === 'ready' && s.lastMs > 0 ? s : null; }, 90000, 'CLAP ran on a live window');
+    const line = await textOf(pa, '[data-test=hz-clap-line]');
+    for (let i = 0; i < 3 && await modals(pa); i++) await click(pa, '[data-test=hz-dismiss]');
+    await click(pa, '[data-test=hz-listen]');
+    await waitFor(async () => { const s = await hz(pa, 'listen'); return !s.capturing && s.state === 'off' ? s : null; }, 5000, 'stopped');
+    await click(pa, '[data-test=hz-danger-walk]');
+    await click(pa, '[data-test=hz-danger-listen]');
+    const prefs = await hz(pa, 'prefs');
+    if (prefs.danger_sound_listen || !prefs.danger_sound_walk_only || prefs.listen) throw new Error('prefs not restored ' + JSON.stringify(prefs));
+    return { clap_ms_per_window: st.lastMs, load_ms: st.loadMs, status_line: line };
   });
 
   await step('foreground listening on Chrome\'s fake microphone: capture -> worker -> windows analysed; off stops the mic', async () => {

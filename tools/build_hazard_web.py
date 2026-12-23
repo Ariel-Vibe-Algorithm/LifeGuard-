@@ -4,7 +4,7 @@ build_hazard_web.py - ראשי הזיהוי של מנוע הסכנה (Windows) -
 
 קורא (בלי מספרים מוקלדים ידנית):
   models/hazard_audio.npz (v1), models/hazard_audio_v2.npz (v2: explosion / glass_break / gunshot),
-  models/distress_head.npz, models/shout_sequence.json, research/models/yamnet/yamnet_class_map.csv
+  models/distress_head.npz, models/shout_sequence.json, models/yamnet_class_map.csv
 כותב:
   server/web/models/hazard_heads.json   - הכרטיסים + המערכים (float32 ב-base64, ערכים זהים לביט)
   tests/web_e2e/fixtures/hazard_parity.json - קלטים סינתטיים קבועים -> הפלט של קוד ה-Python האמיתי:
@@ -29,7 +29,7 @@ sys.path.insert(0, ROOT)
 MODELS = os.path.join(ROOT, "models")
 OUT = os.path.join(ROOT, "server", "web", "models", "hazard_heads.json")
 FIX = os.path.join(ROOT, "tests", "web_e2e", "fixtures", "hazard_parity.json")
-CLASS_MAP = os.path.join(ROOT, "research", "models", "yamnet", "yamnet_class_map.csv")
+CLASS_MAP = os.path.join(ROOT, "models", "yamnet_class_map.csv")
 
 
 def b64(a):

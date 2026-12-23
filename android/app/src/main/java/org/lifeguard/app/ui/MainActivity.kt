@@ -59,6 +59,7 @@ class MainActivity : AppCompatActivity() {
     private var safe: SafePlaceFinder.Result? = null
     private var safeJob: kotlinx.coroutines.Job? = null
     private var safeRefineJob: kotlinx.coroutines.Job? = null
+    private var heldSosDialog: AlertDialog? = null
 
     private val permLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         LifeGuardService.start(this)   // מפעיל מחדש עם סוג location אם ניתנה הרשאה
@@ -224,7 +225,8 @@ class MainActivity : AppCompatActivity() {
             ContextCompat.getColor(this, if (online) R.color.lg_success else R.color.lg_label_tertiary)))
 
         // ---- האירוע שלי ----
-        val pending = LG.store.pendingSos
+        askAboutHeldSos()
+        val pending = LG.store.pendingSos?.takeIf { !it.needsAnswer }
         val activeId = LG.store.activeIncidentId
         val mode = IncidentManager.activeMode
         val active = pending != null || activeId != null
@@ -298,6 +300,33 @@ class MainActivity : AppCompatActivity() {
         }))
 
         renderInbox()
+    }
+
+    /**
+     * SOS שלא הגיע לשרת כי ההתחברות אבדה, ועבר יותר מחצי שעה: לא שולחים בלי לשאול. החלון לא נסגר בלי תשובה.
+     * מצוקה שקטה: ניסוח שגרתי, כדי שמי שמסתכל על המסך לא יבין.
+     */
+    private fun askAboutHeldSos() {
+        val held = IncidentManager.heldSos
+        if (held == null) { heldSosDialog?.dismiss(); heldSosDialog = null; return }
+        if (heldSosDialog?.isShowing == true || isFinishing) return
+        val silent = held.mode == "silent"
+        val at = java.util.Date((held.createdAt * 1000).toLong())
+        val time = android.text.format.DateFormat.getDateFormat(this).format(at) + " " +
+            android.text.format.DateFormat.getTimeFormat(this).format(at)
+        heldSosDialog = AlertDialog.Builder(this).setCancelable(false)
+            .setMessage(getString(if (silent) R.string.held_sos_silent else R.string.held_sos_loud, time))
+            .setPositiveButton(if (silent) R.string.held_sos_silent_yes else R.string.held_sos_loud_yes) { _, _ ->
+                IncidentManager.startSos(this, held.mode, source = "late_confirm"); render()
+            }
+            .setNegativeButton(if (silent) R.string.held_sos_silent_no else R.string.held_sos_loud_no) { _, _ ->
+                IncidentManager.resolve(this); render()
+            }.show()
+    }
+
+    override fun onDestroy() {
+        heldSosDialog?.dismiss()
+        super.onDestroy()
     }
 
     // ---------------- מתנדבי תמיכה / הזעקת רשויות (main.py SosWindow._request_helper / helpers_summary) ----------------
@@ -413,7 +442,10 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val r = withContext(Dispatchers.IO) { runCatching { LG.api().inbox() } }
             r.onSuccess { inbox = it; LG.connectivity.onSuccess(LG.nowSec()) }
-            r.exceptionOrNull()?.let { if (it is ApiException && it.isAuth) { FcmManager.onLogout(); LG.store.clearSession(); openLogin() } }
+            r.exceptionOrNull()?.let { if (it is ApiException && it.isAuth) {
+                withContext(Dispatchers.IO) { IncidentManager.onSessionLost(this@MainActivity) }
+                FcmManager.onLogout(); LG.store.clearSession(keepPendingSos = true); openLogin()
+            } }
             renderInbox()
         }
     }

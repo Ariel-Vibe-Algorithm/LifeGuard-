@@ -61,6 +61,8 @@ data class HazardReport(
     val categoryScores: Map<String, Double> = emptyMap(),
     val distress: DistressResult? = null,
     val suspectedUnvalidated: List<SuspectedUnvalidated> = emptyList(),
+    /** the CLAP sound-danger model on this window (ClapSoundDanger), null when it isn't loaded or wasn't run */
+    val soundDanger: SoundDangerResult? = null,
 )
 
 /**
