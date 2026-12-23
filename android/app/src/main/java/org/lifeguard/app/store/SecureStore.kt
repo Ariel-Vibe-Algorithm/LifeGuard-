@@ -260,11 +260,16 @@ class SecureStore(context: Context) {
 
     /**
      * התנתקות: מוחק טוקן ומצב אירועים. מספרי ה-SMS וההגדרות נשמרים.
-     * keepPendingSos: כשההתחברות אבדה (401) ולא המשתמש/ת התנתק/ה - SOS שממתין לשליחה לא נמחק.
-     * הוא יישלח לשרת אחרי התחברות מחדש (אותו client_id), וה-SMS הישיר כבר יצא (IncidentManager.onSessionLost).
+     * keepPendingSos: כשההתחברות אבדה (401) ולא המשתמש/ת התנתק/ה - SOS שממתין לשליחה, או סגירה שממתינה ("אני בטוח/ה"),
+     * לא נמחקים. הם יישלחו לשרת רק אחרי שאותו חשבון מתחבר מחדש (beginSession), וה-SMS הישיר כבר יצא
+     * (IncidentManager.onSessionLost).
      */
     fun clearSession(keepPendingSos: Boolean = false) {
         token = null
+        val resolveId = pendingResolveId.takeIf { keepPendingSos }
+        val resolveStatus = pendingResolveStatus
+        // נקרא גם מהשירות וגם מהמסך על אותו 401: בפעם השנייה username כבר ריק - לא דורסים את הבעלים
+        val owner = if (keepPendingSos) username ?: sessionLostUser else null
         if (!keepPendingSos) pendingSos = null
         prefs.edit().remove("username").remove("display_name").remove("last_notification_id")
             .remove("active_incident_id").remove("active_incident_mode").remove("pending_resolve_id")
@@ -276,6 +281,23 @@ class SecureStore(context: Context) {
             .remove("live_last_upload_ms").remove("live_last_fix_ms").remove("live_refused_until_ms")
             .remove("live_last_accuracy").apply()
         rideQueue = null
+        sessionLostUser = owner
+        if (resolveId != null) { pendingResolveId = resolveId; pendingResolveStatus = resolveStatus }
+    }
+
+    /** החשבון שההתחברות שלו אבדה (401) בזמן שהיו אצלו SOS / סגירה בתור. null = אין מה לשמור לו. */
+    private var sessionLostUser: String?
+        get() = prefs.getString("session_lost_user", null)
+        set(v) = prefs.edit().putString("session_lost_user", v).apply()
+
+    /** התחברות. חשבון אחר מזה שה-SOS שבתור שייך אליו: התור נמחק ולא נשלח בשמו. */
+    fun beginSession(token: String, username: String, displayName: String) {
+        val previous = this.username ?: sessionLostUser
+        if (previous != null && previous != username) clearSession()
+        sessionLostUser = null
+        this.token = token
+        this.username = username
+        this.displayName = displayName
     }
 
     companion object {

@@ -61,9 +61,7 @@ class LoginActivity : AppCompatActivity() {
             busy(false)
             result.onSuccess { r ->
                 LG.store.serverUrl = url
-                LG.store.token = r.token
-                LG.store.username = r.username
-                LG.store.displayName = r.displayName
+                LG.store.beginSession(r.token, r.username, r.displayName)
                 LG.store.lastNotificationId = -1     // מתחילים מה-cursor של השרת
                 worshipPick?.let { LG.store.worshipFallback = it }   // מקומי בלבד, מוצפן
                 LifeGuardService.start(this@LoginActivity)

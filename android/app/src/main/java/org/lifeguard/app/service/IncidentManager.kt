@@ -38,6 +38,8 @@ object IncidentManager {
     private val outboxBusy = AtomicBoolean(false)
     /** client_id של בקשת יצירה שנמצאת עכשיו בדרך לשרת: ביטול באמצע חייב לסגור את מה שאולי נפתח */
     private val createInFlight = AtomicReference<String?>(null)
+    internal var sms: SmsGateway = SmsSender
+    internal var networkUp: (Context) -> Boolean = { LG.networkAvailable(it) }
 
     val isActive get() = LG.store.activeIncidentId != null || LG.store.pendingSos != null
     val activeMode: String? get() = LG.store.pendingSos?.mode ?: LG.store.activeIncidentMode
@@ -95,14 +97,14 @@ object IncidentManager {
         val p = synchronized(lock) { LG.store.pendingSos } ?: return
         val now = LG.nowSec()
         if (NoSignalPolicy.shouldAttemptCreate(p, now)) {
-            try {
+            // באותו מנעול של resolve(): או שהביטול קדם ולא שולחים, או ש-resolve רואה שהבקשה בדרך ושומר סגירה
+            synchronized(lock) {
+                if (LG.store.pendingSos?.clientId != p.clientId) return
                 createInFlight.set(p.clientId)
-                val v = try {
-                    LG.api().createIncident(p.clientId, p.mode, emergencyType = "unknown", severity = "high",
-                        location = p.location ?: LG.lastFix, risk = p.risk(), escortId = p.escortId, trigger = p.trigger)
-                } finally {
-                    createInFlight.set(null)
-                }
+            }
+            try {
+                val v = LG.api().createIncident(p.clientId, p.mode, emergencyType = "unknown", severity = "high",
+                    location = p.location ?: LG.lastFix, risk = p.risk(), escortId = p.escortId, trigger = p.trigger)
                 LG.connectivity.onSuccess(LG.nowSec())
                 var cancelledMeanwhile = false
                 synchronized(lock) {
@@ -149,6 +151,8 @@ object IncidentManager {
                 retryLater(p, now, e)
             } catch (e: Exception) {
                 retryLater(p, now, e)
+            } finally {
+                createInFlight.set(null)        // רק אחרי ש-retryLater ספר את הניסיון: בלי חלון שבו resolve() לא יודע עליו
             }
         }
         maybeSendSms(ctx)
@@ -187,12 +191,12 @@ object IncidentManager {
         val p = LG.store.pendingSos ?: return
         val numbers = LG.store.emergencyNumbers
         val now = LG.nowSec()
-        val network = serverReachable && LG.networkAvailable(ctx)
-        if (!NoSignalPolicy.shouldSendSms(p, now, network, numbers.isNotEmpty(), SmsSender.hasPermission(ctx))) return
+        val network = serverReachable && networkUp(ctx)
+        if (!NoSignalPolicy.shouldSendSms(p, now, network, numbers.isNotEmpty(), sms.hasPermission(ctx))) return
         val name = LG.store.displayName ?: LG.store.username ?: ""
         val text = SmsComposer.help(name, LG.lastFix ?: p.location, System.currentTimeMillis())
         mutatePending { it.copy(smsState = SmsState.SENDING, smsAttempts = it.smsAttempts + 1, lastSmsAt = now) }
-        val sent = SmsSender.send(ctx, numbers, text, SmsSender.KIND_HELP)
+        val sent = sms.send(ctx, numbers, text, SmsSender.KIND_HELP)
         if (sent == 0) mutatePending { it.copy(smsState = SmsState.FAILED) }
         WearRelay.status(ctx, p, if (sent > 0) PhoneState.SMS_SUBMITTED else PhoneState.SMS_FAILED, smsCount = sent)
         // בלי המספרים עצמם (מזעור מידע) - רק כמה נשלחו
@@ -272,7 +276,7 @@ object IncidentManager {
             LG.store.pendingResolveId?.takeIf { !it.startsWith("client:") })
         if (hadSms) {
             val name = LG.store.displayName ?: LG.store.username ?: ""
-            val n = SmsSender.send(ctx, LG.store.emergencyNumbers, SmsComposer.safe(name, System.currentTimeMillis()), SmsSender.KIND_SAFE)
+            val n = sms.send(ctx, LG.store.emergencyNumbers, SmsComposer.safe(name, System.currentTimeMillis()), SmsSender.KIND_SAFE)
             Evidence.record("sms_safe", JSONObject().put("submitted", n))
         }
         val evidenceKey = Evidence.end(if (falseAlarm) "false_alarm" else "resolved", JSONObject().put("by", "user"))
