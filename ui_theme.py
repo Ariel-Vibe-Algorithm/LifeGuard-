@@ -20,9 +20,11 @@ ui_theme.py
 מסך ה-SOS משתמש באותה פלטה של מסך הבית; מצב החירום מסומן בפס ובתג אדום. EMERGENCY_* נשמרו לתאימות בלבד.
 """
 
+import math
 import os
 import re
 import sys
+import time
 import weakref
 import tkinter as tk
 from collections import OrderedDict
@@ -1348,33 +1350,180 @@ class SlimScrollbar(tk.Canvas):
         self.command("moveto", max(0.0, lo0 + (e.y - y0) / h))
 
 
-def scrollable(parent, bg=None):
-    """מחזיר (outer, inner): מסגרת עם גלילה אנכית (גלגלת + PageUp/Down) ופס גלילה דק."""
+def _paint_now(widget):
+    """Windows מצייר עכשיו את כל מה שנחשף בתוך הרכיב, במקום כשיתפנה. בלי זה, בגלילה מהירה כמה הזזות קורות לפני ציור
+    אחד, והשאריות נמרחות על המסך (הכי בולט כשהמחשב עמוס)."""
+    if sys.platform == "win32":
+        import ctypes
+        RDW_UPDATENOW, RDW_ALLCHILDREN = 0x0100, 0x0080
+        ctypes.windll.user32.RedrawWindow(widget.winfo_id(), None, None, RDW_UPDATENOW | RDW_ALLCHILDREN)
+
+
+class ScrollView(tk.Frame):
+    """
+    אזור גלילה אנכי: התוכן (self.inner) מוזז כחלון אחד בתוך המסגרת.
+    למה לא Canvas: ב-Canvas כל צעד מצייר מחדש את כל המשטח (כ-26ms לצעד במסך 4K, מול כ-13ms כאן), וגלגלת קפצה 30%
+    מגובה המסך בלי תנועת ביניים. אותו ממשק כמו Canvas: yview / yview_moveto / yview_scroll. בהפחתת תנועה - קפיצה
+    ישירה, בלי אנימציה.
+    """
+    NOTCH = 110          # צעד גלגלת אחד, במידות לוגיות (כמו בדפדפן)
+    TAU = 0.055          # קבוע הזמן של ההאטה (שניות)
+    FRAME_MS = 1         # מנוחה בין ציור לציור (לשאר האירועים). 8 הוריד כ-30% מהפריימים: השעון של Windows מעגל ל-16ms
+
+    def __init__(self, parent, bg=None, width=None):
+        bg = bg or _parent_bg(parent)
+        super().__init__(parent, bg=bg, width="10c", height="7c")          # ברירת המחדל של Canvas
+        self.on_scroll = None                                              # on_scroll(lo, hi) - פס הגלילה
+        self._pos, self._target, self._after, self._last = 0.0, 0.0, None, 0.0
+        self._glide = self._dead = False
+        self.inner = tk.Frame(self, bg=bg)
+        size = {"width": px(width)} if width else {"relwidth": 1.0}
+        self.inner.tk.call("place", "configure", self.inner._w, "-x", 0, "-y", 0, "-anchor", "nw",
+                           *[x for k, v in size.items() for x in (f"-{k}", v)])
+        self.inner.bind("<Configure>", self._layout)
+        self.bind("<Configure>", self._layout)
+        self.bind("<Destroy>", self._on_destroy, add="+")
+        self._sizes = None
+        _install_wheel(self)
+
+    # ---------- מידות ----------
+    def _range(self):
+        """(גובה התוכן, כמה אפשר לגלול) בפיקסלים פיזיים."""
+        h = max(1, self.inner.winfo_height())
+        return h, max(0, h - self.winfo_height())
+
+    def _layout(self, _e=None):
+        sizes = (self.inner.winfo_height(), self.winfo_height())
+        if sizes != self._sizes:                   # גם הזזה של התוכן שולחת Configure; רק שינוי גודל מעניין
+            self._sizes = sizes
+            self._target = min(self._target, self._range()[1])
+            self._move(self._pos)
+
+    def _move(self, pos):
+        top = self._range()[1]
+        old, self._pos = int(round(self._pos)), min(max(0.0, pos), top)
+        y = int(round(self._pos))
+        if y != old:
+            # ישירות ל-Tk: place של המודול מכפיל במקדם ה-DPI, וכאן אלה כבר פיקסלים פיזיים
+            self.inner.tk.call("place", "configure", self.inner._w, "-y", -y)
+        if self.on_scroll:
+            self.on_scroll(*self.yview())
+
+    # ---------- ממשק תואם Canvas ----------
+    def yview(self, *args):
+        if not args:
+            h, top = self._range()
+            return (self._pos / h, min(1.0, (self._pos + self.winfo_height()) / h)) if top else (0.0, 1.0)
+        if args[0] == "moveto":                    # גרירת הפס: אירוע לכל תזוזת עכבר, ולכן דרך _tick כמו הגלגלת
+            return self.scroll_by(float(args[1]) * self._range()[0] - (self._target if self._after else self._pos),
+                                  smooth=False)
+        return self.yview_scroll(int(args[1]), args[2])
+
+    def yview_moveto(self, fraction):
+        """מיד, בלי אנימציה (חזרה לראש הדף)."""
+        self._stop()
+        self._move(float(fraction) * self._range()[0])
+        self._target = self._pos
+
+    def yview_scroll(self, number, what="units"):
+        self.scroll_by(number * (self.winfo_height() * 0.9 if what.startswith("p") else px(self.NOTCH) / 3))
+
+    # ---------- תנועה ----------
+    def scroll_by(self, delta, smooth=True):
+        """delta בפיקסלים פיזיים. צעדים מהירים מצטברים ליעד אחד, והתנועה ממשיכה אליו ברצף.
+        גם בלי אנימציה זזים רק ב-_tick: הזזה בכל אירוע מקדימה את הציור ומשאירה "מריחות" על המסך."""
+        self._target = min(max(0.0, (self._target if self._after else self._pos) + delta), self._range()[1])
+        self._glide = smooth and not REDUCED_MOTION
+        if self._after is None and self._target != self._pos:
+            self._last = time.perf_counter() - 1 / 60
+            self._after = self.after_idle(self._tick)
+
+    def wheel(self, delta):
+        """-> True אם יש כאן מה לגלול. משטח מגע שולח צעדים קטנים (פחות מ-120): הם כבר חלקים, בלי אנימציה."""
+        if not self._range()[1]:
+            return False
+        self.scroll_by(-delta / 120 * px(self.NOTCH), smooth=abs(delta) >= 120)
+        return True
+
+    def _tick(self):
+        self._after = None
+        now = time.perf_counter()
+        # לפי הזמן שעבר ולא לפי מספר הפריימים: כשהמחשב עמוס יש פחות פריימים, אבל התנועה לא מתארכת
+        left = (self._target - self._pos) * math.exp(-(now - self._last) / self.TAU) if self._glide else 0.0
+        self._last = now
+        if abs(left) < 0.5:
+            self._move(self._target)
+            left = 0.0
+        else:
+            self._move(self._target - left)
+        # מזיזים ומציירים מיד, והצעד הבא מתחיל רק כשאין ציור ממתין (idle): אחרת בגלילה מהירה המסך "נמרח"
+        self.update_idletasks()
+        if self._dead:
+            return
+        _paint_now(self)
+        self._after = self.after_idle(self._wait_for_paint)
+
+    def _wait_for_paint(self):
+        self._after = self.after(self.FRAME_MS, self._painted)
+
+    def _painted(self):
+        self._after = self.after_idle(self._next)
+
+    def _next(self):
+        self._after = None
+        if self._target != self._pos:
+            self._tick()
+
+    def _stop(self):
+        if self._after is not None:
+            self.after_cancel(self._after)
+            self._after = None
+
+    def _on_destroy(self, e):
+        if e.widget is self:
+            self._dead = True
+            self._stop()
+
+
+def _install_wheel(widget):
+    """מאזין גלגלת אחד לכל האפליקציה: גולל את אזור הגלילה שמתחת לסמן. (קודם כל אזור רשם וביטל מאזין ב-Enter/Leave,
+    והגלגלת הפסיקה לעבוד אחרי שהסמן עבר בין רקע לתוכן.)"""
+    root = widget._root()
+    if getattr(root, "_lg_wheel", False):
+        return
+    root._lg_wheel = True
+
+    def on_wheel(e):
+        w = e.widget
+        delta = e.delta or {4: 120, 5: -120}.get(e.num, 0)
+        while isinstance(w, tk.Misc) and delta:                 # מחרוזת = חלון פנימי של Tk (למשל רשימה נפתחת)
+            if isinstance(w, ScrollView) and w.wheel(delta):
+                return
+            if isinstance(w, (tk.Text, tk.Listbox)) and tuple(w.yview()) != (0.0, 1.0):
+                return                                          # תיבת טקסט או רשימה גוללת את עצמה
+            if isinstance(w, (tk.Toplevel, tk.Tk)):
+                return
+            w = w.master
+    for ev in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+        root.bind_all(ev, on_wheel, add="+")
+
+
+def scrollable(parent, bg=None, width=None):
+    """מחזיר (outer, inner): מסגרת עם גלילה אנכית חלקה (גלגלת + PageUp/Down) ופס גלילה דק. outer.canvas = ScrollView.
+    width: רוחב תוכן קבוע (מידה לוגית); בלי זה התוכן ממלא את הרוחב."""
     bg = bg or _parent_bg(parent)
     outer = tk.Frame(parent, bg=bg)
-    canvas = tk.Canvas(outer, bg=bg, highlightthickness=0)
-    bar = SlimScrollbar(outer, command=canvas.yview, bg=bg)
-    inner = tk.Frame(canvas, bg=bg)
-    inner.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
-    win = canvas.create_window((0, 0), window=inner, anchor="nw")
-    canvas.bind("<Configure>", lambda e: canvas.itemconfigure(win, width=e.width))
-    canvas.configure(yscrollcommand=bar.set)
+    view = ScrollView(outer, bg=bg, width=width)
+    bar = SlimScrollbar(outer, command=view.yview, bg=bg)
+    view.on_scroll = bar.set
     bar.pack(side="left", fill="y")
-    canvas.pack(side="right", fill="both", expand=True)
-
-    def _wheel(event):
-        try:
-            canvas.yview_scroll(int(-1 * (event.delta / 120) * 3), "units")
-        except tk.TclError:
-            pass
-    canvas.bind("<Enter>", lambda e: canvas.bind_all("<MouseWheel>", _wheel))
-    canvas.bind("<Leave>", lambda e: canvas.unbind_all("<MouseWheel>"))
-    outer.canvas = canvas
+    view.pack(side="right", fill="both", expand=True)
+    outer.canvas = view
     outer.bind_all_keys = lambda top: (
-        top.bind("<Prior>", lambda e: canvas.yview_scroll(-1, "pages")),
-        top.bind("<Next>", lambda e: canvas.yview_scroll(1, "pages")),
+        top.bind("<Prior>", lambda e: view.yview_scroll(-1, "pages")),
+        top.bind("<Next>", lambda e: view.yview_scroll(1, "pages")),
     )
-    return outer, inner
+    return outer, view.inner
 
 
 class Segmented(tk.Canvas):

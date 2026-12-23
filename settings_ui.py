@@ -118,19 +118,8 @@ class SettingsWindow(tk.Toplevel):
         tk.Label(header, text="⚙️ הגדרות פרופיל", font=T.F(16, "bold"),
                  fg=T.TEXT, bg=T.BG).pack()
 
-        canvas = tk.Canvas(self, bg=T.BG, highlightthickness=0)
-        scrollbar = tk.Scrollbar(self, orient="vertical", command=canvas.yview)
-        scroll_frame = tk.Frame(canvas, bg=T.BG)
-        scroll_frame.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
-        canvas.create_window((0, 0), window=scroll_frame, anchor="nw", width=T.px(520))
-        canvas.configure(yscrollcommand=scrollbar.set)
-        scrollbar.pack(side="left", fill="y")
-        canvas.pack(side="right", fill="both", expand=True, padx=(0, 20))
-
-        def _wheel(event):
-            canvas.yview_scroll(int(-1 * (event.delta / 120) * 2), "units")
-        canvas.bind("<Enter>", lambda e: canvas.bind_all("<MouseWheel>", _wheel))
-        canvas.bind("<Leave>", lambda e: canvas.unbind_all("<MouseWheel>"))
+        outer, scroll_frame = T.scrollable(self, bg=T.BG, width=520)
+        outer.pack(fill="both", expand=True, padx=(0, 20))
 
         f = scroll_frame
 

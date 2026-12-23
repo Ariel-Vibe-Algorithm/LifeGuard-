@@ -96,9 +96,6 @@ class LoginWindow:
             return
         success, message = auth_module.verify_login(username, password)
         if success:
-            self.root.unbind_all("<MouseWheel>")
-            self.root.unbind_all("<Button-4>")
-            self.root.unbind_all("<Button-5>")
             self.container.destroy()
             self.on_success(username, password)
         else:
@@ -107,39 +104,8 @@ class LoginWindow:
     # ---------------- טאב הרשמה ----------------
     def _build_register_tab(self, parent):
         """טופס הרשמה קצר: חשבון אחד, אנשי קשר ושלוש פקודות קוליות."""
-        canvas = tk.Canvas(parent, bg=T.BG, highlightthickness=0)
-        scrollbar = tk.Scrollbar(parent, orient="vertical", command=canvas.yview)
-        scroll_frame = tk.Frame(canvas, bg=T.BG)
-
-        scroll_frame.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
-        canvas.create_window((0, 0), window=scroll_frame, anchor="nw", width=T.px(420))
-        canvas.configure(yscrollcommand=scrollbar.set)
-        canvas.pack(side="left", fill="both", expand=True)
-        scrollbar.pack(side="right", fill="y")
-
-        def _on_mousewheel(event):
-            try:
-                delta = event.delta
-                if delta == 0 and hasattr(event, "num"):
-                    delta = 120 if event.num == 4 else -120
-                canvas.yview_scroll(int(-1 * (delta / 120) * 2), "units")
-            except tk.TclError:
-                pass
-
-        def _bind_wheel(_event):
-            canvas.bind_all("<MouseWheel>", _on_mousewheel)
-            canvas.bind_all("<Button-4>", _on_mousewheel)
-            canvas.bind_all("<Button-5>", _on_mousewheel)
-
-        def _unbind_wheel(_event):
-            canvas.unbind_all("<MouseWheel>")
-            canvas.unbind_all("<Button-4>")
-            canvas.unbind_all("<Button-5>")
-
-        canvas.bind("<Enter>", _bind_wheel)
-        canvas.bind("<Leave>", _unbind_wheel)
-        scroll_frame.bind("<Enter>", _bind_wheel)
-        scroll_frame.bind("<Leave>", _unbind_wheel)
+        outer, scroll_frame = T.scrollable(parent, bg=T.BG, width=420)
+        outer.pack(fill="both", expand=True)
 
         f = scroll_frame
 
@@ -477,9 +443,6 @@ class LoginWindow:
                 except Exception:
                     pass
             self.register_error_label.configure(text="")
-            self.root.unbind_all("<MouseWheel>")
-            self.root.unbind_all("<Button-4>")
-            self.root.unbind_all("<Button-5>")
             self.container.destroy()
             self._onboarding = OnboardingWindow(
                 self.root, username, has_silent_alarm=True,
@@ -530,19 +493,8 @@ class OnboardingWindow:
 
         # ההסבר עצמו מוצג מיושר לצד ימין (קנבס בצד ימין, פס גלילה בצד שמאל) - כך שהתוכן
         # מתחיל מהצד שבו קוראים קודם בעברית, בהתאם למה שהתבקש.
-        canvas = tk.Canvas(self.container, bg=T.BG, highlightthickness=0)
-        scrollbar = tk.Scrollbar(self.container, orient="vertical", command=canvas.yview)
-        scroll_frame = tk.Frame(canvas, bg=T.BG)
-        scroll_frame.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
-        canvas.create_window((0, 0), window=scroll_frame, anchor="nw", width=T.px(460))
-        canvas.configure(yscrollcommand=scrollbar.set)
-        scrollbar.pack(side="left", fill="y")
-        canvas.pack(side="right", fill="both", expand=True, padx=(0, 20))
-
-        def _wheel(event):
-            canvas.yview_scroll(int(-1 * (event.delta / 120) * 2), "units")
-        canvas.bind("<Enter>", lambda e: canvas.bind_all("<MouseWheel>", _wheel))
-        canvas.bind("<Leave>", lambda e: canvas.unbind_all("<MouseWheel>"))
+        outer, scroll_frame = T.scrollable(self.container, bg=T.BG, width=460)
+        outer.pack(fill="both", expand=True, padx=(0, 20))
 
         sections = list(self._SECTIONS)
         if not has_silent_alarm:

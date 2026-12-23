@@ -385,7 +385,7 @@ class MapScreen(tk.Frame):
         return b
 
     def _build_panel(self, p):
-        T.label(p, "מפה", 22, T.TEXT, bold=True, anchor="e").pack(fill="x", pady=(0, 8))
+        T.label(p, "ניווט", 22, T.TEXT, bold=True, anchor="e").pack(fill="x", pady=(0, 8))
         b = self._card(p, "📍 המיקום שלי")
         self.loc_label = T.label(b, "מאתר מיקום...", 11, T.TEXT_SECONDARY, anchor="e", wraplength=340)
         self.loc_label.pack(fill="x")
