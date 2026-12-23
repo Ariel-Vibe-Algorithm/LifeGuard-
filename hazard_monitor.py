@@ -54,6 +54,7 @@ class HazardMonitor:
         self._thread = None
         self.stats = {"chunks": 0, "skipped_busy": 0, "analyzed": 0, "detections": 0, "remembered_false_alarm": 0}
         self.sequence_rule = load_sequence_rule()
+        self._sounds = []                        # צלילי סכנה אחרונים למד הסכנה (danger_meter): סוג וזמן בלבד, בזיכרון
         self._soft = []                          # (זמן, האם "כמעט-צעקה") לחלונות האחרונים
 
     # ------------------------------------------------------------ false-alarm memory (false_alarm_memory.py)
@@ -218,6 +219,7 @@ class HazardMonitor:
                          "label_he": "צעקות חוזרות",
                          "explanation": f"{k} קטעי קול דמויי צעקה בתוך שניות ספורות. צעקות שמחה ומשחק נשמעות דומה.",
                          "meta": {"rule": self.sequence_rule.get("version"), "model_version": rep.get("model_version")}})
+        self._note_sounds(dets, reps, prefs0, now)
         out = []
         prefs = self.prefs_fn()
         for det in dets:
@@ -245,6 +247,23 @@ class HazardMonitor:
                     self.on_alert(kind, alert)
             out.append((kind, alert, show, why))
         return out
+
+    def _note_sounds(self, dets, reps, prefs, now):
+        """What the danger meter counts: the detections above, plus the sound-danger model at "high" even when its
+        popup is off. A sound kind and a time only, never loudness or audio."""
+        found = {d["category"]: d for d in dets}
+        if "danger_sound" not in found:
+            sds = [r["sound_danger"] for r in reps if (r.get("sound_danger") or {}).get("level") == "high"]
+            if prefs.get("danger_sound_memory", True):
+                sds = [s for s in sds if not self._remembered(s)]
+            if sds:
+                found["danger_sound"] = {"severity": "medium", "label_he": "צליל סכנה (צרחה / מכה)"}
+        new = [{"ts": now, "category": c, "severity": d["severity"], "label_he": d.get("label_he")}
+               for c, d in found.items()]
+        self._sounds = [s for s in self._sounds if now - s["ts"] <= 600][-200:] + new
+
+    def recent_sounds(self):
+        return list(self._sounds)
 
     def _area(self):
         try:
