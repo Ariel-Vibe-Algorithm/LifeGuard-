@@ -245,7 +245,7 @@ class LifeGuardApp:
         self.root.after(50, self.root.destroy)
 
     # ---------------- מעטפת האפליקציה: כותרת, מסכים, ניווט תחתון ----------------
-    NAV_ITEMS = (("home", "🏠", "בית"), ("first_aid", "🩹", "עזרה ראשונה"), ("map", "🗺️", "מפה"),
+    NAV_ITEMS = (("home", "🏠", "בית"), ("map", "🗺️", "ניווט"), ("first_aid", "🩹", "עזרה ראשונה"),
                  ("community", "🤝", "קהילה"), ("circle", "👨‍👩‍👧", "מעגל הביטחון"), ("profile", "👤", "פרופיל"))
 
     def _build_shell(self):

@@ -131,6 +131,8 @@ class LifeGuardEngine:
             on_alert=lambda kind, alert: self.on_hazard_alert(kind, alert), area_fn=self._hazard_area,
             walking_fn=self.is_safety_timer_active)
         self._hz_area = {"checked": 0.0, "located": 0.0, "area": None}
+        self._meter_loc = {"checked": 0.0, "loc": None}
+        self._meter_rating = None
         self._escort_for_incident = None     # ליווי שהטיימר שלו פג - לקישור לאירוע שנפתח
 
         self._recover_interrupted_incidents()
@@ -1488,6 +1490,31 @@ class LifeGuardEngine:
         if now - c["located"] > area_risk.FRESH_SECONDS:
             c["area"] = None
         return c["area"]
+
+    DANGER_METER_LOCATION_S = 30
+
+    def danger_level(self):
+        """רמת הסכנה עכשיו למד שבמסך הבית (danger_meter). רץ ב-thread של הממשק ברקע. None = לא לעדכן את התצוגה
+        (מעקב שקט: שום דבר על המסך לא משתנה)."""
+        import danger_meter
+        if self.state == State.SILENT_TRACKING:
+            return None
+        c, now = self._meter_loc, time.time()
+        found = bool((c["loc"] or {}).get("available"))          # שירות המיקום עונה רק אחרי כמה שניות
+        if now - c["checked"] >= (self.DANGER_METER_LOCATION_S if found else 4):
+            c["checked"] = now
+            c["loc"] = location_module.get_location(allow_ip_fallback=False)
+        return danger_meter.assess(c["loc"], self.hazard_monitor.recent_sounds(), now=now,
+                                   listening=self._voice_listener is not None and self.hazard_monitor.running(),
+                                   rating=self._meter_rating)
+
+    def rate_danger(self, safe):
+        """הדירוג של המשתמש/ת למקום ולרגע הזה: True / False / None (ביטול). בזיכרון בלבד, לא נשמר ולא נשלח."""
+        import area_risk
+        loc, now = self._meter_loc["loc"], time.time()
+        here = loc if area_risk.usable_location(loc, now) else {}
+        self._meter_rating = None if safe is None else {"safe": bool(safe), "ts": now, "lat": here.get("lat"),
+                                                        "lon": here.get("lon")}
 
     def hazard_respond(self, alert, response, reason=None):
         """רישום תגובת המשתמש/ת וסגירת האירוע (שקט לפי סוג התגובה). לא מבצע את הפעולה עצמה."""

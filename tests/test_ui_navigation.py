@@ -62,6 +62,18 @@ def test_main_window_builds(app):
     assert a.status_label.winfo_exists()
 
 
+def test_navigation_tab_comes_before_first_aid(app):
+    a, root = app
+    assert [(k, label) for k, _icon, label in a.NAV_ITEMS][:3] == [
+        ("home", "בית"), ("map", "ניווט"), ("first_aid", "עזרה ראשונה")]
+    cells = a.nav_buttons["home"].master.master.pack_slaves()          # החלון מוסתר בבדיקות: סדר האריזה, לא מיקום
+    shown = [k for c in cells for k, b in a.nav_buttons.items() if b.master is c]
+    assert shown[:4] == ["home", "map", "first_aid", "community"]
+    assert all(c.pack_info()["side"] == "right" for c in cells)        # מימין לשמאל
+    a.nav_buttons["map"].invoke()
+    assert a.current_screen == "map"
+
+
 def test_open_safety_center_and_select_scenario(app):
     a, root = app
     a._open_safety_center()
