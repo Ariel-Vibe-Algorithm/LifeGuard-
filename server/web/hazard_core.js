@@ -93,6 +93,21 @@ export const REASONS_EN = { music_tv: 'Music / TV', fireworks: 'Fireworks', horn
 
 export const fmt = (s, vars) => String(s).replace(/\{(\w+)\}/g, (m, k) => (vars && vars[k] != null ? String(vars[k]) : m));
 
+/** Python f"{x:.{d}f}": like toFixed, but an exact binary tie rounds half to even (2.25 -> "2.2"), as Python does. */
+export function pyFixed(x, d) {
+  x = Number(x);
+  if (!Number.isFinite(x)) return String(x);
+  const ex = Math.abs(x).toFixed(Math.min(100, d + 30));        // exact decimal digits of the binary value
+  const cut = ex.indexOf('.') + 1 + d;
+  if (ex[cut] === '5' && /^0*$/.test(ex.slice(cut + 1))) {
+    const down = Number(ex.slice(0, cut).replace(/\.$/, ''));
+    const lastDigit = Number(ex[d ? cut - 1 : cut - 2]);
+    const v = lastDigit % 2 === 0 ? down : down + 10 ** -d;
+    return (x < 0 ? '-' : '') + v.toFixed(d);
+  }
+  return x.toFixed(d);
+}
+
 // ------------------------------------------------------------------ prefs (validation like hazard_alerts.save_prefs)
 export function cleanPrefs(p, { canVibrate = true } = {}) {
   const out = { ...PWA_DEFAULTS };
@@ -193,11 +208,13 @@ export function mergeEvents(reps) {
 }
 
 export class MonitorCore {
-  /** sequenceRule: models/shout_sequence.json (or null = rule off); canShow: () => [ok, reason]; prefsFn: () => prefs */
-  constructor({ sequenceRule = null, canShow = () => [true, null], prefsFn = () => ({ ...DEFAULTS }), clock, record, onAlert } = {}) {
+  /** sequenceRule: models/shout_sequence.json (or null = rule off); canShow: () => [ok, reason]; prefsFn: () => prefs;
+   *  walkingFn: () => is the user on the way now ("ליווי הביתה" active) - hazard_monitor's walking_fn; none = not walking */
+  constructor({ sequenceRule = null, canShow = () => [true, null], prefsFn = () => ({ ...DEFAULTS }), clock, record, onAlert, walkingFn } = {}) {
     this.sequenceRule = sequenceRule && ['k', 't_low', 's_low', 'span_s'].every((k) => k in sequenceRule) ? sequenceRule : null;
     this.canShow = canShow;
     this.prefsFn = prefsFn;
+    this.walkingFn = walkingFn || (() => false);
     this.manager = new AlertManager(clock);
     this.record = record || (() => {});
     this.onAlert = onAlert || (() => {});
@@ -251,6 +268,30 @@ export class MonitorCore {
         category: 'distress_voice', severity: 'medium', confidence: Number(d.probability || 0), label_he: 'קול מצוקה (צרחה / צעקה / בכי)',
         explanation: 'צליל שדומה לצרחה, צעקה או בכי. צעקות שמחה ומשחק נשמעות דומה.',
         meta: { score: d.score ?? null, model_version: rep.model_version ?? null },
+      });
+    }
+    // The CLAP sound-danger model (clap_engine.js, report.sound_danger) - hazard_monitor's rule: only level "high"
+    // (precision-first; "check" is for the risk assessment only), only when the user turned it on
+    // (danger_sound_listen, default off), and with danger_sound_walk_only (default on) only while "ליווי הביתה" is
+    // active (unknown state = no popup). No false-alarm memory in the PWA (the desktop keeps fingerprints; here no
+    // report carries one). Never SOS: it only opens the same sheet as every other detection.
+    let listen = !!prefs0.danger_sound_listen;
+    if (listen && prefs0.danger_sound_walk_only) {
+      try { listen = !!this.walkingFn(); } catch { listen = false; }
+    }
+    const sds = listen ? valid.map((r) => r.sound_danger).filter((s) => s && s.level === 'high') : [];
+    if (sds.length && !d.detected) {
+      let sd = sds[0];
+      for (const s of sds.slice(1)) if ((s.probability || 0) > (sd.probability || 0)) sd = s;
+      const raised = sd.area_tier === 'elevated' || sd.area_tier === 'high';
+      dets.push({
+        category: 'danger_sound', severity: 'medium', confidence: Number(sd.probability || 0), label_he: 'צליל סכנה (צרחה / מכה)',
+        explanation: 'צליל שדומה לצרחה או למכה. צחוק, קהל וספורט נשמעים לפעמים דומה.'
+          + (raised ? ` באזור הזה (פשיעה פי ${pyFixed(sd.area_ratio, 1)} מהחציון) הרגישות מוגברת.` : ''),
+        meta: {
+          model: sd.model ?? null, threshold: sd.high_threshold ?? null, area_ratio: sd.area_ratio ?? null,
+          area_tier: sd.area_tier ?? null, model_version: rep.model_version ?? null, area_lowered: raised,
+        },
       });
     }
     if (!d.detected && this.sequenceFired(now)) {

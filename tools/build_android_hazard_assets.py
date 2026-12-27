@@ -8,7 +8,7 @@ build_android_hazard_assets.py - מייצא את מנוע הסכנה הקולי 
     models/hazard_audio_v2.npz   -> v2: שלב 1 + שלב 2 לכל קטגוריה, ספים, Platt, רשימת מחלקות YAMNet "מבלבלות"
     models/distress_head.npz     -> ראש המצוקה (רגרסיה לוגיסטית על context_features) + סף
     models/shout_sequence.json   -> כלל "רצף צעקות"
-    research/models/yamnet/yamnet_class_map.csv -> אינדקסים של המחלקות המבלבלות (hazard_features.CURATED)
+    models/yamnet_class_map.csv -> אינדקסים של המחלקות המבלבלות (hazard_features.CURATED)
 
 פלט:
     android/app/src/main/assets/hazard/hazard_models.json  (מטא-דאטה + טבלת מערכים)

@@ -485,3 +485,40 @@ def test_static_files_block_path_traversal(srv):
         with pytest.raises(urllib.error.HTTPError) as e:
             urllib.request.urlopen(url + bad)
         assert e.value.code == 404, bad
+
+
+def test_pwa_serves_the_clap_model_from_models_and_allows_only_wasm(srv):
+    """The PWA's CLAP sound-danger model: exactly 3 files from the repo's models/ (not a copy under server/web), the
+    vendored onnxruntime-web with WebAssembly MIME types, and 'wasm-unsafe-eval' only on /app/ (never eval / inline)."""
+    import hashlib
+    import os
+    httpd, url = srv
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(root, "models", "clap_head.json"), encoding="utf-8") as fh:
+        head = json.load(fh)
+    r = urllib.request.urlopen(url + "/app/models/clap_head.json")
+    assert r.headers["Content-Type"] == "application/json" and json.loads(r.read()) == head
+    for name, key in (("clap_head.bin", "bin_sha256"), ("clap_audio.onnx", "onnx_sha256")):
+        r = urllib.request.urlopen(url + "/app/models/" + name)
+        data = r.read()
+        assert r.headers["Content-Type"] == "application/octet-stream" and int(r.headers["Content-Length"]) == len(data)
+        assert hashlib.sha256(data).hexdigest() == head[key], name
+    csp = r.headers["Content-Security-Policy"]
+    assert "script-src 'self' 'wasm-unsafe-eval';" in csp and "'unsafe-eval'" not in csp.replace("'wasm-unsafe-eval'", "")
+    assert "connect-src 'self'" in csp and "unsafe-inline" not in csp
+    # nothing else from models/, and no way out of it
+    for bad in ("/app/models/sound_danger_clap.npz", "/app/models/area_risk.json.gz", "/app/models/clap_audio.onnx.bak",
+                "/app/models/../models/clap_audio.onnx", "/app/models/%2e%2e/config.py", "/app/models/CLAP_LICENSE.md"):
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(url + bad)
+        assert e.value.code == 404, bad
+    # the vendored runtime: module script + wasm, served with the right types
+    r = urllib.request.urlopen(url + "/app/vendor/onnxruntime-web/ort.wasm.bundle.min.mjs")
+    assert r.headers["Content-Type"].startswith("text/javascript")
+    r = urllib.request.urlopen(url + "/app/vendor/onnxruntime-web/ort-wasm-simd-threaded.wasm")
+    assert r.headers["Content-Type"] == "application/wasm" and r.read(4) == b"\0asm"
+    # the app page may compile WebAssembly; pages outside the PWA keep the strict policy
+    page = urllib.request.urlopen(url + "/app/").headers["Content-Security-Policy"]
+    assert "script-src 'self' 'wasm-unsafe-eval';" in page and "frame-ancestors 'none'" in page
+    admin = urllib.request.urlopen(url + "/admin/").headers["Content-Security-Policy"]
+    assert "script-src 'self';" in admin and "wasm" not in admin

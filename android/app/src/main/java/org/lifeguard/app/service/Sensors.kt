@@ -15,6 +15,7 @@ import android.os.Looper
 import androidx.core.content.ContextCompat
 import org.lifeguard.app.LG
 import org.lifeguard.app.api.GeoPoint
+import org.lifeguard.app.core.ShakeDetector
 import android.os.SystemClock
 
 fun hasLocationPermission(ctx: Context) =
@@ -97,7 +98,8 @@ class LocationTracker(private val ctx: Context) : LocationListener {
         }
         if (l.provider == LocationManager.GPS_PROVIDER) {
             // עצירה פתאומית היא עכשיו אות אחד במיזוג החיישנים (לבד היא לא שואלת "הכל בסדר?")
-            LG.motion.onLocation(l.time / 1000.0, l.latitude, l.longitude)?.let { LG.onMotionPrompt(it) }
+            LG.motion.onLocation(l.time / 1000.0, l.latitude, l.longitude,
+                if (l.hasSpeed()) l.speed.toDouble() else null)?.let { LG.onMotionPrompt(it) }
         }
     }
 
@@ -140,8 +142,9 @@ class LocationTracker(private val ctx: Context) : LocationListener {
  * חיישן תאוצה + ג'ירוסקופ (אם קיים) -> MotionFusion -> "הכל בסדר?" רק כשיש ≥2 אותות מאששים.
  * זמני האירועים מומרים ל-epoch (SensorEvent.timestamp הוא זמן מאתחול) כדי שה-"at" באותות יהיה זמן אמיתי.
  */
-class MotionSensor(ctx: Context) : SensorEventListener {
+class MotionSensor(private val ctx: Context) : SensorEventListener {
     private val sm = ctx.getSystemService(SensorManager::class.java)
+    private val shake = ShakeDetector()
     private var on = false
     @Volatile private var epochOffsetMs = 0L
     private var offsetAt = 0L
@@ -158,7 +161,7 @@ class MotionSensor(ctx: Context) : SensorEventListener {
             on = sm.registerListener(this, acc, SensorManager.SENSOR_DELAY_GAME)
             if (!on) sm.unregisterListener(this)
         } else {
-            sm.unregisterListener(this); on = false; LG.motion.reset()
+            sm.unregisterListener(this); on = false; LG.motion.reset(); shake.reset()
         }
     }
 
@@ -171,11 +174,27 @@ class MotionSensor(ctx: Context) : SensorEventListener {
         if (SystemClock.elapsedRealtime() - offsetAt > 60_000) updateOffset()   // שינוי שעון ידני / סנכרון רשת
         val t = epochOffsetMs + e.timestamp / 1_000_000L
         when (e.sensor.type) {
-            Sensor.TYPE_GYROSCOPE -> LG.motion.onGyro(t, e.values[0], e.values[1], e.values[2])
-            Sensor.TYPE_ACCELEROMETER ->
-                LG.motion.onAccel(t, e.values[0], e.values[1], e.values[2])?.let { LG.onMotionPrompt(it) }
+            Sensor.TYPE_GYROSCOPE -> if (LG.store.fallDetection) LG.motion.onGyro(t, e.values[0], e.values[1], e.values[2])
+            Sensor.TYPE_ACCELEROMETER -> {
+                if (LG.store.fallDetection)
+                    LG.motion.onAccel(t, e.values[0], e.values[1], e.values[2])?.let { LG.onMotionPrompt(it) }
+                val mode = LG.store.shakeMode
+                if (mode != "off" && shake.onSample(t, e.values[0], e.values[1], e.values[2])) onShake(mode)
+            }
         }
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+
+    /** shake gesture -> SOS like the SOS button (trigger manual); one short vibration so the user knows it worked */
+    private fun onShake(mode: String) {
+        if (IncidentManager.isActive) return
+        runCatching {
+            val v = if (android.os.Build.VERSION.SDK_INT >= 31)
+                ctx.getSystemService(android.os.VibratorManager::class.java)?.defaultVibrator
+            else @Suppress("DEPRECATION") ctx.getSystemService(android.os.Vibrator::class.java)
+            v?.vibrate(android.os.VibrationEffect.createOneShot(200, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+        }
+        IncidentManager.startSos(ctx.applicationContext, if (mode == "loud") "loud" else "silent", source = "shake")
+    }
 }
