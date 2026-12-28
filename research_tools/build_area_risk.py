@@ -3,6 +3,7 @@
 build_area_risk.py - בונה את models/area_risk.json.gz: גבול + יחס לכל אחד מ-530 האזורים של dashboard/data/cleaned.csv.
 
   python research_tools/build_area_risk.py
+  cd model/violence_v2 && python deploy.py      # התחזית במקום היחס, והסרת אזורים שהגבול שלהם לא תואם לקוד המשטרה
 
 יחס = הגבוה מבין ratio_2024, ratio_2025 (שתי השנים האחרונות). אזור שלא נמצא בקובץ הנקי לא נכנס, ולכן באפליקציה הוא
 "לא ידוע". גבולות: הלמ"ס, אזורים סטטיסטיים 2022 (שכבת ArcGIS ציבורית שמפרסמת Systematics), מפושטים ל-~5 מ'.
@@ -42,7 +43,7 @@ def main():
                  for code in sorted(set(r["unit"].split(":")[1].split("+")))]      # KeyError = קוד בלי גבול -> נכשל בקול
         lats = [v for p in polys for ring in p for v in ring[0::2]]
         lons = [v for p in polys for ring in p for v in ring[1::2]]
-        areas.append({"ratio": max(float(r["ratio_2024"]), float(r["ratio_2025"])),
+        areas.append({"unit": r["unit"], "ratio": max(float(r["ratio_2024"]), float(r["ratio_2025"])),
                       "box": [min(lats), min(lons), max(lats), max(lons)], "polys": polys})
     doc = {"version": "area_risk_v1", "retrieved": datetime.date.today().isoformat(),
            "attribution": "הלשכה המרכזית לסטטיסטיקה (הלמ\"ס), אזורים סטטיסטיים 2022",
