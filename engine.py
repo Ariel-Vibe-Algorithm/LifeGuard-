@@ -1486,7 +1486,9 @@ class LifeGuardEngine:
             c["checked"] = now
             loc = location_module.get_location(allow_ip_fallback=False) or {}
             if loc.get("available"):
-                c.update(area=area_risk.lookup(loc, now), located=float(loc.get("timestamp") or now))
+                import area_updates
+                c.update(area=area_updates.apply(area_risk.lookup(loc, now), self.username, loc, now),
+                         located=float(loc.get("timestamp") or now))
         if now - c["located"] > area_risk.FRESH_SECONDS:
             c["area"] = None
         return c["area"]
@@ -1504,17 +1506,57 @@ class LifeGuardEngine:
         if now - c["checked"] >= (self.DANGER_METER_LOCATION_S if found else 4):
             c["checked"] = now
             c["loc"] = location_module.get_location(allow_ip_fallback=False)
-        return danger_meter.assess(c["loc"], self.hazard_monitor.recent_sounds(), now=now,
-                                   listening=self._voice_listener is not None and self.hazard_monitor.running(),
-                                   rating=self._meter_rating)
+        r = danger_meter.assess(c["loc"], self.hazard_monitor.recent_sounds(), now=now,
+                                listening=self._voice_listener is not None and self.hazard_monitor.running(),
+                                rating=self._meter_rating, username=getattr(self, "username", None))
+        import sound_answers
+        c["area_level"] = r["area_level"]
+        # "שמענו משהו. הכול בסדר?": רק על צליל לא ברור, לא באמצע אירוע, ולא שוב בתוך 10 דקות מתשובה
+        waited = now - getattr(self, "_sound_answered", 0.0) >= sound_answers.ASK_EVERY_S
+        r["ask"] = r["checking"] if waited and self.state == State.IDLE else None
+        return r
+
+    def answer_sound(self, ok, asked):
+        """התשובה לשאלה על צליל לא ברור (asked = מועד הצליל). לא מפעיל SOS ולא מכבה זיהוי.
+        "לא בטוח" = כמו הדירוג "לא בטוח כאן"."""
+        import sound_answers
+        self._sound_answered = time.time()
+        sound = next((s for s in reversed(self.hazard_monitor.recent_sounds()) if s["ts"] == asked), {})
+        try:
+            sound_answers.add(self.username, ok, sound, self._meter_loc.get("area_level"))
+        except Exception as exc:  # noqa: BLE001 - השמירה היא בונוס; המד עצמו חייב להתעדכן
+            self.log(f"⚠️ שמירת התשובה על הצליל נכשלה: {exc}")
+        if ok:
+            self.hazard_monitor.forget_unclear(asked)
+        else:
+            self.rate_danger(False)
 
     def rate_danger(self, safe):
-        """הדירוג של המשתמש/ת למקום ולרגע הזה: True / False / None (ביטול). בזיכרון בלבד, לא נשמר ולא נשלח."""
+        """הדירוג של המשתמש/ת למקום ולרגע הזה: True / False / None (ביטול). הדירוג עצמו בזיכרון בלבד.
+        "לא בטוח" גם מעדכן את רמת הסיכון של המקום לביקורים הבאים (area_updates: במחשב, מוצפן, לא נשלח)."""
         import area_risk
         loc, now = self._meter_loc["loc"], time.time()
         here = loc if area_risk.usable_location(loc, now) else {}
         self._meter_rating = None if safe is None else {"safe": bool(safe), "ts": now, "lat": here.get("lat"),
                                                         "lon": here.get("lon")}
+        user = getattr(self, "username", None)
+        if user and here:
+            import area_updates
+            if safe is False:
+                area_updates.record(user, here, "rated_unsafe", now)
+            else:                                    # "בטוח כאן" או ביטול: מוחק את הדיווחים שלי במקום הזה
+                area_updates.forget_here(user, here, now)
+            self._hz_area["checked"] = 0.0
+
+    def _confirm_danger_here(self, kind, location=None):
+        """המשתמש/ת אישר/ה סכנה: מעדכן את רמת הסיכון של המקום. כשל כאן לעולם לא מפריע ל-SOS."""
+        try:
+            import area_updates
+            loc = location or location_module.get_location(allow_ip_fallback=False)
+            if area_updates.record(self.username, loc, kind):
+                self._hz_area["checked"] = 0.0
+        except Exception as exc:  # noqa: BLE001
+            self.log(f"⚠️ עדכון רמת הסיכון של המקום נכשל: {exc}")
 
     def hazard_respond(self, alert, response, reason=None):
         """רישום תגובת המשתמש/ת וסגירת האירוע (שקט לפי סוג התגובה). לא מבצע את הפעולה עצמה."""
@@ -1523,6 +1565,8 @@ class LifeGuardEngine:
         self.hazard_monitor.manager.close(alert, response)
         # "false alarm" on a danger-sound popup: the same sound won't pop up again (false_alarm_memory.py)
         self.hazard_monitor.forget_alert(alert, response == "false_alarm")
+        if response in ("sos", "contacts"):          # המשתמש/ת אישר/ה שהסכנה אמיתית. ברקע: לא מעכב את ה-SOS
+            threading.Thread(target=self._confirm_danger_here, args=("sound_confirmed",), daemon=True).start()
 
     def hazard_activate_sos(self, alert):
         """אחרי אישור מפורש בלבד (החלון שואל). אותו מסלול כמו לחיצה על הכפתור: הערכת סיכון + ספירה לאחור."""
@@ -1595,6 +1639,11 @@ class LifeGuardEngine:
         if self.current_event is not None and self.current_event.get("photos"):
             threading.Thread(target=self._process_evidence, args=(self.current_event["event_id"], rating),
                              daemon=True).start()
+        if self.current_event is not None and rating in ("true_event", "felt_danger"):
+            # איפה שהאירוע התחיל, לא איפה שדורג. record דורש מיקום מדויק; גיל המיקום לא רלוונטי כאן
+            first = next((x for x in self.current_event.get("locations") or [] if x.get("is_precise")), None)
+            if first:
+                self._confirm_danger_here("event_confirmed", dict(first, timestamp=time.time()))
         self.current_event = None
         self._set_state(State.IDLE)
 

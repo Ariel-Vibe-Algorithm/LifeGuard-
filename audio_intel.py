@@ -248,6 +248,9 @@ def analyze(audio, sr, log_callback=None, area_ratio=None):
     try:
         import sound_danger
         report["sound_danger"] = sound_danger.assess(emb, x16, area_ratio)
+        if (report["sound_danger"] or {}).get("level") == "high":
+            import sound_confirm
+            report["sound_danger"]["confirmed"] = sound_confirm.confirmed(scores, report["sound_danger"].get("score"))
     except Exception as exc:  # noqa: BLE001 - optional model; the rest of the report is unchanged
         if log_callback:
             log_callback(f"⚠️ מודל הסכנה הקולי נכשל: {exc}")

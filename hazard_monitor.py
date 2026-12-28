@@ -36,6 +36,9 @@ def load_sequence_rule():
         return None
 
 
+VOICE_LIKE = ("distress_voice", "scream", "danger_sound")      # danger_meter.VOICE_KINDS
+
+
 class HazardMonitor:
     def __init__(self, username, can_show=lambda: (True, None), on_alert=None, analyze=None, prefs_fn=None, area_fn=None,
                  walking_fn=None):
@@ -79,6 +82,10 @@ class HazardMonitor:
         """The user answered this popup. On "false alarm" its windows' fingerprints go to the memory (if enabled).
         Returns how many were remembered."""
         model, fps = self._fps.pop(alert.get("id"), (None, []))
+        if false_alarm:                              # גם מד הסכנה שוכח: צחוק שסומן "התראת שווא" לא משאיר "לא בטוח"
+            cat = alert.get("category")
+            gone = VOICE_LIKE if cat in VOICE_LIKE else (cat,)
+            self._sounds = [s for s in self._sounds if s["category"] not in gone]
         if not false_alarm or not fps:
             return 0
         try:
@@ -258,12 +265,23 @@ class HazardMonitor:
                 sds = [s for s in sds if not self._remembered(s)]
             if sds:
                 found["danger_sound"] = {"severity": "medium", "label_he": "צליל סכנה (צרחה / מכה)"}
-        new = [{"ts": now, "category": c, "severity": d["severity"], "label_he": d.get("label_he")}
-               for c, d in found.items()]
+        # קול דמוי צרחה: האם שני המודלים מסכימים (sound_confirm). לא מאומת = המד מחכה לעוד בסיס
+        agreed = any((r.get("sound_danger") or {}).get("level") == "high" and r["sound_danger"].get("confirmed")
+                     for r in reps)
+        # ציון המודל נשמר ליד תשובת המשתמש/ת, אם נשאלה (sound_answers)
+        scores = [r["sound_danger"]["score"] for r in reps if (r.get("sound_danger") or {}).get("score") is not None]
+        new = [{"ts": now, "category": c, "severity": d["severity"], "label_he": d.get("label_he"),
+                "score": round(float(max(scores)), 3) if scores and c in VOICE_LIKE else None,
+                "confirmed": agreed or c not in VOICE_LIKE} for c, d in found.items()]
         self._sounds = [s for s in self._sounds if now - s["ts"] <= 600][-200:] + new
 
     def recent_sounds(self):
         return list(self._sounds)
+
+    def forget_unclear(self, until):
+        """"הכול בסדר": המד שוכח קולות לא ברורים שנשמעו עד השאלה. צליל מאומת או חדש יותר נשאר."""
+        self._sounds = [s for s in self._sounds
+                        if s["ts"] > until or s["category"] not in VOICE_LIKE or s.get("confirmed", True)]
 
     def _area(self):
         try:

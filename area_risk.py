@@ -4,8 +4,8 @@ area_risk.py - רמת הסיכון של האזור שבו נמצאים, והשפ
 
 הרעיון: הצליל הוא הראיה. האזור רק קובע כמה ראיה צריך. ככל שהאזור מסוכן יותר, הסף לזיהוי צליל נמוך יותר.
 
-- **יחס האזור** = שיעור תיקי המשטרה לתושב חלקי החציון של אותה עיר, הגבוה מבין שתי השנים האחרונות. זה הכלל שניצח
-  את המודלים (model/compare_models.py), מוזז לשנים האחרונות שיש. 2 ומעלה = אזור בסיכון גבוה.
+- **יחס האזור** = תחזית לשיעור תיקי האלימות והאיומים לתושב חלקי החציון של אותה עיר (model/violence_v2). 2 ומעלה =
+  המודל מסמן את האזור כסיכון גבוה. דיווחים שהמשתמש/ת אישר/ה יכולים להעלות אותו (area_updates).
 - **רגישות** 0..1 עולה ברצף: יחס 1 (אזור רגיל) -> 0, יחס 2 -> 0.5, יחס 3 ומעלה -> 1. זו מדיניות, לא מספר שנלמד.
 - **הסף** יורד באופן לינארי מהסף הרגיל (רגישות 0) לסף המרבי שנמדד (models/area_sensitivity.json, רגישות 1).
 
@@ -30,7 +30,7 @@ FRESH_SECONDS = 600
 _KEY = "area_sensitivity"
 _CACHE = {}
 UNKNOWN = {"known": False, "ratio": None, "level": "unknown", "sensitivity": 0.0}
-NOTE_HE = "באזור הזה יש יותר תיקי משטרה לתושב מהרגיל בעיר, ולכן הזיהוי כאן רגיש יותר"
+NOTE_HE = "באזור הזה הסיכון גבוה מהרגיל בעיר (תיקי אלימות ואיומים, או דיווח שלך), ולכן הזיהוי כאן רגיש יותר"
 
 
 def _load(path, opener):
@@ -141,7 +141,8 @@ def ratio_at(location, username=None, now=None):
     or the area is unknown; None never means "safe"."""
     if username is not None and not enabled(username):
         return None
-    return sound_ratio(lookup(location, now))
+    import area_updates
+    return sound_ratio(area_updates.apply(lookup(location, now), username, location, now))
 
 # ================================================================= הגדרה (ברירת מחדל: פעיל)
 def enabled(username):

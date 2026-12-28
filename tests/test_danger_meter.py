@@ -171,3 +171,62 @@ def test_indicator_shows_opens_and_rates(shared_root):
         assert "כבוי" in ind.button.cget("text") and not ind.rate_box.winfo_manager()
     ind.window.destroy()
     ind.button.destroy()
+
+
+def test_a_fresh_danger_sound_is_enough_in_a_quiet_area():
+    assert run()["level_he"] == "נראה בטוח"
+    assert run(sounds=[snd("danger_sound")])["level_he"] == "לא בטוח"
+    assert run(sounds=[snd("danger_sound")], places=[POLICE])["level"] == "medium"
+    assert run(sounds=[snd("danger_sound", ago=300)])["level"] == "low"                # one voice-like sound fades fast
+    assert run(sounds=[snd("alarm", "low")])["level"] == "low"
+
+
+def unsure(ago=5, **kw):
+    return dict(snd("danger_sound", ago=ago), confirmed=False, **kw)
+
+
+def test_a_sound_only_one_model_heard_needs_more_basis():
+    for known in (True, False):
+        r = run(sounds=[unsure()], known=known)
+        assert r["level"] == "low" and r["level_he"] == "בודקים צליל" and "לא ברור" in r["up"][0]   # never "looks safe"
+        assert run(sounds=[unsure(20), unsure(5)], known=known)["level_he"] == "לא בטוח"            # it came back
+        assert run(sounds=[snd("danger_sound", ago=6), unsure(5)], known=known)["level_he"] == "לא בטוח"
+    assert run("elevated", 1.6, sounds=[unsure()])["level_he"] == "לא בטוח"                         # a risky area
+
+
+def test_a_glass_break_does_not_hold_the_level_for_ten_minutes():
+    assert run(sounds=[snd("glass_break")])["level"] == "medium"
+    assert run(sounds=[snd("glass_break", ago=300)])["level"] == "low"
+
+
+def _monitor(sd, distress=None):
+    rep = {"events": [], "quality": {"status": "ok"}, "distress": distress or {}, "sound_danger": sd}
+    return hazard_monitor.HazardMonitor("u", analyze=lambda x, sr: rep, prefs_fn=lambda: {"danger_sound_memory": False})
+
+
+@pytest.mark.parametrize("sd,want", [({"level": "high", "confirmed": True}, True),
+                                     ({"level": "high", "confirmed": False}, False), ({"level": "none"}, False)])
+def test_monitor_marks_whether_both_models_agree(sd, want):
+    m = _monitor(sd, {"detected": True, "score": 1.0, "probability": 0.6})
+    m.process(np.zeros(24000, np.float32), now=NOW)
+    assert m.recent_sounds() and all(s["confirmed"] is want for s in m.recent_sounds())
+
+
+def test_false_alarm_clears_the_sound_from_the_meter():
+    m = _monitor({"level": "high", "confirmed": True})
+    m.process(np.zeros(24000, np.float32), now=NOW)
+    m.forget_alert({"id": "x", "category": "danger_sound"}, False)
+    assert m.recent_sounds()
+    m.forget_alert({"id": "x", "category": "danger_sound"}, True)
+    assert m.recent_sounds() == []
+
+
+def test_second_opinion_scream_against_laughter():
+    import sound_confirm as C
+    C._index()
+    y = np.full((3, 521), 0.001)
+    y[1, C._IDX["scream"][0]] = 0.5
+    assert C.confirmed(y)
+    y[2, C._IDX["confuser"][0]] = 0.99
+    y[1, C._IDX["scream"][0]] = 0.05
+    assert not C.confirmed(y) and C.confirmed(y, clap_score=1.5)
