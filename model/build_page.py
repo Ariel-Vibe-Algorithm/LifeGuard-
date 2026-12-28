@@ -1,4 +1,6 @@
 """Build docs/index.html from selection.json and test_results.json:  python model/build_page.py"""
+import csv
+import gzip
 import json
 import re
 from html import escape
@@ -9,6 +11,12 @@ sel = json.loads((HERE / "selection.json").read_text(encoding="utf-8"))
 res = json.loads((HERE / "test_results.json").read_text(encoding="utf-8"))
 assert (sel["chosen"], sel["best_model"]) == ("rule_either_year", "gradient_boosting"), "choice changed: rewrite the text"
 AREA = json.loads((HERE.parent / "models" / "area_sensitivity.json").read_text(encoding="utf-8"))["categories"]
+with open(HERE / "violence_v2" / "dataset" / "boundary_overlap.csv", encoding="utf-8") as fh:
+    OVERLAP = [r["overlap"] for r in csv.DictReader(fh)]
+N_ALL, N_OUT = len(OVERLAP), sum(1 for v in OVERLAP if v and float(v) < 0.5)      # areas whose 2011/2022 borders don't match
+with gzip.open(HERE.parent / "models" / "area_risk.json.gz", "rt", encoding="utf-8") as fh:
+    N_APP = len(json.load(fh)["areas"])
+assert N_APP == N_ALL - N_OUT, "the app's areas changed: rewrite the text"
 T, CV, S = res["table"], sel["train_cv"], res["sample_scores"]
 R, G, B = T["rule_either_year"], T["gradient_boosting"], T["always_no"]
 SG = res["sample_scores_model"]
@@ -240,7 +248,8 @@ th,td{{text-align:start;padding:9px 10px;border-bottom:1px solid var(--line);ver
 <div class="wrap" tabindex="0"><table><thead><tr><th>מבחן 2026</th><th>פספוסים</th><th>התראות שווא</th><th>Recall</th><th>Precision</th><th>F2</th></tr></thead><tbody>{v2_table}</tbody></table></div>
 <ul><li><strong>באלימות ואיומים המודל ניצח את הכלל,</strong> בעיקר בפחות התראות שווא: {VM["FP"]} במקום {VR["FP"]}. הפרש ה־F2 הוא 0.034 (רווח סמך 95%: 0.013 עד 0.061).</li>
 <li><strong>בכל סוגי התיקים אין שיפור,</strong> והכלל הפשוט נשאר טוב לפחות כמוהו.</li>
-<li><strong>מה באפליקציה היום:</strong> התחזית של המודל החדש קובעת כמה האפליקציה רגישה לצלילים בכל אזור.</li>
+<li><strong>מה באפליקציה היום:</strong> התחזית של המודל החדש קובעת כמה האפליקציה רגישה לצלילים, ב־{N_APP} מתוך {N_ALL} האזורים. בכל מקום אחר היא עונה „לא ידוע” ומשתמשת בסף הרגיל.</li>
+<li><strong>טעות שמצאנו (28.12.2026):</strong> קודי האזורים של המשטרה הם לפי חלוקת 2011, ואנחנו חיברנו אותם לגבולות ולאוכלוסייה של 2022. ב־{N_OUT} אזורים פחות מחצי מהשטח חופף, ולכן הסרנו אותם מהאפליקציה. כל תוצאות האזורים בדף, גם של M3, עדיין כוללות אותם. השלב הבא: לבנות את הנתונים מחדש על חלוקת 2011.</li>
 <li><strong>מגבלות:</strong> 2026 כוללת רק שלושה רבעונים. אותם אזורים מופיעים באימון ובמבחן, בשנים שונות. הגרסה שבאפליקציה אומנה מחדש גם על 2026, ולכן לה עצמה אין עדיין מבחן.</li></ul>
 <p class="note">הפרטים, הפרוטוקול והקוד: <code>model/violence_v2/</code>.</p></section>
 
