@@ -876,7 +876,7 @@ streamlit run dashboard/app.py
 |---|---|---|
 | **עמית מוסרי** | מוביל הפרויקט, תכנות, איסוף נתונים והובלת המחקר | [amitmosseri01-cloud](https://github.com/amitmosseri01-cloud), [amitmosseri-cpu](https://github.com/amitmosseri-cpu) |
 | **דניאל למברסקי** | תכנות ואיסוף נתונים | [danielemb1](https://github.com/danielemb1) |
-| **רועי** | איסוף נתונים | [roei789](https://github.com/roei789) |
+| **רועי בכר** | איסוף נתונים | [roei789](https://github.com/roei789) |
 | **יהב כהן** | הצגה ועיצוב | [Yahavb97](https://github.com/Yahavb97) |
 | **עמית כהן** | איסוף נתונים ועיצוב מוצר | [aamitochen](https://github.com/aamitochen) |
 
