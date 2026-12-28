@@ -33,6 +33,13 @@ class DangerIndicator:
         self.button = T.PillButton(parent, text="", command=self.open, fill=T.CARD_BG_ALT, fg=T.TEXT_MUTED, size=12,
                                    padx=14, pady=6)
         self.button.pack(fill="x", pady=(4, 6))
+        # שאלה שקטה מתחת לאינדיקטור: בלי חלון קופץ, בלי צליל ובלי לקחת מיקוד. בלי תשובה היא נעלמת לבד
+        self.ask_row = tk.Frame(parent, bg=T.CARD_BG)
+        T.label(self.ask_row, "שמענו משהו. הכול בסדר?", 12, T.TEXT, bold=True, anchor="e").pack(side="right")
+        T.PillButton(self.ask_row, text="לא בטוח", command=lambda: self.answer(False), fill=T.RED_BG, fg=T.RED,
+                     size=11).pack(side="left")
+        T.PillButton(self.ask_row, text="הכול בסדר", command=lambda: self.answer(True), fill=T.GREEN_BG, fg=T.GREEN,
+                     size=11).pack(side="left", padx=6)
         self._paint()
 
     def _paint(self):
@@ -45,6 +52,10 @@ class DangerIndicator:
             text = f"{ICON[r['level']]}  המקום שלך: {r['level_he']} · {'דירגת' if r['rated'] is not None else 'לדירוג'} ‹"
             fg, bg = colors(r["level"])
         self.button.configure(text=text, fg=fg, bg=bg)
+        if self.on and self.result and self.result.get("ask"):
+            self.ask_row.pack(fill="x", pady=(0, 6), after=self.button)
+        else:
+            self.ask_row.pack_forget()
 
     # ---------- רענון ----------
     def refresh(self):
@@ -109,7 +120,8 @@ class DangerIndicator:
                      size=12).pack(side="right")
         T.PillButton(row, text="לא בטוח כאן", command=lambda: self.rate(False), fill=T.RED_BG, fg=T.RED,
                      size=12).pack(side="right", padx=8)
-        hint = T.label(self.rate_box, "הדירוג תקף לשעה, כאן ובסביבה הקרובה. הוא לא שולח התראה: בסכנה לוחצים SOS.", 10,
+        hint = T.label(self.rate_box, "הדירוג תקף לשעה. \"לא בטוח\" גם מעלה את רמת הסיכון של המקום לשבועות הקרובים (נשמר רק אצלך). "
+                       "הוא לא שולח התראה: בסכנה לוחצים SOS.", 10,
                        T.TEXT_MUTED, anchor="e", wraplength=340)
         hint.pack(fill="x", pady=(8, 0))
         foot = tk.Frame(b, bg=T.CARD_BG)
@@ -146,6 +158,15 @@ class DangerIndicator:
 
     def rate(self, safe):
         self.app.engine.rate_danger(safe)
+        self.refresh()
+
+    def answer(self, ok):
+        asked = (self.result or {}).get("ask")
+        if asked is None:
+            return
+        self.result = dict(self.result, ask=None)      # לחיצה שנייה לא נרשמת פעמיים
+        self._paint()
+        self.app.engine.answer_sound(ok, asked)
         self.refresh()
 
     def toggle(self):

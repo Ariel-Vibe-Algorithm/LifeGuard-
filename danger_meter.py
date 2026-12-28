@@ -11,7 +11,8 @@ danger_meter.py - רמת הסכנה סביב המשתמש/ת עכשיו, לאי�
 
 כללים:
 - **עוצמת קול היא לא קלט.** אין כאן מד רעש ואין RMS: רק סוג הצליל שהמודל זיהה. דיבור חזק לא מעלה את הרמה.
-- צליל של קול אנושי (צרחה, קול מצוקה) דומה לפעמים לצחוק ולשמחה, ולכן פעם אחת נספרת חלש, ורק חזרה נספרת מלא.
+- **הצליל קודם לאזור**: צליל סכנה טרי אחד ששני המודלים מסכימים עליו (sound_confirm) מספיק ל"לא בטוח", גם באזור עם מעט פשיעה.
+- צליל של קול אנושי (צרחה, קול מצוקה) דומה לפעמים לצחוק ולשמחה, ולכן פעם אחת נשכחת מהר יותר מחזרה.
 - מקום בטוח מוריד רק את חלק המקום. צרחה ליד תחנת משטרה היא עדיין צרחה.
 - אין מיקום מדויק או אין נתוני פשיעה לאזור -> **רק הצלילים קובעים** (החלטת בעל המוצר 22.12.2026: תמיד יש אינדיקטור,
   לעולם לא "לא ידוע"). אז כתוב "לא נשמעה סכנה", ולא "נראה בטוח": אין לנו מידע על המקום עצמו. גם צליל סכנה אחד
@@ -43,6 +44,7 @@ LEVEL_MEDIUM = 2
 LEVEL_HIGH = 3
 LEVEL_HE = {"low": "נראה בטוח", "medium": "לא בטוח", "high": "לא בטוח", "off": "ההאזנה כבויה"}
 LEVEL_HE_SOUND_ONLY = "לא נשמעה סכנה"
+LEVEL_HE_CHECKING = "בודקים צליל"
 SOUND_HE = {"distress_voice": "קול מצוקה", "scream": "צרחה", "danger_sound": "צרחה או מכה"}
 
 
@@ -90,7 +92,8 @@ def sound_points(sounds, now):
             pts = min(pts, 1)
         if age > SOUND_FULL_S:
             pts = max(0, pts - 1)
-        if pts and (pts > best or (pts == best and s["ts"] > top["ts"])):
+        if pts and (pts > best or (pts == best and
+                (s.get("confirmed", True), s["ts"]) > (top.get("confirmed", True), top["ts"]))):
             best, top = pts, s
     return best, top
 
@@ -106,7 +109,7 @@ def rating_applies(rating, location, now):
                                    float(location["lon"])) <= RATING_M
 
 
-def assess(location, sounds=(), now=None, listening=False, places=None, rating=None):
+def assess(location, sounds=(), now=None, listening=False, places=None, rating=None, username=None):
     """-> {"level", "level_he", "score", "up": [...], "down": [...], "notes": [...]}. טקסטים בעברית לתצוגה."""
     import context_risk
     now = time.time() if now is None else now
@@ -114,11 +117,13 @@ def assess(location, sounds=(), now=None, listening=False, places=None, rating=N
     place, area, safe = 0, dict(area_risk.UNKNOWN), None
     precise = area_risk.usable_location(location, now)
     if precise:
-        area = area_risk.lookup(location, now)
+        import area_updates
+        area = area_updates.apply(area_risk.lookup(location, now), username, location, now)
         if area["known"]:
             if area["level"] != "normal":
                 place += 2 if area["level"] == "high" else 1
-                up.append(f"פשיעה באזור: פי {area['ratio']:.1f} מהחציון בעיר")
+                up.append("דיווחת שהמקום הזה לא בטוח" if area.get("reported")
+                          else f"אלימות ואיומים באזור: תחזית של פי {area['ratio']:.1f} מהחציון בעיר")
             ctx = context_risk.assess(dict(location, is_precise=True), now=now)
             place += ctx["score"]
             if ctx["phase"] == "night":
@@ -144,16 +149,25 @@ def assess(location, sounds=(), now=None, listening=False, places=None, rating=N
     if top:
         mins = int((now - top["ts"]) // 60)
         name = SOUND_HE.get(top["category"]) or top.get("label_he") or "צליל חריג"
-        up.append(f"נשמע צליל סכנה: {name} ({'עכשיו' if mins < 1 else 'לפני דקה' if mins == 1 else f'לפני {mins} דקות'})")
+        unsure = not top.get("confirmed", True) and pts < LEVEL_MEDIUM
+        up.append(f"{'נשמע צליל לא ברור, אולי' if unsure else 'נשמע צליל סכנה:'} {name} ({'עכשיו' if mins < 1 else 'לפני דקה' if mins == 1 else f'לפני {mins} דקות'})")
     if not listening:
         notes.append("ההאזנה כבויה, ולכן צלילים לא נבדקים. מפעילים בכפתור \"פקודת קול\" במסך הבית.")
     sound_only = not (area["known"] or safe or rated is not None)
-    if sound_only and pts:
+    # הצליל קודם: צליל סכנה טרי מספיק ל"לא בטוח" בכל מקום, גם באזור עם מעט פשיעה. האזור רק מוסיף
+    # קול שרק מודל אחד שמע פעם אחת (אולי צחוק): לא מספיק לבדו. חזרה בתוך דקה (ניקוד 2) או אזור בסיכון - כן
+    checking = bool(top and not top.get("confirmed", True) and pts < LEVEL_MEDIUM)
+    if pts and not checking and (
+            sound_only or (top["severity"] in ("medium", "high") and now - top["ts"] <= SOUND_FULL_S)):
         pts = max(pts, LEVEL_MEDIUM)
     score = max(place + pts, LEVEL_HIGH if rated is False else 0)
     level = "high" if score >= LEVEL_HIGH else "medium" if score >= LEVEL_MEDIUM else "low"
     if level == "low" and sound_only and not listening:
         level = "off"
     text = LEVEL_HE_SOUND_ONLY if level == "low" and sound_only else LEVEL_HE[level]
+    if level == "low" and checking:
+        text = LEVEL_HE_CHECKING
+        notes.append("צחוק, קהל וילדים נשמעים לפעמים דומה לצרחה. אם הצליל יחזור, הרמה תעלה.")
     return {"level": level, "level_he": text, "score": score, "up": up, "down": down, "notes": notes,
-            "rated": rated}
+            "rated": rated, "checking": top["ts"] if level == "low" and checking else None,
+            "area_level": area["level"] if precise else None}
