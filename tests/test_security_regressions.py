@@ -224,6 +224,12 @@ def test_late_expiry_never_overwrites_an_acceptance(srv):
     vol = _vol(url, "vol", NEAR)
     dana = _c(url, "dana")
     inc = dana.create_incident("r", location=TLV)
+    # Stop the server's own once-a-second tick: landing between the next two lines, it expired the volunteer first
+    # and the accept got 404 (seen in CI). The tick under test is the explicit one below.
+    httpd.stopping.set()
+    for t in (httpd._worker, httpd._dispatcher):
+        t.join(10)
+        assert not t.is_alive()
     httpd.service._x("UPDATE recipients SET notified_at=0 WHERE incident_id=?", (inc["id"],))   # "פג" מבחינת הזמן
     vol.respond(inc["id"], "accept")                     # אבל קיבל לפני שהסבב רץ
     httpd.service.run_escalation_tick()
