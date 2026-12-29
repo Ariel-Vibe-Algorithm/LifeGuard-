@@ -33,9 +33,7 @@ class HazardAlertWindow(tk.Toplevel):
         self.title("LifeGuard")
         self.configure(bg=T.BG)
         self.attributes("-topmost", True)
-        self.minsize(T.px(560), T.px(420))
         self.protocol("WM_DELETE_WINDOW", self.dismiss)
-        self.bind("<Escape>", lambda e: self.dismiss())
         self._build()
         self.refresh(alert)
         if self.prefs.get("sound", True):
@@ -51,25 +49,22 @@ class HazardAlertWindow(tk.Toplevel):
                         justify="right" if self.rtl else "left", wraplength=T.px(wrap))
 
     def _build(self):
-        head = tk.Frame(self, bg=T.NAVY)
-        head.pack(fill="x")
-        self.sev_bar = tk.Frame(head, bg=T.SOS_FILL, width=T.px(8))
-        self.sev_bar.pack(side=self.side, fill="y")
-        box = tk.Frame(head, bg=T.NAVY)
-        box.pack(side=self.side, fill="x", expand=True, padx=14, pady=12)
+        # הפוקוס על החלון עצמו ולא על כפתור: חלון שקופץ באמצע הקלדה לא מפעיל פעולה בטעות
+        body = T.dialog(self, 600, close=self.dismiss, focus="window", padx=16, pady=14)
+        head = T.RoundedCard(body, bg=T.NAVY, padding=14)
+        head.pack(fill="x", pady=(0, 10))
+        box = head.body
         self._lbl(box, "⚠️ " + self.s["title"], 13, T.ON_NAVY, T.NAVY, bold=True).pack(fill="x")
         self.kind = self._lbl(box, "", 20, T.ON_NAVY, T.NAVY, bold=True)
         self.kind.pack(fill="x", pady=(4, 0))
-        self.updated = self._lbl(box, "", 10, T.ON_NAVY_MUTED, T.NAVY)
+        self.updated = self._lbl(box, "", 11, T.ON_NAVY_MUTED, T.NAVY)
         self.updated.pack(fill="x")
 
-        body = tk.Frame(self, bg=T.BG)
-        body.pack(fill="both", expand=True, padx=14, pady=10)
         chips = tk.Frame(body, bg=T.BG)
         chips.pack(fill="x")
-        self.sev_chip = tk.Label(chips, text="", font=T.F(11, "bold"), fg="#FFFFFF", padx=10, pady=4)
+        self.sev_chip = T.Chip(chips, "", T.SOS_FILL, "#FFFFFF", size=11)
         self.sev_chip.pack(side=self.side, padx=(0, 6) if not self.rtl else (6, 0))
-        self.conf_chip = tk.Label(chips, text="", font=T.F(11), fg=T.TEXT, bg=T.CARD_BG_ALT, padx=10, pady=4)
+        self.conf_chip = T.Chip(chips, "", T.CARD_BG_ALT, T.TEXT, size=11, bold=False)
         self.conf_chip.pack(side=self.side)
         self.explain = self._lbl(body, "", 12, T.TEXT, T.BG)
         self.explain.pack(fill="x", pady=(10, 2))
@@ -90,21 +85,17 @@ class HazardAlertWindow(tk.Toplevel):
                    ("call", self.call_emergency, T.NAVY, T.ON_NAVY)]
         for i, (key, cmd, bg, fg) in enumerate(actions):
             col = (1 - i % 2) if self.rtl else i % 2
-            b = tk.Button(grid, text=self.s[key], command=cmd, font=T.F(13, "bold"), bg=bg, fg=fg,
-                          activebackground=bg, activeforeground=fg, bd=0, relief="flat", cursor="hand2",
-                          padx=8, pady=T.px(12), wraplength=T.px(240))
+            b = T.big_button(grid, self.s[key], cmd, bg=bg, fg=fg, size=13, padx=10, pady=12)
             b.grid(row=i // 2, column=col, sticky="nsew", padx=4, pady=4)
             self.buttons[key] = b
         if not connected:
-            self.buttons["contacts"].configure(state="disabled", bg=T.CARD_BG_ALT, disabledforeground=T.TEXT_MUTED,
+            self.buttons["contacts"].configure(state="disabled",
                                                text=self.s["contacts"] + f"\n({self.s['not_connected']})")
         low = tk.Frame(body, bg=T.BG)
         low.pack(fill="x", pady=(8, 0))
-        self.buttons["false_alarm"] = tk.Button(low, text=self.s["false_alarm"], command=self.show_reasons,
-                                                font=T.F(11), bg=T.CARD_BG_ALT, fg=T.TEXT, bd=0, padx=12, pady=8)
+        self.buttons["false_alarm"] = T.big_button(low, self.s["false_alarm"], self.show_reasons, size=11, pady=6)
         self.buttons["false_alarm"].pack(side=self.side, padx=4)
-        self.buttons["dismiss"] = tk.Button(low, text=self.s["dismiss"], command=self.dismiss, font=T.F(11),
-                                            bg=T.CARD_BG_ALT, fg=T.TEXT_SECONDARY, bd=0, padx=12, pady=8)
+        self.buttons["dismiss"] = T.big_button(low, self.s["dismiss"], self.dismiss, size=11, pady=6)
         self.buttons["dismiss"].pack(side=self.side, padx=4)
         self.status = self._lbl(body, "", 11, T.TEXT_SECONDARY, T.BG)
         self.status.pack(fill="x", pady=(8, 0))
@@ -122,8 +113,8 @@ class HazardAlertWindow(tk.Toplevel):
         self.alert = alert
         sev = alert["severity"]
         color = getattr(T, SEV_COLORS.get(sev, "BLUE"))
-        self.sev_bar.configure(bg=color)
-        self.sev_chip.configure(text=f"{self.s['severity']}: {self.s['sev'].get(sev, sev)}", bg=color)
+        self.sev_chip.configure(text=f"{self.s['severity']}: {self.s['sev'].get(sev, sev)}", bg=color,
+                                fg=T.on(color))
         self.conf_chip.configure(text=f"{self.s['confidence']}: {alert['confidence']:.0%}")
         if self.rtl:
             self.kind.configure(text=alert.get("label_he") or alert["category"])
@@ -230,8 +221,7 @@ class HazardAlertWindow(tk.Toplevel):
                            activebackground=T.BG).grid(row=i // 2, column=col, sticky="ew", padx=4)
         grid.columnconfigure(0, weight=1)
         grid.columnconfigure(1, weight=1)
-        tk.Button(self.reasons, text=self.s["false_alarm"] + " ✓", command=self.false_alarm, font=T.F(11, "bold"),
-                  bg=T.BLUE, fg=T.ON_ACCENT, bd=0, padx=12, pady=6).pack(anchor=self.anchor, pady=(4, 0))
+        T.primary_button(self.reasons, self.s["false_alarm"] + " ✓", self.false_alarm, size=11, pady=6).pack(anchor=self.anchor, pady=(4, 0))
         self.reasons.pack(fill="x", pady=(8, 0))
 
     def false_alarm(self):

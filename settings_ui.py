@@ -12,7 +12,6 @@ settings_ui.py
 import threading
 import tkinter as tk
 import ui_theme as T
-from tkinter import ttk
 
 import config
 import auth_module
@@ -65,12 +64,12 @@ class SettingsWindow(tk.Toplevel):
         self.username = username
         self.on_close = on_close
         self.title("הגדרות")
-        self.geometry("560x760")
+        T.place_window(self, 600, 780)
         self.configure(bg=T.BG)
         self.attributes("-topmost", True)
         self.protocol("WM_DELETE_WINDOW", self._close)
 
-        self.contact_rows = []
+        T.prepare_window(self, self._close, focus=False)        # Escape סוגר, והפוקוס חוזר לשורה שממנה נפתח
         self._authenticated = False
 
         self._build_auth_gate()
@@ -80,25 +79,19 @@ class SettingsWindow(tk.Toplevel):
         self.gate_frame = tk.Frame(self, bg=T.BG)
         self.gate_frame.pack(fill="both", expand=True)
 
-        tk.Label(self.gate_frame, text="⚙️ הגדרות", font=T.F(18, "bold"),
-                 fg=T.TEXT, bg=T.BG).pack(pady=(30, 8))
-        tk.Label(self.gate_frame, text="לצורך שינוי הגדרות רגישות, הזן/י שוב את הסיסמה שלך:",
-                 font=T.F(10), fg=T.TEXT_SECONDARY, bg=T.BG).pack(pady=(0, 16))
-
+        c, b = T.card(self.gate_frame, padding=20)
+        c.pack(fill="x", padx=20, pady=24)
+        T.label(b, "⚙️ הגדרות", 18, T.TEXT, bold=True, anchor="e").pack(fill="x")
+        T.label(b, "לצורך שינוי הגדרות רגישות, הזן/י שוב את הסיסמה שלך:", 11, T.TEXT_SECONDARY, anchor="e",
+                wraplength=480).pack(fill="x", pady=(4, 10))
         self.gate_password_var = tk.StringVar()
-        entry = tk.Entry(self.gate_frame, textvariable=self.gate_password_var, font=T.F(13),
-                          show="•", justify="center", width=24)
-        entry.pack(pady=6)
+        entry = tk.Entry(b, textvariable=self.gate_password_var, font=T.F(14), show="•", justify="center", width=20)
+        entry.pack(fill="x")
         entry.bind("<Return>", lambda e: self._try_unlock())
         entry.focus_set()
-
-        self.gate_error_label = tk.Label(self.gate_frame, text="", font=T.F(9),
-                                          fg=T.RED, bg=T.BG)
-        self.gate_error_label.pack(pady=(4, 0))
-
-        tk.Button(self.gate_frame, text="פתח הגדרות", font=T.F(11, "bold"),
-                  fg=T.ON_ACCENT, bg=T.BLUE, bd=0, padx=24, pady=8, cursor="hand2",
-                  command=self._try_unlock).pack(pady=16)
+        self.gate_error_label = T.label(b, "", 11, T.RED, anchor="e")
+        self.gate_error_label.pack(fill="x", pady=(6, 0))
+        T.primary_button(b, "פתח הגדרות", self._try_unlock, size=12).pack(fill="x", pady=(10, 0))
 
     def _try_unlock(self):
         password = self.gate_password_var.get()
@@ -108,214 +101,153 @@ class SettingsWindow(tk.Toplevel):
             self.gate_frame.destroy()
             self._build_settings_ui()
         else:
-            self.gate_error_label.configure(text="סיסמה שגויה")
+            self.gate_error_label.configure(text="❌ סיסמה שגויה")
             self.gate_password_var.set("")
 
     # ---------------- מסך ההגדרות בפועל (אחרי אימות) ----------------
     def _build_settings_ui(self):
-        header = tk.Frame(self, bg=T.BG)
-        header.pack(fill="x", pady=(16, 4))
-        tk.Label(header, text="⚙️ הגדרות פרופיל", font=T.F(16, "bold"),
-                 fg=T.TEXT, bg=T.BG).pack()
-
-        outer, scroll_frame = T.scrollable(self, bg=T.BG, width=520)
-        outer.pack(fill="both", expand=True, padx=(0, 20))
-
-        f = scroll_frame
-
-        def section_label(text):
-            tk.Label(f, text=text, font=T.F(11, "bold"), fg=T.BLUE, bg=T.BG,
-                     anchor="e").pack(fill="x", padx=20, pady=(16, 4))
+        T.label(self, "⚙️ הגדרות פרופיל", 18, T.TEXT, bold=True, anchor="e").pack(fill="x", padx=28, pady=(16, 6))
+        outer, f = T.scrollable(self, bg=T.BG)
+        outer.pack(fill="both", expand=True, padx=(8, 16))
+        outer.bind_all_keys(self)
 
         # ===== אנשי קשר: מנוהלים בשרת (מעגל הביטחון) =====
         # בעבר אנשי הקשר נערכו כאן ונשמרו רק במחשב הזה - הם לא הגיעו לשרת ולא קיבלו SOS עד הכניסה
         # הבאה. עכשיו כל קשר נוצר בשרת בהזמנה + אישור, ומסונכרן לכל המכשירים.
-        section_label("אנשי קשר לחירום")
-        tk.Label(f, text="הזמנה, אישור, שליחה מחדש וניתוק של אנשי קשר - בלשונית 👨‍👩‍👧 'מעגל הביטחון' "
-                         "שבתחתית המסך הראשי. הרשימה נשמרת בשרת ומסונכרנת בין המכשירים.",
-                 font=T.F(9), fg=T.TEXT_SECONDARY, bg=T.BG, anchor="e", justify="right",
-                 wraplength=480).pack(fill="x", padx=20)
-        tk.Label(f, text="מספר הטלפון שלי (אופציונלי) - כדי שהזמנות שנשלחו למספר שלך יגיעו אליך:",
-                 font=T.F(9), fg=T.TEXT_SECONDARY, bg=T.BG, anchor="e").pack(fill="x", padx=20, pady=(8, 0))
+        b = T.form_card(f, "👨‍👩‍👧 אנשי קשר לחירום",
+                        "הזמנה, אישור, שליחה מחדש וניתוק של אנשי קשר - בלשונית 'מעגל הביטחון' "
+                        "שבתחתית המסך הראשי. הרשימה נשמרת בשרת ומסונכרנת בין המכשירים.")
         self.phone_var = tk.StringVar(value=auth_module.get_phone(self.username))
-        tk.Entry(f, textvariable=self.phone_var, font=T.F(11), justify="right").pack(fill="x", padx=20, pady=(2, 4))
-        self.contacts_status_label = tk.Label(f, text="", font=T.F(10), fg=T.TEXT_SECONDARY, bg=T.BG,
-                                               anchor="e", wraplength=480)
-        self.contacts_status_label.pack(fill="x", padx=20)
-        tk.Button(f, text="💾 שמור טלפון", font=T.F(10, "bold"), fg=T.ON_ACCENT, bg=T.BLUE,
-                  bd=0, padx=16, pady=6, cursor="hand2",
-                  command=self._save_phone).pack(anchor="e", padx=20, pady=(4, 4))
+        phone = T.field(b, "מספר הטלפון שלי (אופציונלי) - כדי שהזמנות שנשלחו למספר שלך יגיעו אליך:", self.phone_var)
+        phone.after(80, lambda: phone.winfo_exists() and phone.focus_set())
+        self.contacts_status_label = T.label(b, "", 11, T.TEXT_SECONDARY, anchor="e", wraplength=480)
+        self.contacts_status_label.pack(fill="x", pady=(4, 0))
+        T.primary_button(b, "💾 שמור טלפון", self._save_phone, size=11, pady=6).pack(anchor="e", pady=(6, 4))
         # אימות SMS + גיבוי SMS - רק אם לשרת יש ספק SMS (אחרת מוסבר שזה לא זמין)
         import features_ui
         gw = getattr(self.engine, "gateway", None) if self.engine is not None else None
-        features_ui.PhoneVerifyRow(f, getattr(gw, "client", None), T.BG)
+        features_ui.PhoneVerifyRow(b, getattr(gw, "client", None), T.CARD_BG)
 
         # ===== התראות סכנה מ-AI (hazard_alerts.py) =====
-        self._build_hazard_section(f, section_label)
+        self._build_hazard_section(f)
 
         # ===== מקום תפילה כמפלט אחרון (worship_pref.py) - מקומי בלבד =====
         import worship_pref
-        section_label("מקום מפלט נוסף בחירום (לא חובה)")
-        tk.Label(f, text="לא חובה. אם בזמן סכנה אין תחנת משטרה, בית חולים, תחנת כיבוי או מקום ציבורי פתוח קרוב - לאיזה מקום תפילה להפנות אותך? נשמר רק במחשב הזה (מוצפן), לא נשלח לשרת ולא לאנשי הקשר.", font=T.F(9), fg=T.TEXT_SECONDARY, bg=T.BG, anchor="e",
-                 justify="right", wraplength=480).pack(fill="x", padx=20)
-        from tkinter import ttk
+        b = T.form_card(f, "🏥 מקום מפלט נוסף בחירום (לא חובה)",
+                        "לא חובה. אם בזמן סכנה אין תחנת משטרה, בית חולים, תחנת כיבוי או מקום ציבורי פתוח קרוב - לאיזה "
+                        "מקום תפילה להפנות אותך? נשמר רק במחשב הזה (מוצפן), לא נשלח לשרת ולא לאנשי הקשר.")
         self.worship_var = tk.StringVar(value=worship_pref.OPTIONS[worship_pref.get(self.username)])
-        ttk.Combobox(f, textvariable=self.worship_var, values=list(worship_pref.OPTIONS.values()), state="readonly",
-                     justify="right", width=26).pack(anchor="e", padx=20, pady=(4, 2))
-        self.worship_status = tk.Label(f, text="", font=T.F(10), fg=T.TEXT_SECONDARY, bg=T.BG, anchor="e")
-        self.worship_status.pack(fill="x", padx=20)
-        tk.Button(f, text="💾 שמור", font=T.F(9, "bold"), fg=T.ON_ACCENT, bg=T.BLUE, bd=0, padx=12, pady=4,
-                  cursor="hand2", command=self._save_worship).pack(anchor="e", padx=20, pady=(2, 8))
+        T.choice(b, self.worship_var, worship_pref.OPTIONS.values()).pack(anchor="e", pady=(6, 0))
+        self.worship_status = T.label(b, "", 11, T.TEXT_SECONDARY, anchor="e")
+        self.worship_status.pack(fill="x", pady=(4, 0))
+        T.primary_button(b, "💾 שמור", self._save_worship, size=11, pady=6).pack(anchor="e", pady=(6, 0))
 
         # ===== סיסמה אחת לחשבון ולביטול =====
-        section_label("סיסמת החשבון - משמשת גם לביטול אזעקה")
+        b = T.form_card(f, "🔑 סיסמת החשבון - משמשת גם לביטול אזעקה")
         self.new_password_var = tk.StringVar()
         self.confirm_password_var = tk.StringVar()
-        tk.Entry(f, textvariable=self.new_password_var, font=T.F(10), show="•",
-                 justify="right").pack(fill="x", padx=20, pady=(2, 4))
-        tk.Label(f, text="סיסמה חדשה (8 תווים ומעלה)", font=T.F(10),
-                 fg=T.TEXT_SECONDARY, bg=T.BG, anchor="e").pack(fill="x", padx=20)
-        tk.Entry(f, textvariable=self.confirm_password_var, font=T.F(10), show="•",
-                 justify="right").pack(fill="x", padx=20, pady=(4, 4))
-        tk.Label(f, text="אימות סיסמה חדשה", font=T.F(10), fg=T.TEXT_SECONDARY,
-                 bg=T.BG, anchor="e").pack(fill="x", padx=20)
-        self.password_status = tk.Label(f, text="", font=T.F(10), fg=T.TEXT_SECONDARY,
-                                        bg=T.BG, anchor="e", wraplength=480)
-        self.password_status.pack(fill="x", padx=20)
-        tk.Button(f, text="עדכן סיסמה", font=T.F(9, "bold"), fg=T.ON_ACCENT,
-                  bg=T.BLUE, bd=0, padx=12, pady=4, cursor="hand2",
-                  command=self._save_password).pack(anchor="e", padx=20, pady=(4, 8))
-        tk.Label(f, text="החלפת סיסמה מנתקת מיד את כל המכשירים האחרים שמחוברים לחשבון.", font=T.F(10),
-                 fg=T.TEXT_SECONDARY, bg=T.BG, anchor="e").pack(fill="x", padx=20)
-        tk.Button(f, text="🔒 נתק את כל המכשירים האחרים", font=T.F(9, "bold"), fg="#FFFFFF",
-                  bg=T.SOS_FILL, bd=0, padx=12, pady=4, cursor="hand2",
-                  command=self._sign_out_others).pack(anchor="e", padx=20, pady=(4, 2))
-        self.sessions_status = tk.Label(f, text="", font=T.F(10), fg=T.TEXT_SECONDARY, bg=T.BG, anchor="e",
-                                        wraplength=480)
-        self.sessions_status.pack(fill="x", padx=20, pady=(0, 8))
+        T.field(b, "סיסמה חדשה (8 תווים ומעלה)", self.new_password_var, secret=True)
+        T.field(b, "אימות סיסמה חדשה", self.confirm_password_var, secret=True)
+        self.password_status = T.label(b, "", 11, T.TEXT_SECONDARY, anchor="e", wraplength=480)
+        self.password_status.pack(fill="x", pady=(4, 0))
+        T.primary_button(b, "עדכן סיסמה", self._save_password, size=11, pady=6).pack(anchor="e", pady=(6, 0))
+        T.separator(b, pady=12)
+        T.label(b, "החלפת סיסמה מנתקת מיד את כל המכשירים האחרים שמחוברים לחשבון.", 10, T.TEXT_MUTED, anchor="e",
+                wraplength=480).pack(fill="x", pady=(0, 6))
+        T.big_button(b, "🔒 נתק את כל המכשירים האחרים", self._sign_out_others, size=11, pady=6).pack(anchor="e")
+        self.sessions_status = T.label(b, "", 11, T.TEXT_SECONDARY, anchor="e", wraplength=480)
+        self.sessions_status.pack(fill="x", pady=(4, 0))
 
         # ===== פקודות קוליות =====
-        section_label("מילת קוד להפעלת אזעקה רועשת")
+        b = T.form_card(f, "🎙️ מילות קוד קוליות")
         self.voice_word_var, self.voice_word_status = self._phrase_row(
-            f, "ביטוי להפעלה רועשת", auth_module.get_voice_secret_word(self.username),
+            b, "מילת קוד להפעלת אזעקה רועשת", auth_module.get_voice_secret_word(self.username),
             self._save_voice_word, test_key="voice_word"
         )
-
-        section_label("מילת קוד להפעלת מצוקה שקטה")
+        T.separator(b)
         self.silent_phrase_var, self.silent_phrase_status = self._phrase_row(
-            f, "ביטוי להפעלה שקטה", auth_module.get_silent_alarm_phrase(self.username),
+            b, "מילת קוד להפעלת מצוקה שקטה", auth_module.get_silent_alarm_phrase(self.username),
             self._save_silent_phrase, test_key="silent_phrase"
         )
-
-        section_label("מילת קוד לביטול קולי של שתי האזעקות")
+        T.separator(b)
         self.cancel_secret_var, self.cancel_secret_status = self._phrase_row(
-            f, "ביטוי לביטול שתי האזעקות", auth_module.get_secret_cancel_phrase(self.username),
+            b, "מילת קוד לביטול קולי של שתי האזעקות", auth_module.get_secret_cancel_phrase(self.username),
             self._save_cancel_secret, test_key="cancel_secret"
         )
-
-        section_label("מילת קוד כפייה (אופציונלית)")
+        T.separator(b)
         self.duress_phrase_var, self.duress_phrase_status = self._phrase_row(
-            f, "ביטוי כפייה — נראה כמו ביטול אך משאיר מעקב שקט",
+            b, "מילת קוד כפייה - נראית כמו ביטול אך משאירה מעקב שקט",
             auth_module.get_duress_phrase(self.username),
             self._save_duress_phrase, test_key="duress_phrase"
         )
-
-        tk.Button(f, text="סגור", font=T.F(10), fg=T.TEXT, bg=T.CARD_BG_ALT, bd=0,
-                  padx=20, pady=8, cursor="hand2", command=self._close).pack(pady=20)
+        T.big_button(f, "סגור", self._close, size=12).pack(fill="x", padx=2, pady=(0, 16))
 
     # ---------------- רכיבי עזר ----------------
     def _phrase_row(self, parent, label_text, current_value, save_callback, test_key):
-        row = tk.Frame(parent, bg=T.BG)
-        row.pack(fill="x", padx=20, pady=(6, 2))
         required_text = "(אופציונלי)" if test_key == "duress_phrase" else "(חובה להשאיר מוגדר)"
-        tk.Label(row, text=f"{label_text} {required_text}", font=T.F(9), fg=T.TEXT_SECONDARY,
-                 bg=T.BG, anchor="e").pack(fill="x")
+        T.label(parent, label_text, 12, T.TEXT, bold=True, anchor="e", wraplength=480).pack(fill="x", pady=(8, 0))
         var = tk.StringVar(value=current_value)
-        tk.Entry(row, textvariable=var, font=T.F(11), justify="right").pack(fill="x", pady=(2, 4))
-
-        btn_row = tk.Frame(row, bg=T.BG)
+        T.label(parent, required_text, 10, T.TEXT_MUTED, anchor="e").pack(fill="x")
+        tk.Entry(parent, textvariable=var, font=T.F(12), justify="right").pack(fill="x", pady=(4, 6))
+        btn_row = T.FlowRow(parent)
         btn_row.pack(fill="x")
-        tk.Button(btn_row, text="🎙️ בדוק בקול", font=T.F(10), fg=T.TEXT, bg=T.CARD_BG_ALT,
-                  bd=0, padx=8, pady=4, cursor="hand2",
-                  command=lambda: self._test_phrase(var, status, test_key)).pack(side="right", padx=(6, 0))
-        tk.Button(btn_row, text="💾 שמור", font=T.F(9, "bold"), fg=T.ON_ACCENT, bg=T.BLUE,
-                  bd=0, padx=12, pady=4, cursor="hand2",
-                  command=lambda: save_callback(var, status)).pack(side="right")
-
-        status = tk.Label(row, text="", font=T.F(10), fg=T.TEXT_SECONDARY, bg=T.BG,
-                           anchor="e", wraplength=480)
-        status.pack(fill="x", pady=(4, 8))
+        btn_row.add(T.primary_button(btn_row, "💾 שמור", lambda: save_callback(var, status), size=11, pady=6))
+        btn_row.add(T.big_button(btn_row, "🎙️ בדוק בקול", lambda: self._test_phrase(var, status, test_key), size=11,
+                                 pady=6))
+        status = T.label(parent, "", 11, T.TEXT_SECONDARY, anchor="e", wraplength=480)
+        status.pack(fill="x", pady=(4, 0))
         return var, status
 
     # ---------------- שמירה ----------------
-    def _build_hazard_section(self, f, section_label):
+    def _build_hazard_section(self, f):
         import hazard_alerts as HA
-        from tkinter import ttk
-        section_label("התראות סכנה מ-AI")
         prefs = HA.load_prefs(self.username)
         listener = getattr(self.engine, "_voice_listener", None) if self.engine is not None else None
-        tk.Label(f, text=("כשה-AI מזהה צליל שעשוי להעיד על סכנה (ירי, פיצוץ, שבירה, צרחה...) מופיע חלון עם אפשרויות: "
-                          "SOS, מקום בטוח, התראה לאנשי הקשר, חיוג לחירום, התראת שווא. ה-AI לעולם לא מפעיל SOS לבד. "
-                          + ("הזיהוי ברקע פעיל (מקומי, בלי שמירת אודיו)." if listener is not None else
-                             "כרגע הזיהוי ברקע לא פעיל: הוא עובד רק כשההאזנה הקולית למילות הקוד פועלת.")),
-                 font=T.F(9), fg=T.TEXT_SECONDARY, bg=T.BG, anchor="e", justify="right",
-                 wraplength=480).pack(fill="x", padx=20)
+        b = T.form_card(f, "🔔 התראות סכנה מ-AI",
+                        "כשה-AI מזהה צליל שעשוי להעיד על סכנה (ירי, פיצוץ, שבירה, צרחה...) מופיע חלון עם אפשרויות: "
+                        "SOS, מקום בטוח, התראה לאנשי הקשר, חיוג לחירום, התראת שווא. ה-AI לעולם לא מפעיל SOS לבד. "
+                        + ("הזיהוי ברקע פעיל (מקומי, בלי שמירת אודיו)." if listener is not None else
+                           "כרגע הזיהוי ברקע לא פעיל: הוא עובד רק כשההאזנה הקולית למילות הקוד פועלת."))
+
+        def note(parent, text):
+            T.label(parent, text, 10, T.TEXT_MUTED, anchor="e", wraplength=470).pack(fill="x", pady=(0, 6))
         self.hz_popups = tk.BooleanVar(value=prefs["popups"])
         self.hz_sound = tk.BooleanVar(value=prefs["sound"])
-        for var, text in ((self.hz_popups, "חלונות קופצים על סכנה שזוהתה"), (self.hz_sound, "צליל התראה")):
-            tk.Checkbutton(f, text=text, variable=var, font=T.F(10), bg=T.BG, fg=T.TEXT, selectcolor=T.CARD_BG_ALT,
-                           activebackground=T.BG, anchor="e").pack(fill="x", padx=20)
+        T.check(b, "חלונות קופצים על סכנה שזוהתה", self.hz_popups)
+        T.check(b, "צליל התראה", self.hz_sound)
         self.hz_gunshot_listen = tk.BooleanVar(value=prefs.get("gunshot_listen", False))
-        tk.Checkbutton(f, text="ניסיוני: חלון על ירי גם בהאזנה ברקע (זיקוקים ותופים מזוהים לפעמים כירי)",
-                       variable=self.hz_gunshot_listen, font=T.F(10), bg=T.BG, fg=T.TEXT, selectcolor=T.CARD_BG_ALT,
-                       activebackground=T.BG, anchor="e").pack(fill="x", padx=20)
+        T.check(b, "ניסיוני: חלון על ירי גם בהאזנה ברקע (זיקוקים ותופים מזוהים לפעמים כירי)", self.hz_gunshot_listen)
         self.hz_danger_listen = tk.BooleanVar(value=prefs.get("danger_sound_listen", False))
-        tk.Checkbutton(f, text="ניסיוני: חלון על צרחה / מכה גם בהאזנה ברקע (עלול להתריע על צחוק, קהל וספורט)",
-                       variable=self.hz_danger_listen, font=T.F(10), bg=T.BG, fg=T.TEXT, selectcolor=T.CARD_BG_ALT,
-                       activebackground=T.BG, anchor="e").pack(fill="x", padx=20)
+        T.check(b, "ניסיוני: חלון על צרחה / מכה גם בהאזנה ברקע (עלול להתריע על צחוק, קהל וספורט)", self.hz_danger_listen)
+        sub = tk.Frame(b, bg=T.CARD_BG)                         # תלויות בשורה שמעליהן - מוזחות
+        sub.pack(fill="x", padx=(0, 26))
         self.hz_danger_walk = tk.BooleanVar(value=prefs.get("danger_sound_walk_only", True))
-        tk.Checkbutton(f, text="    רק בזמן \"ליווי הביתה\" (מומלץ)", variable=self.hz_danger_walk, font=T.F(10), bg=T.BG,
-                       fg=T.TEXT, selectcolor=T.CARD_BG_ALT, activebackground=T.BG, anchor="e").pack(fill="x", padx=20)
-        tk.Label(f, text=WALK_ONLY_BENEFITS, font=T.F(9), fg=T.TEXT_MUTED, bg=T.BG, anchor="e", justify="right",
-                 wraplength=480).pack(fill="x", padx=20)
+        T.check(sub, "רק בזמן \"ליווי הביתה\" (מומלץ)", self.hz_danger_walk)
+        note(sub, WALK_ONLY_BENEFITS)
         self.hz_danger_memory = tk.BooleanVar(value=prefs.get("danger_sound_memory", True))
-        tk.Checkbutton(f, text="    ללמוד מהתראות שווא: צליל שסימנתי \"התראת שווא\" לא יקפיץ שוב", variable=self.hz_danger_memory,
-                       font=T.F(10), bg=T.BG, fg=T.TEXT, selectcolor=T.CARD_BG_ALT, activebackground=T.BG,
-                       anchor="e").pack(fill="x", padx=20)
-        mem_row = tk.Frame(f, bg=T.BG)
-        mem_row.pack(fill="x", padx=20)
-        self.hz_memory_label = tk.Label(mem_row, text=memory_text(self.username), font=T.F(9), fg=T.TEXT_MUTED, bg=T.BG,
-                                        anchor="e", justify="right", wraplength=380)
-        self.hz_memory_label.pack(side="right", fill="x", expand=True)
-        tk.Button(mem_row, text="🗑 לשכוח הכל", font=T.F(9), bg=T.CARD_BG_ALT, fg=T.TEXT, bd=0, padx=8, pady=2,
-                  cursor="hand2", command=lambda: clear_sound_memory(self)).pack(side="left")
-        tk.Checkbutton(f, text="רטט (לא נתמך במחשב - קיים רק בטלפונים)", state="disabled", font=T.F(10), bg=T.BG,
-                       fg=T.TEXT_MUTED, anchor="e").pack(fill="x", padx=20)
+        T.check(sub, "ללמוד מהתראות שווא: צליל שסימנתי \"התראת שווא\" לא יקפיץ שוב", self.hz_danger_memory)
+        self.hz_memory_label = T.label(sub, memory_text(self.username), 10, T.TEXT_MUTED, anchor="e", wraplength=440)
+        self.hz_memory_label.pack(fill="x")
+        T.big_button(sub, "🗑 לשכוח הכל", lambda: clear_sound_memory(self), size=11, pady=5).pack(anchor="e", pady=(4, 6))
+        T.label(b, "רטט: לא נתמך במחשב - קיים רק בטלפונים", 10, T.TEXT_MUTED, anchor="e").pack(fill="x", pady=(0, 4))
         import area_risk
         self.hz_area = tk.BooleanVar(value=area_risk.enabled(self.username))
-        tk.Checkbutton(f, text="רגישות לפי אזור: זיהוי רגיש יותר באזורים מסוכנים יותר", variable=self.hz_area,
-                       font=T.F(10), bg=T.BG, fg=T.TEXT, selectcolor=T.CARD_BG_ALT, activebackground=T.BG,
-                       anchor="e").pack(fill="x", padx=20)
-        tk.Label(f, text=("משתמש במיקום במחשב בלבד, בלי לשמור או לשלוח אותו. באזור מסוכן יותר יהיו גם יותר התראות שווא. "
-                          "יש נתונים ל-10 ערים; בכל מקום אחר הרגישות רגילה, וזה לא אומר שהמקום בטוח."),
-                 font=T.F(9), fg=T.TEXT_MUTED, bg=T.BG, anchor="e", justify="right", wraplength=480).pack(fill="x", padx=20)
-        row = tk.Frame(f, bg=T.BG)
-        row.pack(fill="x", padx=20, pady=(2, 0))
-        tk.Label(row, text="להציג מ:", font=T.F(10), fg=T.TEXT_SECONDARY, bg=T.BG).pack(side="right")
+        T.check(b, "רגישות לפי אזור: זיהוי רגיש יותר באזורים מסוכנים יותר", self.hz_area)
+        note(b, "משתמש במיקום במחשב בלבד, בלי לשמור או לשלוח אותו. באזור מסוכן יותר יהיו גם יותר התראות שווא. "
+                "יש נתונים ל-10 ערים; בכל מקום אחר הרגישות רגילה, וזה לא אומר שהמקום בטוח.")
         self.hz_sev = tk.StringVar(value=HA.MIN_SEVERITY_OPTIONS[prefs["min_severity"]])
-        ttk.Combobox(row, textvariable=self.hz_sev, values=list(HA.MIN_SEVERITY_OPTIONS.values()), state="readonly",
-                     justify="right", width=24).pack(side="right", padx=6)
-        tk.Label(row, text="שפת החלון:", font=T.F(10), fg=T.TEXT_SECONDARY, bg=T.BG).pack(side="right", padx=(12, 0))
         self.hz_lang = tk.StringVar(value={"he": "עברית", "en": "English"}[prefs["language"]])
-        ttk.Combobox(row, textvariable=self.hz_lang, values=["עברית", "English"], state="readonly",
-                     width=9).pack(side="right", padx=6)
-        tk.Label(f, text=("כשהחלונות כבויים: הזיהוי ממשיך לרוץ ונרשם (בלי חלון). נשארות פעילות תמיד: ספירה לאחור של SOS, "
-                          "\"הכל בסדר?\" אחרי נפילה, קריאות מאנשי הקשר והתראות מהשרת."),
-                 font=T.F(9), fg=T.TEXT_MUTED, bg=T.BG, anchor="e", justify="right", wraplength=480).pack(fill="x", padx=20)
-        self.hz_status = tk.Label(f, text="", font=T.F(10), fg=T.TEXT_SECONDARY, bg=T.BG, anchor="e")
-        self.hz_status.pack(fill="x", padx=20)
-        tk.Button(f, text="💾 שמור", font=T.F(9, "bold"), fg=T.ON_ACCENT, bg=T.BLUE, bd=0, padx=12, pady=4,
-                  cursor="hand2", command=self._save_hazard_prefs).pack(anchor="e", padx=20, pady=(2, 8))
+        for text, var, values in (("להציג מ:", self.hz_sev, HA.MIN_SEVERITY_OPTIONS.values()),
+                                  ("שפת החלון:", self.hz_lang, ("עברית", "English"))):
+            row = tk.Frame(b, bg=T.CARD_BG)
+            row.pack(fill="x", pady=3)
+            T.label(row, text, 11, T.TEXT_SECONDARY).pack(side="right", padx=(8, 0))
+            T.choice(row, var, values).pack(side="right")
+        note(b, "כשהחלונות כבויים: הזיהוי ממשיך לרוץ ונרשם (בלי חלון). נשארות פעילות תמיד: ספירה לאחור של SOS, "
+                "\"הכל בסדר?\" אחרי נפילה, קריאות מאנשי הקשר והתראות מהשרת.")
+        self.hz_status = T.label(b, "", 11, T.TEXT_SECONDARY, anchor="e")
+        self.hz_status.pack(fill="x")
+        T.primary_button(b, "💾 שמור", self._save_hazard_prefs, size=11, pady=6).pack(anchor="e", pady=(4, 0))
 
     def _save_hazard_prefs(self):
         import hazard_alerts as HA

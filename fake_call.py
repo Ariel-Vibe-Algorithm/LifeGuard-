@@ -370,32 +370,29 @@ class FakeCallSettingsWindow(tk.Toplevel):
         self.app = app
         self.title("שיחה מזויפת")
         self.configure(bg=T.BG)
-        self.geometry("520x620")
-        self.bind("<Escape>", lambda e: self.destroy())
         s = load_settings(app.username)
-        c, b = T.card(self)
-        c.pack(fill="both", expand=True, padx=16, pady=16)
+        c, b = T.card(T.dialog(self, 540, close=self.destroy, padx=14, pady=14))
+        c.pack(fill="x")
         T.label(b, "📞 שיחה מזויפת", 18, T.TEXT, bold=True, anchor="e").pack(fill="x")
         T.label(b, "אומרים את הביטוי, ואחרי ההשהיה מופיעה שיחה נכנסת - דרך מנומסת לצאת ממצב לא נוח. "
                    "בלי \"גם התראה שקטה\" לא נשלח כלום לאף אחד. במצוקה אמיתית - ביטויי ה-SOS.",
                 10, T.TEXT_SECONDARY, anchor="e", wraplength=460).pack(fill="x", pady=(4, 10))
         self.enabled = tk.BooleanVar(master=self, value=bool(s["enabled"]))
         tk.Checkbutton(b, text="להפעיל בביטוי קולי", variable=self.enabled, font=T.F(11, "bold"), bg=T.CARD_BG,
-                       fg=T.TEXT, selectcolor=T.CARD_BG_ALT, activebackground=T.CARD_BG).pack(anchor="e")
+                       fg=T.TEXT, pady=4, activebackground=T.CARD_BG).pack(anchor="e")
         self.with_silent = tk.BooleanVar(master=self, value=bool(s.get("with_silent_alert")))
         tk.Checkbutton(b, text="גם התראה שקטה לאנשי הקשר", variable=self.with_silent, font=T.F(11, "bold"),
-                       bg=T.CARD_BG, fg=T.TEXT, selectcolor=T.CARD_BG_ALT, activebackground=T.CARD_BG).pack(anchor="e")
+                       bg=T.CARD_BG, fg=T.TEXT, pady=4, activebackground=T.CARD_BG).pack(anchor="e")
         T.label(b, "הביטוי מפעיל מיד התראה שקטה. ניתוק השיחה = ההתראה מבוטלת (ואנשי הקשר מעודכנים שהכל בסדר); "
                    "מענה או בלי תגובה = ההתראה נשארת.", 9, T.TEXT_MUTED, anchor="e",
                 wraplength=460).pack(fill="x", pady=(0, 4))
         self.vars = {}
         for key, label in (("phrase", "הביטוי הקולי (2-3 מילים ייחודיות)"), ("caller_name", "שם המתקשר/ת"),
                            ("caller_label", "תיאור (למשל: נייד, עבודה)")):
-            T.label(b, label, 10, T.TEXT_SECONDARY, anchor="e").pack(fill="x", pady=(8, 2))
+            T.label(b, label, 11, T.TEXT_SECONDARY, anchor="e").pack(fill="x", pady=(8, 2))
             var = tk.StringVar(master=self, value=s[key])
-            e = tk.Entry(b, textvariable=var, font=T.F(12), justify="right", bg=T.CARD_BG_ALT, fg=T.TEXT,
-                         relief="flat", highlightthickness=2, highlightcolor=T.FOCUS, highlightbackground=T.BORDER)
-            e.pack(fill="x", ipady=5)
+            e = tk.Entry(b, textvariable=var, font=T.F(12), justify="right")
+            e.pack(fill="x")
             T.rtl_entry(e, var)
             self.vars[key] = var
         row = tk.Frame(b, bg=T.CARD_BG)
@@ -407,10 +404,10 @@ class FakeCallSettingsWindow(tk.Toplevel):
         T.label(row, "צלצול:", 10, T.TEXT_SECONDARY).pack(side="right", padx=(16, 0))
         self.ring = tk.StringVar(master=self, value=RINGTONES[s["ringtone"]])
         tk.OptionMenu(row, self.ring, *RINGTONES.values()).pack(side="right", padx=6)
-        btns = tk.Frame(b, bg=T.CARD_BG)
+        btns = T.FlowRow(b)
         btns.pack(fill="x", pady=(18, 0))
-        T.primary_button(btns, "שמירה", self.save, size=11, pady=6).pack(side="right")
-        T.big_button(btns, "▶ נסיון עכשיו (בלי השהיה)", self.try_now, size=10, pady=6).pack(side="right", padx=8)
+        btns.add(T.primary_button(btns, "שמירה", self.save, size=11, pady=6))
+        btns.add(T.big_button(btns, "▶ נסיון עכשיו (בלי השהיה)", self.try_now, size=11, pady=6))
         self.msg = T.label(b, "", 10, T.GREEN, anchor="e", wraplength=460)
         self.msg.pack(fill="x", pady=(10, 0))
         T.label(b, "הביטוי נבדק רק אחרי ביטויי החירום, ונשמר רק במחשב שלך. ההאזנה הקולית צריכה להיות פעילה "

@@ -71,15 +71,6 @@ def _today_he():
     return f"יום {_HE_DAYS[t.tm_wday]}, {t.tm_mday}.{t.tm_mon}.{t.tm_year}"
 
 
-def _tile_clickable(widgets, cmd):
-    for w in widgets:
-        w.bind("<Button-1>", lambda e: cmd(), add="+")
-        try:
-            w.configure(cursor="hand2")
-        except tk.TclError:
-            pass
-
-
 class HomeScreen(tk.Frame):
     """
     בית (בהשראת Apple Health): מצב במבט אחד, SOS כגיבור המסך, קיצורי דרך כאריחים נקיים, וכלים.
@@ -93,25 +84,26 @@ class HomeScreen(tk.Frame):
         outer.pack(fill="both", expand=True)
         head = tk.Frame(body, bg=T.BG)
         head.pack(fill="x", padx=26, pady=(18, 2))
-        T.label(head, f"שלום, {app.display_name}", 24, T.TEXT, bold=True, anchor="e").pack(fill="x")
-        T.label(head, _today_he(), 11, T.TEXT_MUTED, anchor="e").pack(fill="x")
+        T.label(head, f"שלום, {app.display_name}", 22, T.TEXT, bold=True, anchor="e").pack(side="right")
+        T.label(head, _today_he(), 11, T.TEXT_MUTED).pack(side="left", pady=(8, 0))
         cols = tk.Frame(body, bg=T.BG)
-        cols.pack(fill="both", expand=True, padx=20, pady=(8, 16))
+        cols.pack(fill="both", expand=True, padx=20, pady=(6, 16))
         right = tk.Frame(cols, bg=T.BG)
         left = tk.Frame(cols, bg=T.BG)
         right.grid(row=0, column=1, sticky="nsew", padx=(10, 0))
         left.grid(row=0, column=0, sticky="nsew", padx=(0, 10))
         cols.grid_columnconfigure(1, weight=11, uniform="home")
         cols.grid_columnconfigure(0, weight=9, uniform="home")
-        self._build_status(right)
+        # ימין: SOS בראש העמודה, כולו בלי גלילה. שמאל: מצב הבטיחות (ובתוכו האינדיקטור) וקיצורי דרך
         self._build_sos(right)
+        self._build_status(left)
         self._build_shortcuts(left)
-        self._build_tools(left)
+        self._build_tools(right)
         import features_ui
         self.escort_watch = features_ui.EscortWatchCard(right, app)   # מוצג רק כשמישהו בדרך
-        self.national = features_ui.NationalCard(right, app)
         import support_ui
         self.support = support_ui.SupportCard(right, app)              # "צריך/ה לדבר עם מישהו?" (לא חירום)
+        self.national = features_ui.NationalCard(left, app)
         self.diagnostics = features_ui.DiagnosticsCard(left, app)
         self.readiness = features_ui.ReadinessCard(left, app)
 
@@ -141,15 +133,15 @@ class HomeScreen(tk.Frame):
         self.app.reach_label = T.label(b, "מתחבר לשרת LifeGuard...", 12, T.TEXT_SECONDARY, anchor="e",
                                        wraplength=440)
         self.app.reach_label.pack(fill="x")
-        row = tk.Frame(b, bg=T.CARD_BG)
+        row = T.FlowRow(b, gap=6)
         row.pack(fill="x", pady=(10, 0))
         self.app.connectivity_label = T.chip(row, "🌐 בודק חיבור...", "not_verified")
-        self.app.connectivity_label.pack(side="right", padx=(0, 6))
+        row.add(self.app.connectivity_label)
         self.app.server_chip = T.chip(row, "📡 שרת: מתחבר...", "pending")
-        self.app.server_chip.pack(side="right", padx=6)
+        row.add(self.app.server_chip)
         self.app.health_banner = T.Chip(b, "", T.RED_BG, T.RED, size=11, padx=12, pady=8, radius=T.px(10))
         self.app.health_banner.configure(wraplength=440, justify="right", anchor="e", cursor="hand2")
-        self.app.health_banner.bind("<Button-1>", lambda e: self.app._open_health())
+        T.make_clickable([self.app.health_banner], lambda: self.app._open_health())
         for w in (self.app.reach_label, self.app.health_banner):
             T.autowrap(w)        # שבירת שורות לפי הרוחב האמיתי (440 קבוע חתך טקסט בחלון צר)
 
@@ -158,7 +150,7 @@ class HomeScreen(tk.Frame):
         c, b = T.card(parent, padding=18)
         c.pack(fill="x", pady=(0, 14))
         self.sos_card = c
-        size = int(236 * T.get_scale())                 # מידה לוגית; הציור עצמו בפיקסלים פיזיים
+        size = int(236 * min(T.get_scale(), 1.2))       # מידה לוגית; הציור עצמו בפיקסלים פיזיים
         S = T.px(size)
         cv = tk.Canvas(b, width=size, height=size, bg=T.CARD_BG, highlightthickness=0, bd=0, takefocus=True,
                        cursor="hand2")
@@ -169,8 +161,8 @@ class HomeScreen(tk.Frame):
         if not T.HAS_PIL:
             r = m - T.px(34)
             cv.create_oval(m - r, m - r, m + r, m + r, fill=T.SOS_FILL, outline="")
-        cv.create_text(m, m - T.px(14), text="SOS", fill="#FFFFFF", font=T.F(34, "bold"))
-        cv.create_text(m, m + T.px(28), text="לחץ/י לחירום", fill="#FFFFFF", font=T.F(12, "bold"))
+        cv.create_text(m, m - T.px(14), text="SOS", fill="#FFFFFF", font=T.F(34 / max(1.0, T.get_scale() / 1.2), "bold"))
+        cv.create_text(m, m + T.px(28), text="לחץ/י לחירום", fill="#FFFFFF", font=T.F(min(12, 14 / T.get_scale()), "bold"))
 
         def paint():
             if not T.HAS_PIL:
@@ -204,15 +196,17 @@ class HomeScreen(tk.Frame):
         T.bind_activate(cv, trigger)
         paint()
         self.app.sos_button = cv
-        T.label(b, f"או {config.TRIGGER_HOTKEY} מכל מקום · Enter כשהכפתור מסומן", 10, T.TEXT_MUTED).pack()
-        row = tk.Frame(b, bg=T.CARD_BG)
-        row.pack(pady=(12, 2))
+        T.label(b, f"או {config.TRIGGER_HOTKEY.title()} מכל מקום · Enter כשהכפתור מסומן", 10, T.TEXT_MUTED,
+                justify="center").pack(fill="x")
+        row = T.FlowRow(b, gap=10, align="center")
+        row.pack(fill="x", pady=(10, 0))
         self.app.voice_trigger_btn = T.big_button(row, "🎙️ פקודת קול: פעילה", self.app._toggle_voice_trigger,
                                                   bg=T.LIGHT_BLUE, size=11, padx=16, pady=8)
-        self.app.voice_trigger_btn.pack(side="right", padx=5)
-        T.big_button(row, "🆘 PANIC - מיידי", lambda: self.app.engine.trigger(force_panic=True, source="panic_button"),
-                     bg=T.RED_DARK, size=11, padx=16, pady=8).pack(side="right", padx=5)
-        T.label(b, "PANIC שולח מיד, בלי בדיקת סכנה ובלי ספירה לאחור", 10, T.TEXT_MUTED).pack(pady=(6, 0))
+        row.add(self.app.voice_trigger_btn)
+        row.add(T.big_button(row, "🆘 PANIC - מיידי", lambda: self.app.engine.trigger(force_panic=True, source="panic_button"),
+                             bg=T.RED_DARK, size=11, padx=16, pady=8))
+        T.label(b, "PANIC שולח מיד, בלי בדיקת סכנה ובלי ספירה לאחור", 10, T.TEXT_MUTED,
+                justify="center").pack(fill="x", pady=(4, 0))
 
     # ---------- קיצורי דרך: אריחים ----------
     def _build_shortcuts(self, parent):
@@ -227,21 +221,27 @@ class HomeScreen(tk.Frame):
             ("🕘", "היסטוריית אירועים", "ציר זמן, דוחות ומחיקה", T.FILL, T.TEXT_SECONDARY, self.app._open_history),
         ]
         for i, (icon, title, sub, tint, fg, cmd) in enumerate(items):
-            c, b = T.card(grid, padding=14)
-            c.grid(row=i // 2, column=1 - (i % 2), sticky="nsew", padx=(0 if i % 2 == 0 else 0, 0), pady=0)
-            tile = T.icon_tile(b, icon, tint, fg, size=40, font_size=15)
-            tile.pack(anchor="e")
-            btn = tk.Button(b, text=title, font=T.F(13, "bold"), fg=T.TEXT, bg=T.CARD_BG, anchor="e",
-                            activebackground=T.CARD_BG, activeforeground=T.LINK, bd=0, cursor="hand2", command=cmd,
-                            takefocus=True, highlightthickness=2, highlightcolor=T.FOCUS,
-                            highlightbackground=T.CARD_BG, padx=0, pady=2)
-            T.bind_activate(btn, cmd)
-            btn.pack(fill="x", pady=(8, 0))
-            sub_l = T.label(b, sub, 10, T.TEXT_MUTED, anchor="e")
-            sub_l.pack(fill="x")
-            _tile_clickable((b, tile, sub_l), cmd)
-            btn.bind("<Enter>", lambda e, w=btn: w.configure(fg=T.LINK), add="+")
-            btn.bind("<Leave>", lambda e, w=btn: w.configure(fg=T.TEXT), add="+")
+            c, b = T.card(grid, padding=12)
+            first = i % 2 == 0
+            c.grid(row=i // 2, column=1 if first else 0, sticky="nsew", padx=(3, 0) if first else (0, 3), pady=(0, 6))
+            tile = T.icon_tile(b, icon, tint, fg, size=40)
+            tile.pack(side="right", anchor="n", padx=(8, 0), pady=(4, 0))
+            words = tk.Frame(b, bg=T.CARD_BG)
+            words.pack(side="right", fill="x", expand=True)
+            btn = tk.Button(words, text=title, font=T.F(12, "bold"), fg=T.TEXT, bg=T.CARD_BG, anchor="e",
+                            justify="right", activebackground=T.CARD_BG, activeforeground=T.LINK, bd=0,
+                            cursor="hand2", command=cmd, takefocus=True, padx=2, pady=1)
+            btn.pack(fill="x")
+            sub_l = T.label(words, sub, 10, T.TEXT_MUTED, anchor="e", wraplength=150)
+            sub_l.pack(fill="x", padx=2)
+            T.autowrap(sub_l, margin=6)
+            for w in (c, b, tile, words, sub_l):                 # במקלדת: הכפתור עם שם הקיצור
+                w.bind("<Button-1>", lambda e, k=cmd: k(), add="+")
+                w.configure(cursor="hand2")
+                w._lg_click_for = btn
+            for w in (c, tile, btn, sub_l):
+                w.bind("<Enter>", lambda e, x=btn: x.configure(fg=T.LINK), add="+")
+                w.bind("<Leave>", lambda e, x=btn: x.configure(fg=T.TEXT), add="+")
         grid.grid_columnconfigure(0, weight=1, uniform="tiles")
         grid.grid_columnconfigure(1, weight=1, uniform="tiles")
 
@@ -279,13 +279,10 @@ class HomeScreen(tk.Frame):
         self.app.safety_timer_btn = T.primary_button(holder, "▶ הפעל טיימר", self.app._open_safety_timer_dialog,
                                                      size=11, pady=7)
         self.app.safety_timer_btn.pack(side="right")
-        self.app.safety_timer_actions = tk.Frame(holder, bg=T.CARD_BG)
-        T.big_button(self.app.safety_timer_actions, "✅ הגעתי", self.app._confirm_safe_arrival, bg=T.GREEN,
-                     size=10, pady=6).pack(side="right", padx=3)
-        T.big_button(self.app.safety_timer_actions, "+10 דק'", lambda: self.app._extend_safety_timer(10),
-                     size=10, pady=6).pack(side="right", padx=3)
-        T.big_button(self.app.safety_timer_actions, "🚫 בטל", self.app._cancel_safety_timer, size=10,
-                     pady=6).pack(side="right", padx=3)
+        acts = self.app.safety_timer_actions = T.FlowRow(holder, gap=6)
+        acts.add(T.big_button(acts, "✅ הגעתי", self.app._confirm_safe_arrival, bg=T.GREEN, size=11, pady=6))
+        acts.add(T.big_button(acts, "+10 דק'", lambda: self.app._extend_safety_timer(10), size=11, pady=6))
+        acts.add(T.big_button(acts, "🚫 בטל", self.app._cancel_safety_timer, size=11, pady=6))
 
         # הרתעה
         c, b = T.card(parent)
@@ -296,7 +293,8 @@ class HomeScreen(tk.Frame):
         self.app.deterrent_btn = T.big_button(row, "📢 הרתעה קולית", self.app._toggle_deterrent_mode,
                                               bg=T.CARD_BG_ALT, size=11, pady=7)
         self.app.deterrent_btn.pack(side="right")
-        T.label(row, "אזהרה קולית בלי לשלוח התראה", 10, T.TEXT_MUTED, anchor="e").pack(side="right", padx=10)
+        T.label(row, "אזהרה קולית בלי לשלוח התראה", 10, T.TEXT_MUTED, anchor="e").pack(side="right", fill="x",
+                                                                                       expand=True, padx=10)
 
 
 # =====================================================================================
@@ -307,6 +305,42 @@ MODE_DESC = {
     "balanced": "מאוזן: דקות + 1 לכל נקודת סיכון לפי הנתונים.",
 }
 _LEVEL_HE = {"high": "גבוה", "medium": "בינוני", "low": "נמוך"}
+
+
+def map_controls(holder, map_widget, recenter=None):
+    """זום (ו"המיקום שלי") - כפתורים צפים בפינה הימנית-עליונה, במקום כפתורי הזום הזעירים של הספרייה."""
+    try:
+        map_widget.canvas.delete("button")
+    except tk.TclError:
+        pass
+    box = tk.Frame(holder, bg=T.CARD_BG, highlightthickness=1, highlightbackground=T.BORDER)
+    box.place(in_=map_widget, relx=1.0, x=-10, y=10, anchor="ne")
+    items = [("＋", lambda: map_widget.set_zoom(map_widget.zoom + 1)), ("－", lambda: map_widget.set_zoom(map_widget.zoom - 1))]
+    for text, cmd in items + ([("◎", recenter)] if recenter else []):
+        T.PillButton(box, text=text, command=cmd, fill=T.CARD_BG, fg=T.LINK, size=12, padx=11, pady=3).pack()
+
+
+def map_keyboard(map_widget, on_enter=None, bg=None):
+    """המפה במקלדת: חיצים מזיזים, + ו-- מקרבים ומרחיקים, Enter = כמו לחיצת עכבר במרכז המפה."""
+    cv = map_widget.canvas
+    bg = bg or T.CARD_BG
+    T.raw_configure(cv, takefocus=1, highlightthickness=T.px(2), highlightbackground=bg, highlightcolor=T.focus_on(bg))
+
+    def move(dx, dy):
+        lat, lon = map_widget.get_position()
+        step = 80 * 360 / (256 * 2 ** map_widget.zoom)             # כ-80 פיקסלים של מפה בכל לחיצה
+        map_widget.set_position(max(-85, min(85, lat + dy * step * 0.85)), lon + dx * step)
+        return "break"
+
+    def zoom(d):
+        map_widget.set_zoom(map_widget.zoom + d)
+        return "break"
+    for key, dx, dy in (("<Left>", -1, 0), ("<Right>", 1, 0), ("<Up>", 0, 1), ("<Down>", 0, -1)):
+        cv.bind(key, lambda e, dx=dx, dy=dy: move(dx, dy))
+    for key, d in (("<plus>", 1), ("<equal>", 1), ("<KP_Add>", 1), ("<minus>", -1), ("<KP_Subtract>", -1)):
+        cv.bind(key, lambda e, d=d: zoom(d))
+    if on_enter:
+        cv.bind("<Return>", lambda e: (on_enter(map_widget.get_position()), "break")[1])
 
 
 class MapScreen(tk.Frame):
@@ -333,7 +367,7 @@ class MapScreen(tk.Frame):
             self.radius_km = 1.0
 
         panel_outer, panel = T.scrollable(self)
-        panel_outer.configure(width=int(410 * T.get_scale()))
+        panel_outer.configure(width=int(410 * min(T.get_scale(), 1.3)))
         panel_outer.pack(side="right", fill="y", padx=(0, 14), pady=14)
         panel_outer.pack_propagate(False)
         map_holder = tk.Frame(self, bg=T.BORDER)
@@ -345,11 +379,8 @@ class MapScreen(tk.Frame):
             self.map.set_position(31.77, 35.21)
             self.map.set_zoom(8)
             self.map.add_left_click_map_command(self._on_map_click)
-            try:
-                self.map.canvas.delete("button")       # כפתורי הזום הזעירים של הספרייה - מוחלפים בבקרים שלנו
-            except tk.TclError:
-                pass
-            self._build_map_controls(map_holder)
+            map_controls(map_holder, self.map, self._recenter)
+            map_keyboard(self.map, self._on_map_click)
             try:
                 import map_env_ui
                 self.env = map_env_ui.EnvironmentLayer(self.map, app, map_holder)
@@ -360,16 +391,6 @@ class MapScreen(tk.Frame):
             T.label(map_holder, "⚠️ רכיב המפה לא מותקן (tkintermapview)", 13, T.RED, bg=T.BG).pack(pady=40)
 
         self._build_panel(panel)
-
-    def _build_map_controls(self, holder):
-        """זום + "המיקום שלי" - כפתורים צפים בפינה הימנית-עליונה של המפה."""
-        box = tk.Frame(holder, bg=T.CARD_BG, highlightthickness=1, highlightbackground=T.BORDER)
-        box.place(in_=self.map, relx=1.0, x=-12, y=12, anchor="ne")
-        for text, cmd in (("＋", lambda: self.map.set_zoom(self.map.zoom + 1)),
-                          ("－", lambda: self.map.set_zoom(self.map.zoom - 1)),
-                          ("◎", self._recenter)):
-            T.PillButton(box, text=text, command=cmd, fill=T.CARD_BG, fg=T.LINK, size=13, padx=10,
-                         pady=3).pack(pady=1, padx=2)
 
     def _recenter(self):
         if self.origin and self.map:
@@ -391,7 +412,7 @@ class MapScreen(tk.Frame):
         self.loc_label.pack(fill="x")
         T.big_button(b, "🔄 רענן מיקום", self.refresh_location, size=10, pady=6).pack(anchor="e", pady=(8, 0))
         T.label(b, "אין GPS? לחיצה על המפה קובעת נקודת מוצא ידנית (מסומנת \"נקבע ידנית\").", 10, T.TEXT_MUTED,
-                anchor="e", wraplength=340).pack(fill="x", pady=(6, 0))
+                anchor="e", wraplength=340).pack(fill="x", pady=(8, 0))
 
         # מקום בטוח קרוב - כרטיס גילוי
         b = self._card(p, "🏥 מקום בטוח קרוב", "משטרה, בית חולים, כבאות, בית מרקחת ועוד (OpenStreetMap)")
@@ -414,10 +435,10 @@ class MapScreen(tk.Frame):
         self.dest_label = T.label(b, "יעד: טרם נבחר (חפש/י מקום בטוח, או נווט/י לאירוע מהקהילה)", 10,
                                   T.TEXT_MUTED, anchor="e", wraplength=340)
         self.dest_label.pack(fill="x", pady=(8, 0))
-        row = tk.Frame(b, bg=T.CARD_BG)
+        row = T.FlowRow(b)
         row.pack(fill="x", pady=(8, 0))
-        T.primary_button(row, "חשב מסלול", self.compute_route, size=11, pady=7).pack(side="right")
-        T.big_button(row, "פתח ב-Google Maps", self.open_external, size=10, pady=7).pack(side="right", padx=6)
+        row.add(T.primary_button(row, "חשב מסלול", self.compute_route, size=11, pady=7))
+        row.add(T.big_button(row, "פתח ב-Google Maps", self.open_external, size=11, pady=7))
         self.route_label = T.label(b, "", 11, T.TEXT, anchor="e", wraplength=340)
         self.route_label.pack(fill="x", pady=(8, 0))
         self.compare_box = tk.Frame(b, bg=T.CARD_BG)
@@ -442,7 +463,7 @@ class MapScreen(tk.Frame):
         b = self._card(p, "⭕ רדיוס בטיחות", "משמש להצגה במפה ולחיפוש מתנדבים זמינים בקהילה")
         self.radius_var = tk.DoubleVar(master=self, value=self.radius_km)
         tk.Scale(b, from_=0.5, to=10, resolution=0.5, orient="horizontal", variable=self.radius_var,
-                 bg=T.CARD_BG, fg=T.TEXT, troughcolor=T.FILL, highlightthickness=0, font=T.F(10), bd=0,
+                 bg=T.CARD_BG, fg=T.TEXT, troughcolor=T.CONTROL_BORDER, font=T.F(11), bd=0, width=18,
                  sliderrelief="flat", activebackground=T.BLUE, command=lambda v: self._on_radius(float(v)),
                  label="ק\"מ").pack(fill="x")
 
@@ -454,14 +475,12 @@ class MapScreen(tk.Frame):
                    "ברמת רחוב.", 10, T.TEXT_MUTED, anchor="e", wraplength=340).pack(fill="x", pady=(6, 0))
         rep = tk.Frame(b, bg=T.CARD_BG)
         rep.pack(fill="x", pady=(10, 0))
-        T.label(rep, "📍 דווח/י על נקודת המוצא:", 10, T.TEXT_SECONDARY).pack(side="right")
+        T.label(rep, "📍 דווח/י על נקודת המוצא:", 10, T.TEXT_SECONDARY, anchor="e").pack(fill="x", pady=(0, 4))
         from server_kinds import REPORT_CHOICES
         self.report_kind = tk.StringVar(master=self, value=REPORT_CHOICES[0][1])
         om = tk.OptionMenu(rep, self.report_kind, *[label for _, label in REPORT_CHOICES])
-        om.configure(font=T.F(10), bg=T.CARD_BG_ALT, fg=T.TEXT, activebackground=T.FILL, relief="flat", bd=0,
-                     highlightthickness=0, padx=8, pady=4)
-        om.pack(side="right", padx=6)
-        T.big_button(b, "שלח דיווח", self.send_street_report, size=10, pady=6).pack(anchor="e", pady=(6, 0))
+        om.pack(side="right")
+        T.big_button(rep, "שלח דיווח", self.send_street_report, size=10, pady=6).pack(side="right", padx=6)
         self.report_label = T.label(b, "", 10, T.TEXT_MUTED, anchor="e", wraplength=340)
         self.report_label.pack(fill="x")
         T.label(b, "עזרו למפה ללמוד: צלמו מסלול הליכה (וידאו + GPS). העיבוד במחשב שלכם, תמונות לא נשמרות.",
@@ -672,7 +691,8 @@ class MapScreen(tk.Frame):
             bg = T.LIGHT_BLUE if on else T.CARD_BG_ALT
             row = tk.Frame(self.compare_box, bg=bg, cursor="hand2")
             row.pack(fill="x", pady=(6, 0))
-            name = T.label(row, MODE_SHORT[key], 11, T.LINK if on else T.TEXT, bg, bold=True)
+            # הנבחר מסומן גם ב-V, לא רק בצבע
+            name = T.label(row, ("✓ " if on else "") + MODE_SHORT[key].split(" ", 1)[1], 11, T.LINK if on else T.TEXT, bg, bold=True)
             name.pack(side="right", padx=10, pady=7)
             extra = f" · +{m['extra_minutes']} דק'" if m.get("extra_minutes") else ""
             stats = T.label(row, f"{m['minutes']} דק' · {m['length_m'] / 1000:.1f} ק\"מ{extra}", 10, T.TEXT, bg)
@@ -680,8 +700,7 @@ class MapScreen(tk.Frame):
             lvl = T.label(row, f"סיכון {_LEVEL_HE.get(m.get('level'), m.get('level'))} לפי הנתונים", 9,
                           T.TEXT_SECONDARY, bg)
             lvl.pack(side="right", padx=(0, 4))
-            for w in (row, name, stats, lvl):
-                w.bind("<Button-1>", lambda e, k=key: self.route_mode.set(k) or self._on_mode(k))
+            T.make_clickable((row, name, stats, lvl), lambda k=key: self.route_mode.set(k) or self._on_mode(k))
 
     def _clear_paths(self):
         for p in [self._path] + list(self._alt_paths):
@@ -847,14 +866,14 @@ class CommunityScreen(tk.Frame):
         outer, body = T.scrollable(self)
         outer.pack(fill="both", expand=True)
         cols = tk.Frame(body, bg=T.BG)
-        T.label(body, "קהילה", 24, T.TEXT, bold=True, anchor="e").pack(fill="x", padx=26, pady=(18, 4))
+        T.label(body, "קהילה", 22, T.TEXT, bold=True, anchor="e").pack(fill="x", padx=26, pady=(18, 4))
         cols.pack(fill="both", expand=True, padx=20, pady=(6, 16))
         right = tk.Frame(cols, bg=T.BG)
         left = tk.Frame(cols, bg=T.BG)
-        right.pack(side="right", fill="both", expand=True, padx=(8, 0))
-        left.pack(side="right", fill="both", expand=True, padx=(0, 8))
-
-        top = tk.Frame(body, bg=T.BG)
+        right.grid(row=0, column=1, sticky="nsew", padx=(8, 0))
+        left.grid(row=0, column=0, sticky="nsew", padx=(0, 8))
+        cols.grid_columnconfigure(0, weight=1, uniform="comm")       # עמודות שוות: הטקסט לא נדחס בעמודה אחת
+        cols.grid_columnconfigure(1, weight=1, uniform="comm")
         c, self.inbox_box = T.card(right)
         c.pack(fill="x", pady=(0, 12))
         section_header(self.inbox_box, "🚨 התראות חירום פעילות אליי")
@@ -866,7 +885,7 @@ class CommunityScreen(tk.Frame):
         section_header(b, "👨‍👩‍👧 משפחה וחברים מהימנים",
                        "מקבלים SOS ומיקום מדויק מיד. כל קשר דורש אישור של הצד השני באפליקציה שלו.")
         T.primary_button(b, "ניהול מעגל הביטחון: הזמנה לפי שם, טלפון או קוד", lambda: app.show_screen("circle"),
-                         size=11, pady=5).pack(anchor="e", pady=(4, 6))
+                         size=11, pady=5).pack(fill="x", pady=(4, 6))
         self.invite_status = T.label(b, "", 10, T.GREEN, anchor="e")
         self.invite_status.pack(fill="x")
         self.trusted_list = tk.Frame(b, bg=T.CARD_BG)
@@ -884,7 +903,7 @@ class CommunityScreen(tk.Frame):
         r.pack(fill="x", pady=(4, 0))
         T.label(r, "טווח קריאות (ק\"מ):", 11, T.TEXT).pack(side="right")
         tk.Spinbox(r, from_=0.5, to=20, increment=0.5, textvariable=self.vol_radius, width=5, font=T.F(11),
-                   justify="center", command=self.save_volunteer).pack(side="right", padx=8, ipady=3)
+                   justify="center", command=self.save_volunteer).pack(side="right", padx=8)
         self.vol_status = T.label(b, "", 10, T.TEXT_MUTED, anchor="e", wraplength=440)
         self.vol_status.pack(fill="x", pady=(4, 0))
         T.label(b, "פרטיות: אחרים רואים רק את שמך ומרחק מעוגל. מיקום מדויק של נפגע נחשף לך רק אחרי שקיבלת "
@@ -952,7 +971,7 @@ class CommunityScreen(tk.Frame):
         for w in self.inbox_list.winfo_children():
             w.destroy()
         if not inbox:
-            T.label(self.inbox_list, "אין התראות פעילות", 11, T.TEXT_MUTED, anchor="e").pack(fill="x")
+            T.label(self.inbox_list, "✓ אין התראות פעילות", 11, T.TEXT_MUTED, anchor="e").pack(fill="x", pady=(4, 0))
         for inc in inbox:
             row = tk.Frame(self.inbox_list, bg=T.RED_BG)
             row.pack(fill="x", pady=3)
@@ -962,9 +981,10 @@ class CommunityScreen(tk.Frame):
                 text = f"{icon} {inc['owner_display']} · {inc.get('helper_kind_label') or ''}"
             else:
                 text = f"🚨 {inc['owner_display']} · {EMERGENCY_TYPE_LABELS.get(inc['emergency_type'], '')}{dist}"
-            T.label(row, text, 12, T.RED, T.RED_BG, bold=True).pack(side="right", padx=8, pady=6)
-            T.big_button(row, "פתח", lambda i=inc["id"]: self.app.open_alert(i), bg=T.RED_DARK, size=10,
+            T.big_button(row, "פתח", lambda i=inc["id"]: self.app.open_alert(i), bg=T.RED_DARK, size=11,
                          pady=4).pack(side="left", padx=6)
+            T.label(row, text, 12, T.RED, T.RED_BG, bold=True, anchor="e").pack(side="right", fill="x", expand=True,
+                                                                                padx=8, pady=6)
         # מהימנים
         for w in self.trusted_list.winfo_children():
             w.destroy()
@@ -986,9 +1006,12 @@ class CommunityScreen(tk.Frame):
                 continue
             row = tk.Frame(self.trusted_list, bg=T.YELLOW_BG)
             row.pack(fill="x", pady=4)
-            T.label(row, f"📨 {inv['from_display']} מבקש/ת שתהיה/י איש קשר לחירום", 11, T.TEXT, T.YELLOW_BG).pack(side="right", padx=6, pady=4)
-            T.big_button(row, "אשר", lambda i=inv["id"]: self.respond(i, True), bg=T.GREEN, size=9, pady=3).pack(side="left", padx=3)
-            T.big_button(row, "דחה", lambda i=inv["id"]: self.respond(i, False), size=9, pady=3).pack(side="left", padx=3)
+            T.label(row, f"📨 {inv['from_display']} מבקש/ת שתהיה/י איש קשר לחירום", 11, T.TEXT, T.YELLOW_BG,
+                    anchor="e").pack(fill="x", padx=8, pady=(6, 0))
+            btns = T.FlowRow(row, gap=6)
+            btns.pack(fill="x", padx=8, pady=(2, 6))
+            btns.add(T.big_button(btns, "אשר", lambda i=inv["id"]: self.respond(i, True), bg=T.GREEN, size=11, pady=3))
+            btns.add(T.big_button(btns, "דחה", lambda i=inv["id"]: self.respond(i, False), size=11, pady=3))
         # מתנדבים קרובים + משתמשים
         for w in self.volunteers_list.winfo_children():
             w.destroy()
@@ -1056,17 +1079,15 @@ class NoiseMeter(tk.Frame):
 
     def __init__(self, parent):
         super().__init__(parent, bg=T.CARD_BG)
-        self.cv = tk.Canvas(self, height=22, bg=T.CARD_BG_ALT, highlightthickness=0)
-        self.cv.pack(fill="x")
-        self.text = T.label(self, "—", 10, T.TEXT_MUTED, anchor="e")
+        self.bar = T.ProgressBar(self, height=12, color=T.GREEN, bg=T.CARD_BG)
+        self.bar.pack(fill="x", pady=(2, 4))
+        self.text = T.label(self, "—", 11, T.TEXT_SECONDARY, anchor="e")
         self.text.pack(fill="x")
 
     def set_value(self, score, level, caption=""):
-        w = max(10, self.cv.winfo_width())
         frac = max(0.0, min(1.0, (score or 0) / 2.0))
         color = {"LOW": T.GREEN, "MEDIUM": T.YELLOW, "HIGH": T.RED}.get(level, T.TEXT_MUTED)
-        self.cv.delete("all")
-        self.cv.create_rectangle(w - w * frac, 0, w, T.px(22), fill=color, outline="")
+        self.bar.set(frac, color=color, smooth=False)
         self.text.configure(text=f"{caption} · {'שקט' if level == 'LOW' else 'רעש חזק' if level == 'MEDIUM' else 'לא זמין'}")
 
 
@@ -1086,7 +1107,7 @@ class ProfileScreen(tk.Frame):
         self.app = app
         outer, body = T.scrollable(self)
         outer.pack(fill="both", expand=True)
-        T.label(body, "פרופיל", 24, T.TEXT, bold=True, anchor="e").pack(fill="x", padx=26, pady=(18, 4))
+        T.label(body, "פרופיל", 22, T.TEXT, bold=True, anchor="e").pack(fill="x", padx=26, pady=(18, 4))
         cols = tk.Frame(body, bg=T.BG)
         cols.pack(fill="both", expand=True, padx=20, pady=(6, 16))
         right = tk.Frame(cols, bg=T.BG)
@@ -1117,9 +1138,9 @@ class ProfileScreen(tk.Frame):
         T.autowrap(self.server_label)
         self.reconnect_row = tk.Frame(b, bg=T.CARD_BG)
         self.pw_var = tk.StringVar(master=self)
-        pw = tk.Entry(self.reconnect_row, textvariable=self.pw_var, show="•", font=T.F(12), justify="center",
-                      width=16, highlightthickness=2, highlightcolor=T.FOCUS, relief="flat")
-        pw.pack(side="right", ipady=5)
+        T.label(self.reconnect_row, "סיסמה:", 11, T.TEXT_SECONDARY).pack(side="right", padx=(0, 6))
+        pw = tk.Entry(self.reconnect_row, textvariable=self.pw_var, show="•", font=T.F(12), justify="center", width=16)
+        pw.pack(side="right")
         pw.bind("<Return>", lambda e: self.reconnect())
         T.primary_button(self.reconnect_row, "התחבר לשרת", self.reconnect, size=10, pady=6).pack(side="right", padx=8)
         self.reconnect_status = T.label(b, "", 10, T.RED, anchor="e", wraplength=440)
@@ -1184,18 +1205,33 @@ class ProfileScreen(tk.Frame):
         self.theme_var = tk.StringVar(master=self, value=appearance.load_theme_setting(app.username))
         T.Segmented(b, [("light", "☀️ בהיר"), ("dark", "🌙 כהה"), ("system", "🖥️ לפי Windows")], self.theme_var,
                     command=self._set_theme, size=10).pack(fill="x", pady=(6, 4))
-        self.theme_note = T.label(b, "ההחלפה נכנסת לתוקף בהפעלה הבאה של LifeGuard.", 10, T.TEXT_MUTED, anchor="e")
+        self.theme_note = T.label(b, "ההחלפה נכנסת לתוקף בהפעלה הבאה של LifeGuard.", 10, T.TEXT_MUTED, anchor="e",
+                                  wraplength=440)
         self.theme_note.pack(fill="x")
+        T.separator(b)
+        self.contrast_var = tk.BooleanVar(master=self, value=T.HIGH_CONTRAST)
+        T.toggle_row(b, "ניגודיות גבוהה", self.contrast_var, self._set_contrast,
+                     sub="צבעי טקסט חזקים יותר וקווי מתאר ברורים. מי שלא בחר/ה כאן - לפי ערכת הניגודיות של Windows. "
+                         "ייכנס לתוקף בהפעלה הבאה.", size=12)
         T.separator(b)
         self.motion_var = tk.BooleanVar(master=self, value=T.REDUCED_MOTION)
         T.toggle_row(b, "הפחתת תנועה", self.motion_var, self._set_motion,
-                     sub="בלי החלקות ואנימציות קטנות. במסכי החירום אין אנימציה בכל מקרה.", size=11)
+                     sub="בלי החלקות ואנימציות קטנות. במסכי החירום אין אנימציה בכל מקרה.", size=12)
         T.separator(b)
-        app.text_size_btn = T.big_button(b, "", app._cycle_text_size, size=11, pady=7)
-        app.text_size_btn.pack(anchor="e")
-        app._update_text_size_btn()
-        T.label(b, "קיצורים: F2 מוכנות · F3 היסטוריה · F4 תקינות · Esc סוגר חלון משני", 10, T.TEXT_MUTED,
-                anchor="e").pack(fill="x", pady=(8, 0))
+        T.label(b, "🔎 גודל טקסט", 12, T.TEXT, bold=True, anchor="e").pack(fill="x")
+        self.scale_var = tk.StringVar(master=self, value=appearance.load_text_scale(app.username))
+        T.Segmented(b, list(T.SCALE_LABELS.items()), self.scale_var, command=self._set_scale, size=10).pack(
+            fill="x", pady=(6, 4))
+        self.scale_note = T.label(b, "ההחלפה נכנסת לתוקף מלא בהפעלה הבאה של LifeGuard.", 10, T.TEXT_MUTED,
+                                  anchor="e", wraplength=440)
+        self.scale_note.pack(fill="x")
+        T.separator(b)
+        T.label(b, "⌨ מקלדת", 12, T.TEXT, bold=True, anchor="e").pack(fill="x")
+        keys = T.label(b, "Tab עובר בין הפקדים, Enter או רווח מפעילים, PageUp ו-PageDown גוללים.\n"
+                          "במפה: חיצים מזיזים, פלוס ומינוס משנים מרחק, Enter קובע נקודת מוצא במרכז.\n"
+                          "F2 מוכנות · F3 היסטוריה · F4 תקינות · Esc סוגר חלון משני", 10, T.TEXT_MUTED, anchor="e",
+                       wraplength=440)
+        keys.pack(fill="x", pady=(2, 0))
 
         T.section_label(left, "מיקרופון")
         c, b = T.card(left)
@@ -1209,13 +1245,13 @@ class ProfileScreen(tk.Frame):
         T.section_label(left, "יומן פעילות")
         c, b = T.card(left)
         c.pack(fill="x", pady=(0, 14))
-        app.log_text = tk.Text(b, height=12, font=T.F(10, family="Consolas"), bg=T.CARD_BG_ALT, fg=T.TEXT,
-                               bd=0, wrap="word", state="disabled", padx=10, pady=8, highlightthickness=0)
-        app.log_text.tag_configure("rtl", justify="right")
+        app.log_text = tk.Text(b, height=12, font=T.F(10), bg=T.CARD_BG_ALT, fg=T.TEXT,
+                               bd=0, wrap="word", state="disabled", padx=10, pady=8, highlightthickness=0, takefocus=0)
+        app.log_append = T.rtl_text(app.log_text)
         app.log_text.pack(fill="x")
 
         T.big_button(left, "⏻ כיבוי התוכנה (סיסמה)", app._open_account_password_dialog, bg=T.CARD_BG,
-                     fg=T.RED, size=11, pady=7).pack(anchor="e", pady=(0, 12))
+                     size=11, pady=7).pack(anchor="e", pady=(0, 12))
 
     def on_show(self):
         self.update_server()
@@ -1223,8 +1259,17 @@ class ProfileScreen(tk.Frame):
     def _set_theme(self, value):
         import appearance
         appearance.save_appearance(self.app.username, theme=value)
-        self.theme_note.configure(text=f"נשמר: {T.THEME_LABELS.get(value, value)}. ייכנס לתוקף בהפעלה הבאה של LifeGuard.",
+        self.theme_note.configure(text=f"✓ נשמר: {T.THEME_LABELS.get(value, value)}. ייכנס לתוקף בהפעלה הבאה של LifeGuard.",
                                   fg=T.GREEN)
+
+    def _set_scale(self, value):
+        self.app.set_text_size(value)
+        self.scale_note.configure(text=f"✓ נשמר: {T.SCALE_LABELS[value]}. ייכנס לתוקף מלא בהפעלה הבאה של LifeGuard.",
+                                  fg=T.GREEN)
+
+    def _set_contrast(self):
+        import appearance
+        appearance.save_appearance(self.app.username, high_contrast="1" if self.contrast_var.get() else "0")
 
     def _set_motion(self):
         val = "1" if self.motion_var.get() else "0"

@@ -21,7 +21,9 @@ from first_aid import library as FA
 PLACEHOLDER = "מה קרה? חפש מצב חירום או תסמין..."
 NO_MATCH = "לא מצאנו מדריך מתאים. במקרה של סכנת חיים התקשרו 101 או בקשו ממישהו להזעיק עזרה."
 SUGGESTIONS = ("חוסר הכרה", "קושי בנשימה", "דימום חמור")
-URGENCY_COLORS = {"critical": "RED", "high": "YELLOW", "medium": "BLUE", "low": "TEXT_SECONDARY"}
+# דחיפות -> (מילוי, טקסט) של התגית. המילה תמיד כתובה, הצבע רק מחזק
+URGENCY_COLORS = {"critical": ("SOS_FILL", "#FFFFFF"), "high": ("YELLOW_BG", "YELLOW"), "medium": ("LIGHT_BLUE", "LINK"),
+                  "low": ("CARD_BG_ALT", "TEXT_SECONDARY")}
 REVIEW_HE = {"REQUIRES_REVIEW_BY_ISRAELI_EMERGENCY_MEDICINE_CLINICIAN_BEFORE_PUBLIC_RELEASE":
              "טיוטה - טעונה אישור רופא/ה לרפואה דחופה או פרמדיק/ית בישראל לפני פרסום לציבור",
              "pending_medical_review":
@@ -31,8 +33,9 @@ FAMILY_TITLES = {"choking": "חנק", "cpr": "החייאה / לא נושם"}
 SEARCH_DEBOUNCE_MS = 220
 
 
-def _color(name):
-    return getattr(T, name, T.TEXT)
+def _urgency_chip(parent, urgency, size=11):
+    fill, fg = URGENCY_COLORS[urgency]
+    return T.Chip(parent, FA.URGENCY_HE[urgency], getattr(T, fill), getattr(T, fg, fg), size=size)
 
 
 class FirstAidScreen(tk.Frame):
@@ -61,15 +64,15 @@ class FirstAidScreen(tk.Frame):
         self.net_label.pack(side="right" if c else "left")
 
         # שדה חיפוש בסגנון iOS: משטח אפור בהיר, זכוכית מגדלת, בלי מסגרת; מסגרת כחולה דקה רק בפוקוס
-        fbg = T.CARD_BG_ALT
-        bar = tk.Frame(self, bg=fbg, highlightbackground=fbg, highlightcolor=T.BLUE, highlightthickness=2)
+        fbg = T.FIELD
+        bar = tk.Frame(self, bg=fbg, highlightbackground=T.CONTROL_BORDER, highlightcolor=T.FOCUS, highlightthickness=1 if c else 2)
         bar.pack(fill="x", padx=px, pady=(4, 6))
         tk.Label(bar, text="🔍", font=T.F(12 if c else 16), fg=T.TEXT_MUTED, bg=fbg).pack(side="right", padx=(0, 10))
         self.query = tk.StringVar()
         self.entry = tk.Entry(bar, textvariable=self.query, font=T.F(13 if c else 20), justify="right", bd=0,
                               bg=fbg, fg=T.TEXT, insertbackground=T.BLUE, highlightthickness=0)
-        self.entry.bind("<FocusIn>", lambda e: bar.configure(highlightbackground=T.BLUE), add="+")
-        self.entry.bind("<FocusOut>", lambda e: bar.configure(highlightbackground=fbg), add="+")
+        self.entry.bind("<FocusIn>", lambda e: bar.configure(highlightbackground=T.FOCUS), add="+")
+        self.entry.bind("<FocusOut>", lambda e: bar.configure(highlightbackground=T.CONTROL_BORDER), add="+")
         self.entry.pack(side="right", fill="x", expand=True, padx=8 if c else 12, ipady=5 if c else 10)
         self.entry.bind("<KeyRelease>", self._on_key)
         self.entry.bind("<Return>", lambda e: self.run_search())
@@ -78,8 +81,9 @@ class FirstAidScreen(tk.Frame):
         self.hint = tk.Label(bar, text="מה קרה? למשל: דימום, נחנק" if c else PLACEHOLDER, font=T.F(11 if c else 18),
                              fg=T.TEXT_MUTED, bg=fbg, cursor="xterm")
         self.hint.bind("<Button-1>", lambda e: self.entry.focus_set())
+        self.hint._lg_click_for = self.entry
         self.query.trace_add("write", lambda *a: self._update_hint())
-        T.big_button(bar, "✕", self.clear, bg=T.CARD_BG_ALT, size=12, pady=4).pack(side="left", padx=4)
+        T.big_button(bar, "✕ נקה", self.clear, size=11, padx=10, pady=4).pack(side="left", padx=4, pady=3)
         self.mic_btn = None
         if _local_voice_available():
             self.mic_btn = T.big_button(bar, "🎤", self.voice_search, bg=T.CARD_BG_ALT, size=12, pady=4)
@@ -92,15 +96,8 @@ class FirstAidScreen(tk.Frame):
         if not c:
             T.label(ages, "גיל הנפגע/ת:", 11, T.TEXT_SECONDARY).pack(side="right")
         self.age_var = tk.StringVar(value="")
-        # בורר מקטעים בסגנון iOS (segmented control): משטח אפור, המקטע הנבחר לבן
-        seg = tk.Frame(ages, bg=T.CARD_BG_ALT, padx=2, pady=2)
-        seg.pack(side="right", padx=(0, 6))
-        for key, label in (("", "לא ידוע"),) + FA.AGE_CHOICES:
-            tk.Radiobutton(seg, text=label, value=key, variable=self.age_var, command=self._on_age,
-                           font=T.F(10 if c else 11), bg=T.CARD_BG_ALT, fg=T.TEXT, selectcolor=T.CARD_BG,
-                           activebackground=T.CARD_BG_ALT, indicatoron=False, padx=6 if c else 12, pady=3, bd=0,
-                           relief="flat", offrelief="flat", highlightthickness=0,
-                           cursor="hand2").pack(side="right", padx=1)
+        T.Segmented(ages, (("", "לא ידוע"),) + FA.AGE_CHOICES, self.age_var, command=lambda *_a: self._on_age(),
+                    size=10 if c else 11).pack(side="right", fill="x", expand=c, padx=(0, 8))
         self.status = T.label(self, "", 10, T.TEXT_SECONDARY, anchor="e")
         self.status.pack(fill="x", padx=px)
 
@@ -111,13 +108,14 @@ class FirstAidScreen(tk.Frame):
             self._update_hint()
             return
 
-        foot = tk.Frame(self, bg=T.NAVY)
+        foot = tk.Frame(self, bg=T.BG)
         foot.pack(fill="x", side="bottom")
         nums = self.lib.emergency_numbers
         T.label(foot, f"🚑 מד״א {nums.get('mda', '101')}" + (f"   ☠️ מוקד הרעלות {nums['poison_center']}"
                                                             if nums.get("poison_center") else ""),
-                12, T.ON_NAVY, T.NAVY, bold=True).pack(side="right", padx=14, pady=6)
-        T.label(foot, "אינו תחליף ל-101, לטיפול מקצועי או להכשרה מעשית", 10, T.ON_NAVY_MUTED, T.NAVY).pack(side="left", padx=14)
+                12, T.TEXT, T.BG, bold=True).pack(side="right", padx=20, pady=6)
+        T.label(foot, "אינו תחליף ל-101, לטיפול מקצועי או להכשרה מעשית", 11, T.TEXT_MUTED, T.BG).pack(
+            side="left", fill="x", expand=True, padx=20)
         self._update_hint()
 
     def _update_hint(self):
@@ -177,7 +175,7 @@ class FirstAidScreen(tk.Frame):
         except Exception:  # noqa: BLE001
             online = None
         self.net_label.configure(text="📴 אין אינטרנט - כל המדריכים זמינים במכשיר" if online is False
-                                 else ("🟢 המדריכים שמורים במכשיר (עובדים גם בלי אינטרנט)" if online else
+                                 else ("✅ המדריכים שמורים במכשיר (עובדים גם בלי אינטרנט)" if online else
                                        "המדריכים שמורים במכשיר"))
 
     def _clear_body(self):
@@ -247,12 +245,11 @@ class FirstAidScreen(tk.Frame):
             c, b = T.card(self.body)
             c.pack(fill="x", pady=8)
             T.label(b, NO_MATCH, 13, T.RED, anchor="e", wraplength=760, bold=True).pack(fill="x")
-            row = tk.Frame(b, bg=T.CARD_BG)
+            row = T.FlowRow(b)
             row.pack(fill="x", pady=(8, 0))
-            T.label(row, "אולי:", 10, T.TEXT_SECONDARY).pack(side="right")
+            row.add(T.label(row, "אולי:", 11, T.TEXT_SECONDARY))
             for s in SUGGESTIONS:
-                T.big_button(row, s, lambda q=s: self.search(q), bg=T.CARD_BG_ALT, size=10, pady=2).pack(
-                    side="right", padx=3)
+                row.add(T.big_button(row, s, lambda q=s: self.search(q), size=11, pady=2))
             self._emergency_box(self.body)
             self._wrap_all()
             return
@@ -274,21 +271,18 @@ class FirstAidScreen(tk.Frame):
     def _result_card(self, r):
         c, b = T.card(self.body)
         c.pack(fill="x", pady=4)
-        for w in (c, b):
-            w.configure(cursor="hand2")
-            w.bind("<Button-1>", lambda e, gid=r["id"]: self.open_guide(gid))
         head = tk.Frame(b, bg=T.CARD_BG)
         head.pack(fill="x")
         t = T.label(head, r["title"], 14, T.TEXT, bold=True)
         t.pack(side="right")
-        t.bind("<Button-1>", lambda e, gid=r["id"]: self.open_guide(gid))
-        T.label(head, f" {r['urgency_he']} ", 10, "white", _color(URGENCY_COLORS[r["urgency"]])).pack(side="left")
+        _urgency_chip(head, r["urgency"]).pack(side="left")
         s = T.label(b, r["summary"], 11, T.TEXT_SECONDARY, anchor="e", wraplength=760)
         s.pack(fill="x")
-        s.bind("<Button-1>", lambda e, gid=r["id"]: self.open_guide(gid))
         if r.get("age_note"):
             T.label(b, "ℹ️ " + r["age_note"], 10, T.YELLOW, anchor="e", wraplength=760).pack(fill="x")
-        T.big_button(b, "פתח מדריך", lambda gid=r["id"]: self.open_guide(gid), size=10, pady=3).pack(anchor="w")
+        btn = T.big_button(b, "פתח מדריך", lambda gid=r["id"]: self.open_guide(gid), size=11, pady=3)
+        btn.pack(anchor="w", pady=(4, 0))
+        T.make_clickable((c, b, head, t, s), lambda gid=r["id"]: self.open_guide(gid), focus=btn)
 
     def _family_card(self, fam):
         """חנק / החייאה בלי גיל ידוע: בוחרים גיל לפני שרואים צעדים (הטכניקה שונה)."""
@@ -297,7 +291,7 @@ class FirstAidScreen(tk.Frame):
         head = tk.Frame(b, bg=T.CARD_BG)
         head.pack(fill="x")
         T.label(head, FAMILY_TITLES[fam], 14, T.TEXT, bold=True).pack(side="right")
-        T.label(head, " מסכן חיים ", 10, "#FFFFFF", T.SOS_FILL).pack(side="left")
+        T.Chip(head, "מסכן חיים", T.SOS_FILL, "#FFFFFF", size=11).pack(side="left")
         T.label(b, "הטיפול שונה לפי גיל. מה גיל הנפגע/ת?", 12, T.TEXT, anchor="e").pack(fill="x", pady=(4, 4))
         row = tk.Frame(b, bg=T.CARD_BG)
         row.pack(fill="x")
@@ -343,21 +337,21 @@ class FirstAidScreen(tk.Frame):
         nav = tk.Frame(self.body, bg=T.BG)
         nav.pack(fill="x")
         if self._last_results and self._last_results["results"]:
-            T.big_button(nav, "→ חזרה לתוצאות", lambda: self.show_results(self._last_results), bg=T.CARD_BG_ALT,
+            T.big_button(nav, "🔙 חזרה לתוצאות", lambda: self.show_results(self._last_results), bg=T.CARD_BG_ALT,
                          size=10, pady=3).pack(side="right")
 
         # 1. כותרת ודחיפות
         head = tk.Frame(self.body, bg=T.BG)
         head.pack(fill="x", pady=(6, 2))
-        T.label(head, g["title"], 15 if self.compact else 20, T.TEXT, bold=True).pack(side="right")
-        T.label(head, f" {FA.URGENCY_HE[g['urgency']]} ", 12, "white", _color(URGENCY_COLORS[g["urgency"]]),
-                bold=True).pack(side="right", padx=10)
+        T.label(head, g["title"], 15 if self.compact else 20, T.TEXT, bold=True, wraplength=700).pack(side="right")
+        _urgency_chip(head, g["urgency"], 12).pack(side="right", padx=10)
         # 2. אזהרת חירום בולטת
         crit = g["urgency"] in ("critical", "high")
-        warn = tk.Frame(self.body, bg=T.RED if crit else T.YELLOW)
+        wbg, wfg = (T.SOS_FILL, "#FFFFFF") if crit else (T.YELLOW_BG, T.YELLOW)
+        warn = T.RoundedCard(self.body, bg=wbg, padding=12)
         warn.pack(fill="x", pady=4)
-        T.label(warn, "🚨 " + g["call_emergency_now"], 14 if crit else 12, "white", warn.cget("bg"), bold=True,
-                anchor="e", wraplength=780).pack(fill="x", padx=12, pady=8)
+        T.label(warn.body, "🚨 " + g["call_emergency_now"], 14 if crit else 12, wfg, wbg, bold=True,
+                anchor="e", wraplength=780).pack(fill="x")
         # נוהל בטיחות (אש, גז, תקיפה, שיטפון, התרעות) - מופרד במפורש מעזרה ראשונה רפואית
         if g.get("kind") == "safety":
             kb = tk.Frame(self.body, bg=T.NAVY)
@@ -368,9 +362,9 @@ class FirstAidScreen(tk.Frame):
         # תוכן שמשתנה ומחייב מקור רשמי עדכני (התרעות טילים): לא מקבעים זמנים/מקלטים
         od = g.get("official_dynamic")
         if od:
-            ob = tk.Frame(self.body, bg=T.YELLOW)
+            ob = tk.Frame(self.body, bg=T.YELLOW_BG)
             ob.pack(fill="x", pady=2)
-            T.label(ob, f"📢 המקור המחייב: {od['authority']}. {od['text']}", 12, T.TEXT, T.YELLOW, bold=True,
+            T.label(ob, f"📢 המקור המחייב: {od['authority']}. {od['text']}", 12, T.YELLOW, T.YELLOW_BG, bold=True,
                     anchor="e", wraplength=760).pack(fill="x", padx=10, pady=6)
         # גיל (6 בדרישות - מוצג כאן כדי שיראו לפני הצעדים)
         note = self.lib.age_note(gid, self.age)
@@ -437,33 +431,31 @@ class FirstAidScreen(tk.Frame):
         for s in self.lib.sources_for(g["id"]):
             row = tk.Frame(box, bg=T.BG)
             row.pack(fill="x")
-            T.label(row, f"מקור: {s.get('title', s['id'])}", 9, T.TEXT_MUTED, anchor="e").pack(side="right")
+            T.label(row, f"מקור: {s.get('title', s['id'])}", 9, T.TEXT_MUTED, anchor="e", wraplength=560).pack(side="right")
             if s.get("url"):
-                lnk = T.label(row, "(קישור - דורש אינטרנט)", 9, T.BLUE)
-                lnk.configure(cursor="hand2")
-                lnk.bind("<Button-1>", lambda e, u=s["url"]: webbrowser.open(u))
-                lnk.pack(side="right", padx=4)
+                T.plain_button(row, "קישור (דורש אינטרנט)", lambda u=s["url"]: webbrowser.open(u), size=10).pack(
+                    side="right", padx=4)
 
     def _emergency_box(self, parent, safety=False):
         c, b = T.card(parent)
         c.pack(fill="x", pady=6)
         if self.compact:
             T.label(b, "בסכנת חיים:", 11, T.TEXT, bold=True, anchor="e").pack(fill="x")
-        row = tk.Frame(b, bg=T.CARD_BG)
+        row = T.FlowRow(b)
         row.pack(fill="x")
         if not self.compact:
-            T.label(row, "בסכנת חיים:", 12, T.TEXT, bold=True).pack(side="right")
+            row.add(T.label(row, "בסכנת חיים:", 12, T.TEXT, bold=True))
         nums = self.lib.emergency_numbers
-        T.primary_button(row, f"📞 מד״א {nums.get('mda', '101')}", lambda: self.dial(nums.get("mda", "101")),
-                         size=12, pady=4).pack(side="right", padx=6)
+        row.add(T.primary_button(row, f"📞 מד״א {nums.get('mda', '101')}", lambda: self.dial(nums.get("mda", "101")),
+                                 size=12, pady=4))
         if safety:   # נהלי בטיחות: משטרה / כבאות לפי האירוע
             for key, label in (("police", "👮 משטרה"), ("fire_and_rescue", "🚒 כבאות")):
                 if nums.get(key):
-                    T.big_button(row, f"{label} {nums[key]}", lambda n=nums[key]: self.dial(n), size=10,
-                                 pady=4).pack(side="right", padx=4)
+                    row.add(T.big_button(row, f"{label} {nums[key]}", lambda n=nums[key]: self.dial(n), size=11,
+                                         pady=4))
         if nums.get("poison_center"):
-            T.big_button(row, f"☠️ הרעלות {nums['poison_center']}", lambda: self.dial(nums["poison_center"]),
-                         size=10, pady=4).pack(side="right", padx=4)
+            row.add(T.big_button(row, f"☠️ הרעלות {nums['poison_center']}", lambda: self.dial(nums["poison_center"]),
+                                 size=11, pady=4))
         self.dial_note = T.label(b, "המחשב לא מתקשר בעצמו: החיוג נעשה מהטלפון. בלי קליטה סלולרית - בקשו ממישהו "
                                     "להזעיק עזרה או חפשו טלפון/נקודת קליטה.", 9, T.TEXT_MUTED, anchor="e",
                                  wraplength=760)

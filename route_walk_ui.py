@@ -64,8 +64,9 @@ class RouteWalkWindow(tk.Toplevel):
         self.app = app
         self.analyzer_factory = analyzer_factory
         self.title("LifeGuard | צילום מסלול הליכה")
-        self.geometry("760x820")
+        T.place_window(self, 760, 820)
         self.configure(bg=T.BG)
+        T.prepare_window(self, self.destroy)
         self.video = self.gpx = None
         self.obs, self.thumbs, self.labels = [], [], {}
         import random
@@ -87,11 +88,11 @@ class RouteWalkWindow(tk.Toplevel):
         self.adult_var = tk.BooleanVar(value=False)
         self.send_var = tk.BooleanVar(value=False)
         tk.Checkbutton(b, text="אני בן/בת 18 ומעלה", variable=self.adult_var,
-                       command=self._update_buttons, bg=T.CARD_BG, font=T.F(11), anchor="e").pack(fill="x", pady=(6, 0))
+                       command=self._update_buttons, bg=T.CARD_BG, fg=T.TEXT, activebackground=T.CARD_BG, font=T.F(11), pady=4, anchor="e").pack(fill="x", pady=(6, 0))
         tk.Checkbutton(b, text="קראתי ואני מסכים/ה לעיבוד הסרטון כמתואר", variable=self.consent_var,
-                       command=self._update_buttons, bg=T.CARD_BG, font=T.F(11), anchor="e").pack(fill="x")
-        tk.Checkbutton(b, text=SEND_TEXT, variable=self.send_var, bg=T.CARD_BG, font=T.F(10),
-                       anchor="e", wraplength=640, justify="right").pack(fill="x")
+                       command=self._update_buttons, bg=T.CARD_BG, fg=T.TEXT, activebackground=T.CARD_BG, font=T.F(11), pady=4, anchor="e").pack(fill="x")
+        tk.Checkbutton(b, text=SEND_TEXT, variable=self.send_var, bg=T.CARD_BG, fg=T.TEXT, activebackground=T.CARD_BG,
+                       font=T.F(11), pady=4, anchor="e", wraplength=640, justify="right").pack(fill="x")
 
         c, b = T.card(body)
         c.pack(fill="x", pady=(0, 10))
@@ -247,7 +248,8 @@ class RouteWalkWindow(tk.Toplevel):
                 r = tk.Frame(cell, bg=T.CARD_BG)
                 r.pack()
                 for text, val in opts:
-                    tk.Radiobutton(r, text=text, variable=var, value=val, bg=T.CARD_BG, font=T.F(9)).pack(side="right")
+                    tk.Radiobutton(r, text=text, variable=var, value=val, bg=T.CARD_BG, fg=T.TEXT,
+                                   activebackground=T.CARD_BG, font=T.F(10)).pack(side="right")
         self.save_btn = T.primary_button(self.label_body, "💾 שמור תיוגים" + (" ושלח לשרת" if self.send_var.get() else ""),
                                          self.save_and_send, size=11, pady=6)
         self.save_btn.pack(anchor="e", pady=(6, 0))

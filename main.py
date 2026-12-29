@@ -29,7 +29,7 @@ from settings_ui import SettingsWindow
 import alert_gateway
 import backend_client
 from alert_window import AlertWindow
-from app_screens import CommunityScreen, HomeScreen, MapScreen, ProfileScreen, run_bg
+from app_screens import CommunityScreen, HomeScreen, MapScreen, ProfileScreen, map_controls, map_keyboard, run_bg
 from safety_circle_ui import SafetyCircleScreen
 from first_aid_ui import FirstAidScreen
 import agent_bridge
@@ -81,15 +81,9 @@ class LifeGuardApp:
         self._ui_queue = queue.Queue()
         self._alive = True
         self.root.after(50, self._drain_ui_queue)
-        # סקאלת הטקסט הנבחרת נטענת לפני בניית הממשק, כדי שכל הגדלים ייבנו כבר בגודל הנכון.
+        # גודל טקסט, ערכה, ניגודיות והפחתת תנועה של המשתמש/ת - לפני שבונים אף רכיב
         try:
-            T.set_scale(incident_store.get_setting(username, "text_scale", "normal"))
-        except Exception:
-            pass
-        # מראה (בהיר/כהה/לפי Windows) והפחתת תנועה של המשתמש/ת - לפני שבונים אף רכיב
-        try:
-            T.apply_theme(appearance.load_theme_setting(username))
-            T.set_reduced_motion(appearance.load_reduce_motion(username))
+            appearance.apply(username)
             T.style_root(self.root)
         except Exception:  # noqa: BLE001
             pass
@@ -247,6 +241,8 @@ class LifeGuardApp:
     # ---------------- מעטפת האפליקציה: כותרת, מסכים, ניווט תחתון ----------------
     NAV_ITEMS = (("home", "🏠", "בית"), ("map", "🗺️", "ניווט"), ("first_aid", "🩹", "עזרה ראשונה"),
                  ("community", "🤝", "קהילה"), ("circle", "👨‍👩‍👧", "מעגל הביטחון"), ("profile", "👤", "פרופיל"))
+    NAV_ICONS = {"home": "home", "map": "map", "first_aid": "first_aid", "community": "people", "circle": "circle",
+                 "profile": "person"}
 
     def _build_shell(self):
         # פס מותג נייבי (הזהות: נייבי / לבן / כחול): מגן וקטורי חד + שם, ומימין לשמאל - פעמון ההתראות
@@ -257,7 +253,7 @@ class LifeGuardApp:
         logo = tk.Label(brand, bg=T.NAVY, bd=0)
         if T.HAS_PIL:
             s = T.px(34)
-            T.set_image(logo, ("shield", s, T.BLUE, T.NAVY), lambda: T.shield_pil(s, T.BLUE, T.NAVY))
+            T.set_image(logo, ("shield", s, T.LOGO, T.NAVY), lambda: T.shield_pil(s, T.LOGO, T.NAVY, T.NAVY))
         else:
             logo.configure(text="🛡️", fg=T.ON_NAVY, font=T.F(18))
         logo.pack(side="right", padx=(10, 0))
@@ -274,7 +270,8 @@ class LifeGuardApp:
         # הודעה צפה (HUD): גלולה חלקה שמחליקה פנימה (מבוטל בהפחתת תנועה)
         self.toast = T.Chip(self.root, "", T.NAVY_2, T.ON_NAVY, size=12, padx=20, pady=11, radius=T.px(14))
         self.toast.configure(wraplength=700, justify="right")
-        # סרגל לשוניות תחתון בסגנון iOS: משטח בהיר, קו עליון דק, הלשונית הפעילה בכחול עם פס סימון
+        self.toast.__dict__["_outer"] = T.NAVY               # מופיעה על הפס הכהה, לא על כותרת המסך או שורת החיפוש
+        # סרגל לשוניות תחתון: משטח בהיר, קו עליון דק; הלשונית הפעילה בגלולה מלאה ובשם מודגש
         nav = tk.Frame(self.root, bg=T.NAV_BG)
         nav.pack(side="bottom", fill="x")
         tk.Frame(self.root, bg=T.BORDER, height=1).pack(side="bottom", fill="x")
@@ -288,22 +285,19 @@ class LifeGuardApp:
             # עזרה ראשונה אופליין: שורת חיפוש, בלי שרת/חשבון/אינטרנט (first_aid/)
             "first_aid": FirstAidScreen(self.content, self),
         }
-        self.nav_buttons, self._nav_marks = {}, {}
+        self.nav_buttons = {}
         for key, icon, label in self.NAV_ITEMS:
             cell = tk.Frame(nav, bg=T.NAV_BG)
             cell.pack(side="right", fill="x", expand=True)
-            mark = tk.Frame(cell, bg=T.NAV_BG, height=3)
-            mark.pack(fill="x", padx=28)
-            b = tk.Button(cell, text=f"{icon}\n{label}", font=T.F(10, "bold"), bg=T.NAV_BG, fg=T.TEXT_MUTED,
-                          bd=0, cursor="hand2", activebackground=T.hover_of(T.NAV_BG), activeforeground=T.BLUE,
-                          takefocus=True, highlightthickness=2, highlightcolor=T.FOCUS,
-                          highlightbackground=T.NAV_BG, pady=6, command=lambda k=key: self.show_screen(k))
-            T.bind_activate(b, lambda k=key: self.show_screen(k))
-            b.pack(fill="x", pady=(2, 6))
-            b.bind("<Enter>", lambda e, w=b: w.configure(bg=T.hover_of(T.NAV_BG)), add="+")
-            b.bind("<Leave>", lambda e, w=b: w.configure(bg=T.NAV_BG), add="+")
+            b = T.NavItem(cell, self.NAV_ICONS[key], label, lambda k=key: self.show_screen(k), fallback=icon)
+            b.pack(fill="x", padx=4, pady=(4, 5))
             self.nav_buttons[key] = b
-            self._nav_marks[key] = mark
+        # רוחב אחיד לכל הפריטים (בגופן המודגש), כדי שהבחירה לא תזיז את השכנים
+        wide = tkfont.Font(root=self.root, font=T.F(11, "bold"))
+        if T.has_icon("home"):
+            w = max(wide.measure(label) for _k, _i, label in self.NAV_ITEMS) + T.px(16)
+            for b in self.nav_buttons.values():
+                T.raw_configure(b, width=max(w, T.px(72)))
         self.current_screen = None
         self.show_screen("home")
 
@@ -321,19 +315,18 @@ class LifeGuardApp:
         screen = self.screens[name]
         screen.pack(fill="both", expand=True)
         for key, b in self.nav_buttons.items():
-            b.configure(fg=T.BLUE if key == name else T.TEXT_MUTED)
-            self._nav_marks[key].configure(bg=T.BLUE if key == name else T.NAV_BG)
+            b.set_selected(key == name)
         if hasattr(screen, "on_show"):
             screen.on_show()
 
     def show_toast(self, text, ms=6000, level="info"):
-        bg = {"info": T.NAVY_2, "ok": T.GREEN, "warn": T.YELLOW, "critical": T.SOS_FILL}.get(level, T.NAVY_2)
+        bg = {"info": T.ON_NAVY, "ok": T.GREEN, "warn": T.YELLOW, "critical": T.SOS_FILL}.get(level, T.ON_NAVY)
         self.toast.configure(text=text, bg=bg, fg=T.on(bg))
         if getattr(self, "_toast_after", None):
             self.root.after_cancel(self._toast_after)
         # החלקה קצרה מלמעלה (240ms) - מידע משני בלבד; בהפחתת תנועה מופיע מיד
         self.toast.lift()
-        T.animate(self.toast, T.MOTION_STD, lambda t: self.toast.place(relx=0.5, y=int(64 + 22 * t), anchor="n"))
+        T.animate(self.toast, T.MOTION_STD, lambda t: self.toast.place(relx=0.5, y=int(-14 + 22 * t), anchor="n"))
         self._toast_after = self.root.after(ms, self._hide_toast)
 
     def _hide_toast(self):
@@ -727,21 +720,22 @@ class LifeGuardApp:
         win.title("LifeGuard | הכל בסדר?")
         win.configure(bg=T.BG)
         win.attributes("-topmost", True)
-        win.geometry("460x300")
-        tk.Label(win, text="הכל בסדר?", font=T.F(26, "bold"), fg=T.RED, bg=T.BG).pack(pady=(18, 4))
-        tk.Label(win, text=f"{reason}. אם לא תענה/י - תישלח קריאת חירום.", font=T.F(12), fg=T.TEXT, bg=T.BG,
-                 wraplength=420).pack()
-        left = tk.Label(win, text="", font=T.F(30, "bold"), fg=T.RED, bg=T.BG)
-        left.pack(pady=6)
-        row = tk.Frame(win, bg=T.BG)
-        row.pack(pady=8)
+        # Escape לא סוגר, והפוקוס על החלון ולא על כפתור: הקלדה שכבר בעיצומה לא תענה במקום המשתמש/ת
+        body = T.dialog(win, 470, close=None, focus="window")
+        tk.Label(body, text="הכל בסדר?", font=T.F(26, "bold"), fg=T.TEXT, bg=T.BG).pack(pady=(0, 4))
+        tk.Label(body, text=f"{reason}. אם לא תענה/י - תישלח קריאת חירום.", font=T.F(13), fg=T.TEXT, bg=T.BG,
+                 wraplength=420).pack(fill="x")
+        left = tk.Label(body, text="", font=T.F(34, "bold"), fg=T.RED, bg=T.BG)
+        left.pack(pady=4)
+        row = T.FlowRow(body, gap=12, align="center")
+        row.pack(fill="x", pady=(6, 0))
 
         def done(ok):
             answer(ok)
             if win.winfo_exists():
                 win.destroy()
-        T.big_button(row, "✅ אני בסדר", lambda: done(True), bg=T.GREEN, size=14).pack(side="right", padx=6)
-        T.big_button(row, "🚨 אני צריך/ה עזרה", lambda: done(False), bg=T.SOS_FILL, size=14).pack(side="right", padx=6)
+        row.add(T.big_button(row, "✅ אני בסדר", lambda: done(True), bg=T.GREEN, size=14))
+        row.add(T.big_button(row, "🚨 אני צריך/ה עזרה", lambda: done(False), bg=T.SOS_FILL, size=14))
         win.protocol("WM_DELETE_WINDOW", lambda: None)      # סגירה בטעות לא נחשבת "בסדר"
 
         def tick():
@@ -821,7 +815,7 @@ class LifeGuardApp:
         def done(r):
             if r is not None and self.screens["home"].readiness.is_stale(r):
                 self.show_toast("🧪 עבר יותר מחודש מבדיקת המוכנות האחרונה - כדאי לוודא שאנשי הקשר שלך מקבלים "
-                                "התראות (בית ← בדיקת מוכנות)", 10000, level="warn")
+                                "התראות. הבדיקה נמצאת במסך הבית, תחת \"בדיקת מוכנות\".", 10000, level="warn")
         run_bg(self, work, done, lambda e: None)
 
     def _toggle_live_monitor(self):
@@ -955,22 +949,20 @@ class LifeGuardApp:
         self._post(self._append_log, message)
 
     def _append_log(self, message):
-        self.log_text.configure(state="normal")
-        self.log_text.insert("end", message + "\n", "rtl")
+        self.log_append(message)
         self.log_text.see("end")
-        self.log_text.configure(state="disabled")
 
     def _on_state_change(self, new_state: State):
         self._post(self._handle_state_change, new_state)
 
     def _handle_state_change(self, new_state: State):
         labels = {
-            State.IDLE: ("●  ממתין", T.GREEN),
-            State.SILENT_TRACKING: ("●  ממתין", T.GREEN),  # מכוון! זהה ל-IDLE, בלי שום רמז
-            State.ASSESSING: ("●  🔍 בודק רמת סכנה...", T.BLUE),
-            State.COUNTDOWN: ("●  ספירה לאחור - הזן סיסמה לביטול!", T.YELLOW),
-            State.ACTIVE_SOS: ("●  🚨 SOS פעיל", T.RED),
-            State.FEEDBACK: ("●  אירוע הסתיים - נדרש דירוג", T.BLUE),
+            State.IDLE: ("● ממתין", T.GREEN),
+            State.SILENT_TRACKING: ("● ממתין", T.GREEN),  # מכוון! זהה ל-IDLE, בלי שום רמז
+            State.ASSESSING: ("🔍 בודק רמת סכנה...", T.BLUE),
+            State.COUNTDOWN: ("⏱️ ספירה לאחור - הזן סיסמה לביטול!", T.YELLOW),
+            State.ACTIVE_SOS: ("🚨 SOS פעיל", T.RED),
+            State.FEEDBACK: ("📝 אירוע הסתיים - נדרש דירוג", T.BLUE),
         }
         text, color = labels[new_state]
         self.status_label.configure(text=text, fg=color)
@@ -1064,19 +1056,11 @@ class LifeGuardApp:
         self._open_single("health", lambda: HealthWindow(self.root, self.engine, self.username))
 
     # ---------------- נגישות: סקאלת טקסט ----------------
-    def _update_text_size_btn(self):
-        order = ["normal", "large", "xlarge"]
-        current = incident_store.get_setting(self.username, "text_scale", "normal")
-        self.text_size_btn.configure(text=f"🔎 גודל טקסט: {T.SCALE_LABELS.get(current, 'רגיל')}")
-
-    def _cycle_text_size(self):
-        order = ["normal", "large", "xlarge"]
-        current = incident_store.get_setting(self.username, "text_scale", "normal")
-        nxt = order[(order.index(current) + 1) % len(order)] if current in order else "large"
-        incident_store.set_setting(self.username, "text_scale", nxt)
-        self._on_log(f"🔎 גודל הטקסט שונה ל'{T.SCALE_LABELS[nxt]}'. ייכנס לתוקף מלא בהפעלה הבאה של LifeGuard.")
-        T.set_scale(nxt)
-        self._update_text_size_btn()
+    def set_text_size(self, value):
+        """normal / large / xlarge. נשמר גם למכשיר, כדי שמסך ההתחברות ייפתח באותו גודל."""
+        appearance.save_appearance(self.username, text_scale=value)
+        self._on_log(f"🔎 גודל הטקסט שונה ל'{T.SCALE_LABELS[value]}'. ייכנס לתוקף מלא בהפעלה הבאה של LifeGuard.")
+        T.set_scale(value)
 
     # ---------------- אינדיקטור חיבור ----------------
     def _poll_connectivity_ui(self):
@@ -1180,54 +1164,50 @@ class SafetyTimerDialog(tk.Toplevel):
         super().__init__(master)
         self.engine = engine
         self.title("טיימר בטיחות")
-        self.geometry("420x400")
         self.configure(bg=T.BG)
         self.attributes("-topmost", True)
         self.grab_set()
+        body = T.dialog(self, 460, close=self.destroy)
 
-        tk.Label(self, text="⏳ טיימר בטיחות", font=T.F(14, "bold"),
-                 fg=T.TEXT, bg=T.BG).pack(pady=(16, 2))
-        tk.Label(self, text="אם לא תאשר/י הגעה בזמן - תופעל אזעקה אוטומטית",
-                 font=T.F(10), fg=T.TEXT_MUTED, bg=T.BG).pack(pady=(0, 12))
+        T.label(body, "⏳ טיימר בטיחות", 17, bold=True, anchor="e").pack(fill="x")
+        T.label(body, "אם לא תאשר/י הגעה בזמן - תופעל אזעקה אוטומטית", 11, T.TEXT_MUTED, anchor="e",
+                wraplength=400).pack(fill="x", pady=(2, 14))
 
-        tk.Label(self, text="תוך כמה דקות אני אמור/ה להגיע?", font=T.F(9),
-                 fg=T.TEXT_SECONDARY, bg=T.BG, anchor="e").pack(fill="x", padx=24)
+        T.label(body, "תוך כמה דקות אני אמור/ה להגיע?", 12, bold=True, anchor="e").pack(fill="x")
         self.minutes_var = tk.StringVar(value=str(config.SAFETY_TIMER_DEFAULT_MINUTES))
-        presets = tk.Frame(self, bg=T.BG)
-        presets.pack(fill="x", padx=24, pady=(4, 2))
-        for m in config.SAFETY_TIMER_PRESET_MINUTES:
-            T.big_button(presets, str(m), lambda v=m: self.minutes_var.set(str(v)), size=10, padx=10,
-                         pady=4).pack(side="right", padx=2)
-        tk.Entry(self, textvariable=self.minutes_var, font=T.F(11),
-                 justify="center", width=10).pack(pady=(4, 10))
+        presets = T.FlowRow(body, gap=4)
+        presets.pack(fill="x", pady=(6, 6))
+        for n in config.SAFETY_TIMER_PRESET_MINUTES:
+            presets.add(T.big_button(presets, str(n), lambda v=n: self.minutes_var.set(str(v)), size=12, padx=10))
+        row = tk.Frame(body, bg=T.BG)
+        row.pack(fill="x", pady=(0, 14))
+        T.label(row, "או מספר אחר:", 11, T.TEXT_SECONDARY).pack(side="right")
+        tk.Entry(row, textvariable=self.minutes_var, font=T.F(13), justify="center", width=6).pack(side="right", padx=8)
 
-        tk.Label(self, text="יעד (אופציונלי - יופיע בהתראה לאנשי הקשר)", font=T.F(9),
-                 fg=T.TEXT_SECONDARY, bg=T.BG, anchor="e").pack(fill="x", padx=24)
+        T.label(body, "יעד (אופציונלי - יופיע בהתראה לאנשי הקשר)", 12, bold=True, anchor="e",
+                wraplength=400).pack(fill="x")
         self.destination_var = tk.StringVar()
-        tk.Entry(self, textvariable=self.destination_var, font=T.F(10),
-                 justify="right").pack(fill="x", padx=24, pady=(2, 10))
+        T.rtl_entry(tk.Entry(body, textvariable=self.destination_var, font=T.F(12), justify="right"),
+                    self.destination_var).pack(fill="x", pady=(4, 12))
 
         self.silent_var = tk.BooleanVar(value=False)
-        tk.Checkbutton(
-            self, text="בתום הזמן להפעיל אזעקה שקטה (במקום רועשת)", variable=self.silent_var,
-            font=T.F(9), fg=T.TEXT, bg=T.BG, selectcolor=T.CARD_BG_ALT,
-            activebackground=T.BG, activeforeground=T.TEXT, anchor="e"
-        ).pack(fill="x", padx=24)
+        tk.Checkbutton(body, text="בתום הזמן להפעיל אזעקה שקטה (במקום רועשת)", variable=self.silent_var,
+                       font=T.F(11), fg=T.TEXT, bg=T.BG, activebackground=T.BG, activeforeground=T.TEXT, anchor="e",
+                       justify="right").pack(fill="x")
 
-        self.error_label = tk.Label(self, text="", font=T.F(9), fg=T.RED, bg=T.BG,
-                                     wraplength=330)
-        self.error_label.pack(pady=(6, 0))
+        self.error_label = T.label(body, "", 11, T.RED, anchor="e", wraplength=400)
+        self.error_label.pack(fill="x", pady=(4, 0))
 
-        btns = tk.Frame(self, bg=T.BG)
-        btns.pack(pady=12)
-        T.primary_button(btns, "▶ הפעל טיימר", self._start, size=11, pady=7).pack(side="right", padx=6)
-        T.big_button(btns, "ביטול", self.destroy, size=11, pady=7).pack(side="right", padx=6)
+        btns = T.FlowRow(body)
+        btns.pack(fill="x", pady=(8, 0))
+        btns.add(T.primary_button(btns, "▶ הפעל טיימר", self._start, size=12))
+        btns.add(T.big_button(btns, "ביטול", self.destroy, size=12))
 
     def _start(self):
         ok, msg = self.engine.start_safety_timer(
             minutes=self.minutes_var.get().strip(),
             silent_on_expiry=self.silent_var.get(),
-            destination=self.destination_var.get(),
+            destination=T.entry_text(self.destination_var.get()),
         )
         if ok:
             self.destroy()
@@ -1246,30 +1226,26 @@ class AccountPasswordDialog(tk.Toplevel):
         self.on_restore = on_restore or (lambda: None)
         emergency_active = engine.state in (State.SILENT_TRACKING, State.ACTIVE_SOS, State.COUNTDOWN, State.ASSESSING)
         self.title("ביטול אירוע חירום" if emergency_active else "כיבוי התוכנה")
-        self.geometry("380x230")
         self.configure(bg=T.BG)
         self.attributes("-topmost", True)
         self.grab_set()
+        self.password_var = tk.StringVar()
+        body = T.dialog(self, 420, close=self.destroy)
 
         prompt = "הזן סיסמה כדי לבטל את האירוע/המעקב:" if emergency_active else "הזן סיסמה כדי לכבות את התוכנה:"
-        tk.Label(self, text=prompt, font=T.F(10),
-                 fg=T.TEXT, bg=T.BG).pack(pady=(20, 10))
-
-        self.password_var = tk.StringVar()
-        entry = tk.Entry(self, textvariable=self.password_var, font=T.F(16), show="•",
-                          justify="center", width=16)
-        entry.pack()
+        T.label(body, prompt, 13, bold=True, anchor="e", wraplength=360).pack(fill="x", pady=(0, 10))
+        entry = tk.Entry(body, textvariable=self.password_var, font=T.F(16), show="•", justify="center", width=16)
+        entry.pack(fill="x")
         entry.bind("<Return>", lambda e: self._check())
         entry.focus_set()
 
-        self.error_label = tk.Label(self, text="", font=T.F(9), fg=T.RED, bg=T.BG)
-        self.error_label.pack(pady=(6, 0))
+        self.error_label = T.label(body, "", 11, T.RED, anchor="e", wraplength=360)
+        self.error_label.pack(fill="x", pady=(6, 0))
 
-        btns = tk.Frame(self, bg=T.BG)
-        btns.pack(pady=14)
-        T.big_button(btns, "בטל אירוע" if emergency_active else "כבה תוכנה", self._check, bg=T.RED_DARK,
-                     size=11, pady=6).pack(side="left", padx=6)
-        T.big_button(btns, "ביטול", self.destroy, size=11, pady=6).pack(side="left", padx=6)
+        btns = T.FlowRow(body)
+        btns.pack(fill="x", pady=(8, 0))
+        btns.add(T.primary_button(btns, "בטל אירוע" if emergency_active else "כבה תוכנה", self._check, size=12))
+        btns.add(T.big_button(btns, "ביטול", self.destroy, size=12))
 
     def _check(self):
         password = self.password_var.get()
@@ -1284,7 +1260,7 @@ class AccountPasswordDialog(tk.Toplevel):
             return
 
         if not auth_module.verify_password(username, password):
-            self.error_label.configure(text="סיסמה שגויה")
+            self.error_label.configure(text="❌ סיסמה שגויה")
             self.password_var.set("")
             return
 
@@ -1326,7 +1302,7 @@ class SosWindow(tk.Toplevel):
         logo = tk.Label(brand, bg=T.NAVY, bd=0)
         if T.HAS_PIL:
             s = T.px(30)
-            T.set_image(logo, ("shield", s, T.BLUE, T.NAVY), lambda: T.shield_pil(s, T.BLUE, T.NAVY))
+            T.set_image(logo, ("shield", s, T.LOGO, T.NAVY), lambda: T.shield_pil(s, T.LOGO, T.NAVY, T.NAVY))
             logo.pack(side="right", padx=(10, 0))
         tk.Label(brand, text="LifeGuard", font=T.F(18, "bold"), fg=T.ON_NAVY, bg=T.NAVY).pack(side="right")
         T.Chip(header, " 🚨 מצב חירום ", T.SOS_FILL, "#FFFFFF", size=13, padx=14, pady=5).pack(side="left", padx=20)
@@ -1341,7 +1317,8 @@ class SosWindow(tk.Toplevel):
         columns.pack(fill="both", expand=True, padx=10, pady=10)
 
         # --- עמודה שמאלית: מפה + ניווט למקום בטוח ---
-        map_card, self.map_frame = T.card(columns, width=460)
+        grow = min(T.get_scale(), 1.2)
+        map_card, self.map_frame = T.card(columns, width=int(460 * grow))
         map_card.pack(side="left", anchor="n", padx=6, pady=6)
         tk.Label(self.map_frame, text="🗺️ מסלול למקום בטוח קרוב", font=T.F(13, "bold"),
                  fg=T.TEXT, bg=T.CARD_BG).pack(anchor="e", pady=(0, 8))
@@ -1352,6 +1329,8 @@ class SosWindow(tk.Toplevel):
                 TkinterMapView(self.map_frame, width=420, height=230, corner_radius=0)))
             self.map_widget.pack(fill="x")
             self.map_widget.set_zoom(15)
+            map_controls(self.map_frame, self.map_widget)
+            map_keyboard(self.map_widget)
         else:
             self.map_widget = None
             tk.Label(
@@ -1382,8 +1361,12 @@ class SosWindow(tk.Toplevel):
         # --- עמודה ימנית: מצב העזרה ---
         # מד הסכנה *לא* מוצג לאדם שבמצוקה (זה רק מוסיף לחץ ולא עוזר לו לפעול). ההערכה נשלחת לשרת
         # ומוצגת רק לאנשי הקשר ולמתנדבים, וקובעת את מיקום האירוע בתור הפנייה למתנדבים.
-        help_card, right = T.card(columns, width=300)
-        help_card.pack(side="right", anchor="n", padx=6, pady=6)
+        help_outer, help_inner = T.scrollable(columns)              # טקסט גדול: העמודה נגללת במקום להיחתך
+        help_outer.configure(width=int(320 * grow))
+        help_outer.pack(side="right", fill="y", padx=(0, 6), pady=6)
+        help_outer.pack_propagate(False)
+        help_card, right = T.card(help_inner)
+        help_card.pack(fill="x")
         tk.Label(right, text="🤝 העזרה שלך", font=T.F(13, "bold"), fg=T.TEXT, bg=T.CARD_BG).pack(anchor="e")
         self.help_status_label = tk.Label(right, text="ממתין לאישור מהשרת...", font=T.F(12, "bold"),
                                           fg=T.TEXT_SECONDARY, bg=T.CARD_BG, wraplength=260, justify="right",
@@ -1401,9 +1384,8 @@ class SosWindow(tk.Toplevel):
                  bg=T.CARD_BG, wraplength=260, justify="right", anchor="e").pack(fill="x")
         self.manual_loc_var = tk.StringVar()
         self.manual_loc_entry = tk.Entry(right, textvariable=self.manual_loc_var, font=T.F(12), justify="right",
-                                         width=24, relief="flat", highlightthickness=2,
-                                         highlightcolor=T.FOCUS, highlightbackground=T.BORDER)
-        self.manual_loc_entry.pack(pady=(8, 6), ipady=5, fill="x")
+                                         width=20)
+        self.manual_loc_entry.pack(pady=(8, 6), fill="x")
         T.rtl_entry(self.manual_loc_entry, self.manual_loc_var)     # רווח אחרי מילה עברית מוצג במקום הנכון
         self.manual_loc_entry.bind("<Return>", lambda e: self._send_manual_location())
         self.manual_loc_btn = T.primary_button(right, "שלח מיקום", self._send_manual_location, size=11, pady=7)
@@ -1427,8 +1409,10 @@ class SosWindow(tk.Toplevel):
             self.helpers_label.pack(fill="x", pady=(4, 0))
 
         # --- עמודה מרכזית: ספירה/סיסמת ביטול + מצב שליחה ---
-        center_card, center = T.card(columns)
-        center_card.pack(side="left", fill="x", expand=True, anchor="n", padx=6, pady=6)
+        center_outer, center_inner = T.scrollable(columns)
+        center_outer.pack(side="left", fill="both", expand=True, padx=(0, 6), pady=6)
+        center_card, center = T.card(center_inner)
+        center_card.pack(fill="x")
 
         self.title_label = tk.Label(center, text="", font=T.F(28, "bold"), fg=T.RED, bg=T.CARD_BG)
         self.title_label.pack(pady=(12, 6))
@@ -1454,14 +1438,13 @@ class SosWindow(tk.Toplevel):
         tk.Label(password_frame, text="הזן את סיסמת החשבון לביטול:", font=T.F(13), fg=T.TEXT, bg=T.CARD_BG).pack()
         self.password_var = tk.StringVar()
         password_entry = tk.Entry(password_frame, textvariable=self.password_var, font=T.F(18), show="•",
-                                  justify="center", width=16, relief="flat", highlightthickness=3,
-                                  highlightcolor=T.FOCUS, highlightbackground=T.BORDER)
-        password_entry.pack(pady=10, ipady=6)
+                                  justify="center", width=16, highlightthickness=2)
+        password_entry.pack(pady=10)
         password_entry.bind("<Return>", lambda e: self._try_cancel())
         password_entry.focus_set()
         self.password_entry = password_entry
         btn_row = tk.Frame(password_frame, bg=T.CARD_BG)
-        btn_row.pack(pady=6)
+        btn_row.pack(pady=(2, 6))
         T.big_button(btn_row, "אישור ביטול", self._try_cancel, bg=T.CARD_BG_ALT, size=13).pack(side="right", padx=6)
         # 'שלח עכשיו' - למי שיודע שזה חירום אמיתי ולא רוצה לחכות לסיום הספירה
         self.send_now_btn = T.big_button(btn_row, "🚨 שלח עכשיו", self._send_now, bg=T.SOS_FILL, size=13)
@@ -1547,7 +1530,7 @@ class SosWindow(tk.Toplevel):
 
     def _build_guidance(self):
         holder = tk.Frame(self.left_body, bg=T.CARD_BG)
-        tk.Label(holder, text="לא מעכב את שליחת ה-SOS · גלגלת/PageDown לגלילה", font=T.F(9), fg=T.TEXT_MUTED,
+        tk.Label(holder, text="לא מעכב את שליחת ה-SOS · גלגלת/PageDown לגלילה", font=T.F(10), fg=T.TEXT_MUTED,
                  bg=T.CARD_BG).pack(side="bottom")
         outer, inner = T.scrollable(holder, bg=T.CARD_BG)
         outer.canvas.configure(height=240)
@@ -1816,7 +1799,7 @@ class SosWindow(tk.Toplevel):
         password = self.password_var.get()
         success = self.engine.cancel_with_password(password)
         if not success:
-            self.error_label.configure(text="סיסמה שגויה - נסה שוב")
+            self.error_label.configure(text="❌ סיסמה שגויה - נסה שוב")
             self.password_var.set("")
 
 
@@ -1827,22 +1810,21 @@ class FeedbackWindow(tk.Toplevel):
         super().__init__(master)
         self.engine = engine
         self.title("דירוג אירוע")
-        self.geometry("400x300")
         self.configure(bg=T.BG)
         self.attributes("-topmost", True)
         self.protocol("WM_DELETE_WINDOW", lambda: None)
+        body = T.dialog(self, 430, close=None)
 
-        tk.Label(self, text="האירוע הסתיים.\nעזור לנו לשפר - איך היית מדרג אותו?",
-                 font=T.F(12), fg=T.TEXT, bg=T.BG, justify="center").pack(pady=24)
-
+        T.label(body, "האירוע הסתיים", 17, bold=True, anchor="e").pack(fill="x")
+        T.label(body, "עזור לנו לשפר - איך היית מדרג אותו?", 12, T.TEXT_SECONDARY, anchor="e",
+                wraplength=380).pack(fill="x", pady=(2, 12))
         options = [
-            ("🔴 אירוע אמת", "true_event"),
-            ("🟡 תחושת סכנה", "felt_danger"),
-            ("⚪ התראת שווא", "false_alarm"),
+            ("🚨 אירוע אמת", "true_event"),
+            ("⚠️ תחושת סכנה", "felt_danger"),
+            ("🔕 התראת שווא", "false_alarm"),
         ]
         for text, value in options:
-            T.big_button(self, text, lambda v=value: self._submit(v), size=12, bold=False, pady=8,
-                         width=20).pack(pady=4)
+            T.big_button(body, text, lambda v=value: self._submit(v), size=13).pack(fill="x", pady=4)
 
     def _submit(self, rating):
         self.engine.submit_feedback(rating)
@@ -1873,11 +1855,10 @@ def main():
         pass
     # חדות: מצהירים DPI-aware *לפני* יצירת Tk (אחרת Windows מותח את החלון כתמונה - טקסט מטושטש)
     T.enable_dpi_awareness()
-    T.apply_theme(appearance.load_theme_setting(None))
-    T.set_reduced_motion(appearance.load_reduce_motion(None))
+    appearance.apply(None)
     root = tk.Tk()
     root.title("LifeGuard Engine")
-    root.geometry("560x760")
+    T.place_window(root, 600, 800)
     root.configure(bg=T.BG)
 
     # מודלי הקול נטענים ברקע כבר בחלון ההתחברות, כדי שהערכת הסיכון הראשונה לא תחכה להם

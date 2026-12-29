@@ -33,13 +33,14 @@ class AlertWindow(tk.Toplevel):
         self.app, self.iid = app, incident_id
         self.view = None
         self.title("LifeGuard | התראת חירום")
-        self.geometry("620x760")
-        self.minsize(520, 600)
+        T.place_window(self, 620, 780)
+        self.minsize(480, 520)
         self.configure(bg=T.BG)
         self.attributes("-topmost", True)
-        self.bind("<Escape>", lambda e: self.destroy())
+        # הפוקוס על החלון עצמו: ההתראה קופצת גם באמצע הקלדה, ו-Enter לא יאשר בטעות
+        T.prepare_window(self, self.destroy, focus="window")
 
-        head = tk.Frame(self, bg=T.RED)
+        head = tk.Frame(self, bg=T.SOS_FILL)
         head.pack(fill="x")
         self.title_label = tk.Label(head, text="🚨 התראת חירום", font=T.F(20, "bold"), fg="#FFFFFF", bg=T.SOS_FILL)
         self.title_label.pack(pady=(14, 2))
@@ -76,12 +77,12 @@ class AlertWindow(tk.Toplevel):
         c, b = T.card(body)
         c.pack(fill="x", pady=(0, 10))
         T.label(b, "התגובה שלך", 13, T.TEXT, bold=True, anchor="e").pack(fill="x")
-        row = tk.Frame(b, bg=T.CARD_BG)
+        row = T.FlowRow(b)
         row.pack(fill="x", pady=(6, 0))
         self.accept_btn = T.big_button(row, "✋ אני מטפל/ת", lambda: self.respond("accept"), bg=T.GREEN, size=13)
-        self.accept_btn.pack(side="right", padx=3)
+        row.add(self.accept_btn)
         self.decline_btn = T.big_button(row, "לא זמין/ה", lambda: self.respond("decline"), size=11)
-        self.decline_btn.pack(side="right", padx=3)
+        row.add(self.decline_btn)
         self.progress_row = tk.Frame(b, bg=T.CARD_BG)
         T.big_button(self.progress_row, "🚶 בדרך", lambda: self.respond("on_my_way"), bg=T.BLUE, size=11).pack(side="right", padx=3)
         T.big_button(self.progress_row, "📍 הגעתי", lambda: self.respond("arrived"), bg=T.BLUE, size=11).pack(side="right", padx=3)
@@ -317,7 +318,7 @@ class AlertWindow(tk.Toplevel):
         if self._ringing:
             return
         self._ringing, self._ring_started = True, time.time()
-        self.title_label.master.configure(bg=T.RED)
+        self.title_label.master.configure(bg=T.SOS_FILL)
         self._ring_tick()
 
     def _ring_tick(self):

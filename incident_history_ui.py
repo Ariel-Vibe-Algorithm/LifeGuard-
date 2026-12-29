@@ -40,10 +40,10 @@ class IncidentHistoryWindow(tk.Toplevel):
         self.username = username
         self.client, self.vault = client, vault
         self.title("LifeGuard | היסטוריית אירועים")
-        self.geometry("1040x760")
-        self.minsize(820, 560)
+        T.place_window(self, 1040, 760)
+        self.minsize(720, 520)
         self.configure(bg=T.BG)
-        self.bind("<Escape>", lambda e: self.destroy())
+        T.prepare_window(self, self.destroy, focus=False)
         self.incidents = []
         self.selected_id = None
         self._build_gate()
@@ -52,22 +52,23 @@ class IncidentHistoryWindow(tk.Toplevel):
     def _build_gate(self):
         self.gate = tk.Frame(self, bg=T.BG)
         self.gate.pack(fill="both", expand=True)
-        T.label(self.gate, "🗂️ היסטוריית אירועים", 20, T.TEXT, bold=True).pack(pady=(60, 8))
-        T.label(self.gate, "ההיסטוריה כוללת מיקומים ואירועים רגישים. הזן/י את סיסמת החשבון:", 12,
-                T.TEXT_SECONDARY).pack(pady=(0, 14))
+        c, b = T.card(self.gate, padding=20)
+        c.pack(padx=40, pady=48, fill="x")
+        T.label(b, "🗂️ היסטוריית אירועים", 20, T.TEXT, bold=True, anchor="e").pack(fill="x")
+        T.label(b, "ההיסטוריה כוללת מיקומים ואירועים רגישים. הזן/י את סיסמת החשבון:", 12,
+                T.TEXT_SECONDARY, anchor="e", wraplength=800).pack(fill="x", pady=(4, 12))
         self.pw = tk.StringVar()
-        entry = tk.Entry(self.gate, textvariable=self.pw, show="•", font=T.F(16), justify="center", width=20,
-                         highlightthickness=3, highlightcolor=T.FOCUS)
-        entry.pack()
+        entry = tk.Entry(b, textvariable=self.pw, show="•", font=T.F(16), justify="center", width=20)
+        entry.pack(fill="x")
         entry.bind("<Return>", lambda e: self._unlock())
         entry.focus_set()
-        self.gate_err = T.label(self.gate, "", 12, T.RED)
-        self.gate_err.pack(pady=8)
-        T.big_button(self.gate, "פתח", self._unlock, bg=T.RED_DARK).pack()
+        self.gate_err = T.label(b, "", 12, T.RED, anchor="e")
+        self.gate_err.pack(fill="x", pady=(8, 0))
+        T.primary_button(b, "פתח", self._unlock).pack(fill="x", pady=(10, 0))
 
     def _unlock(self):
         if not auth_module.verify_password(self.username, self.pw.get()):
-            self.gate_err.configure(text="סיסמה שגויה")
+            self.gate_err.configure(text="❌ סיסמה שגויה")
             self.pw.set("")
             return
         self.pw.set("")
@@ -88,11 +89,10 @@ class IncidentHistoryWindow(tk.Toplevel):
         right.pack(side="right", fill="y")
         right.pack_propagate(False)
         T.label(right, "אירועים", 13, T.TEXT, T.CARD_BG, bold=True, anchor="e").pack(fill="x", padx=10, pady=8)
-        self.listbox = tk.Listbox(right, font=T.F(11), bg=T.CARD_BG_ALT, fg=T.TEXT, selectbackground=T.RED_DARK,
-                                  bd=0, highlightthickness=2, highlightcolor=T.FOCUS, justify="right",
-                                  activestyle="none")
+        self.listbox = tk.Listbox(right, font=T.F(11), justify="right", activestyle="none")
         self.listbox.pack(fill="both", expand=True, padx=8, pady=(0, 8))
         self.listbox.bind("<<ListboxSelect>>", lambda e: self._show_selected())
+        self.listbox.focus_set()
 
         left = tk.Frame(body, bg=T.BG)
         left.pack(side="right", fill="both", expand=True, padx=(0, 10))
@@ -100,35 +100,33 @@ class IncidentHistoryWindow(tk.Toplevel):
         self.summary.pack(fill="x", pady=(0, 6))
         legend = tk.Frame(left, bg=T.BG)
         legend.pack(fill="x")
-        T.label(legend, "■ מאושר - פעולת משתמש/אדם", 10, T.GREEN).pack(side="right", padx=6)
-        T.label(legend, "■ אוטומטי - נאסף ע\"י המערכת, לא אומת", 10, T.TEXT_MUTED).pack(side="right", padx=6)
-        self.timeline = tk.Text(left, font=T.F(11), bg=T.CARD_BG, fg=T.TEXT, wrap="word", bd=0,
-                                highlightthickness=2, highlightcolor=T.FOCUS, padx=10, pady=8)
+        T.label(legend, "✓ מאושר - פעולת משתמש/אדם", 11, T.GREEN).pack(side="right", padx=(12, 0))
+        T.label(legend, "○ אוטומטי - נאסף ע\"י המערכת, לא אומת", 11, T.TEXT_MUTED).pack(side="right")
+        self.timeline = tk.Text(left, font=T.F(11), bg=T.CARD_BG, fg=T.TEXT, wrap="word", padx=10, pady=8)
         self.timeline.tag_configure("confirmed", foreground=T.GREEN, justify="right")
         self.timeline.tag_configure("automatic", foreground=T.TEXT_SECONDARY, justify="right")
         self.timeline.tag_configure("time", foreground=T.TEXT_MUTED, justify="right")
         self.timeline.pack(fill="both", expand=True)
         self.timeline.configure(state="disabled")
 
-        actions = tk.Frame(self, bg=T.BG)
+        actions = T.FlowRow(self, bg=T.BG)
         actions.pack(fill="x", padx=14, pady=8)
-        T.big_button(actions, "📄 ייצוא דוח (טקסט)", lambda: self._export("txt"), size=11).pack(side="right", padx=4)
-        T.big_button(actions, "🧾 ייצוא JSON", lambda: self._export("json"), size=11).pack(side="right", padx=4)
-        T.big_button(actions, "📦 חבילת ראיות", self._export_package, size=11).pack(side="right", padx=4)
-        T.big_button(actions, "🧠 דיוק ההערכות", self._show_ledger_report, size=11).pack(side="right", padx=4)
-        self.delete_btn = T.big_button(actions, "🗑️ מחק אירוע", self._ask_delete, bg=T.RED_DARK, size=11)
-        self.delete_btn.pack(side="right", padx=4)
-        self.confirm_frame = tk.Frame(actions, bg=T.BG)
+        actions.add(T.big_button(actions, "📄 ייצוא דוח (טקסט)", lambda: self._export("txt"), size=11))
+        actions.add(T.big_button(actions, "🧾 ייצוא JSON", lambda: self._export("json"), size=11))
+        actions.add(T.big_button(actions, "📦 חבילת ראיות", self._export_package, size=11))
+        actions.add(T.big_button(actions, "🧠 דיוק ההערכות", self._show_ledger_report, size=11))
+        self.delete_btn = actions.add(T.destructive_button(actions, "🗑️ מחק אירוע", self._ask_delete, size=11))
+        self.confirm_frame = tk.Frame(self, bg=T.BG)
         self.delete_media_var = tk.BooleanVar(value=True)
 
-        retention = tk.Frame(self, bg=T.BG)
+        retention = self.retention_row = tk.Frame(self, bg=T.BG)
         retention.pack(fill="x", padx=14, pady=(0, 12))
         T.label(retention, "מחיקה אוטומטית של אירועים שהסתיימו אחרי (ימים, 0 = לעולם לא):", 11,
                 T.TEXT_SECONDARY).pack(side="right")
         self.retention_var = tk.StringVar(value=str(incident_store.get_retention_days(self.username)))
         tk.Spinbox(retention, from_=0, to=3650, increment=30, textvariable=self.retention_var, width=6,
                    font=T.F(11), justify="center").pack(side="right", padx=6)
-        T.big_button(retention, "שמור", self._save_retention, size=10, pady=4).pack(side="right")
+        T.big_button(retention, "שמור", self._save_retention, size=11, pady=4).pack(side="right")
         self.outbox_label = T.label(retention, "", 10, T.TEXT_MUTED)
         self.outbox_label.pack(side="left")
         self._refresh()
@@ -175,7 +173,8 @@ class IncidentHistoryWindow(tk.Toplevel):
             tag = "confirmed" if ev["provenance"] == incident_store.PROVENANCE_CONFIRMED else "automatic"
             icon = CATEGORY_ICONS.get(ev["category"], "•")
             self.timeline.insert("end", time.strftime("%H:%M:%S", time.localtime(ev["ts"])) + "  ", "time")
-            self.timeline.insert("end", f"{icon} {ev['message']}\n", tag)
+            mark = "✓" if tag == "confirmed" else "○"               # לא רק צבע: סימן לפני כל שורה (כמו במקרא)
+            self.timeline.insert("end", f"{mark} {icon} {ev['message']}\n", tag)
         self.timeline.configure(state="disabled")
 
     def _show_ledger_report(self):
@@ -249,13 +248,13 @@ class IncidentHistoryWindow(tk.Toplevel):
             return
         for w in self.confirm_frame.winfo_children():
             w.destroy()
-        T.label(self.confirm_frame, "למחוק לצמיתות?", 11, T.YELLOW).pack(side="right", padx=4)
+        T.label(self.confirm_frame, "⚠️ למחוק לצמיתות?", 12, T.YELLOW).pack(side="right", padx=4)
         tk.Checkbutton(self.confirm_frame, text="כולל הקלטות ותמונות", variable=self.delete_media_var,
-                       font=T.F(10), fg=T.TEXT, bg=T.BG, selectcolor=T.CARD_BG_ALT,
+                       font=T.F(11), fg=T.TEXT, bg=T.BG,
                        activebackground=T.BG).pack(side="right", padx=4)
-        T.big_button(self.confirm_frame, "כן, מחק", self._do_delete, bg=T.RED_DARK, size=10, pady=4).pack(side="right", padx=4)
-        T.big_button(self.confirm_frame, "ביטול", self._hide_confirm, size=10, pady=4).pack(side="right", padx=4)
-        self.confirm_frame.pack(side="left")
+        T.destructive_button(self.confirm_frame, "כן, מחק", self._do_delete, size=11, pady=4).pack(side="right", padx=4)
+        T.big_button(self.confirm_frame, "ביטול", self._hide_confirm, size=11, pady=4).pack(side="right", padx=4)
+        self.confirm_frame.pack(fill="x", padx=14, pady=(0, 8), before=self.retention_row)
 
     def _hide_confirm(self):
         self.confirm_frame.pack_forget()

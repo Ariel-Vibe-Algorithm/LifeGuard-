@@ -10,7 +10,7 @@ import ui_theme as T
 from app_screens import run_bg
 
 REFRESH_MS = 5000
-ICON = {"low": "✓", "medium": "!", "high": "!", "off": "🎙️"}
+ICON = {"low": "✓", "medium": "⚠️", "high": "❗", "off": "🎙️"}
 FAILED = {"level": "off", "level_he": "הבדיקה נכשלה", "up": [], "down": [], "rated": None,
           "notes": ["הבדיקה נכשלה. ננסה שוב בעוד כמה שניות."]}
 
@@ -35,11 +35,13 @@ class DangerIndicator:
         self.button.pack(fill="x", pady=(4, 6))
         # שאלה שקטה מתחת לאינדיקטור: בלי חלון קופץ, בלי צליל ובלי לקחת מיקוד. בלי תשובה היא נעלמת לבד
         self.ask_row = tk.Frame(parent, bg=T.CARD_BG)
-        T.label(self.ask_row, "שמענו משהו. הכול בסדר?", 12, T.TEXT, bold=True, anchor="e").pack(side="right")
-        T.PillButton(self.ask_row, text="לא בטוח", command=lambda: self.answer(False), fill=T.RED_BG, fg=T.RED,
-                     size=11).pack(side="left")
-        T.PillButton(self.ask_row, text="הכול בסדר", command=lambda: self.answer(True), fill=T.GREEN_BG, fg=T.GREEN,
-                     size=11).pack(side="left", padx=6)
+        T.label(self.ask_row, "שמענו משהו. הכול בסדר?", 12, T.TEXT, bold=True, anchor="e").pack(fill="x")
+        row = T.FlowRow(self.ask_row)
+        row.pack(fill="x", pady=(4, 0))
+        row.add(T.PillButton(row, text="✓ הכול בסדר", command=lambda: self.answer(True), fill=T.GREEN_BG, fg=T.GREEN,
+                             size=11))
+        row.add(T.PillButton(row, text="❗ לא בטוח", command=lambda: self.answer(False), fill=T.RED_BG, fg=T.RED,
+                             size=11))
         self._paint()
 
     def _paint(self):
@@ -103,9 +105,9 @@ class DangerIndicator:
         w = self.window = tk.Toplevel(self.app.root)
         w.title("LifeGuard | המקום שבו אני נמצא/ת")
         w.configure(bg=T.BG)
-        w.bind("<Escape>", lambda e: w.destroy())
-        c, b = T.card(w)
-        c.pack(fill="both", expand=True, padx=14, pady=14)
+        body = T.dialog(w, 420, close=w.destroy, padx=14, pady=14)
+        c, b = T.card(body)
+        c.pack(fill="x")
         self.title = T.label(b, "", 20, T.TEXT, bold=True, anchor="e")
         self.title.pack(fill="x")
         self.why = T.label(b, "", 11, T.TEXT_SECONDARY, anchor="e", wraplength=360)
@@ -114,29 +116,25 @@ class DangerIndicator:
         self.note.pack(fill="x", pady=(4, 0))
         self.rate_box = tk.Frame(b, bg=T.CARD_BG)
         T.label(self.rate_box, "מה המצב לדעתך?", 13, T.TEXT, bold=True, anchor="e").pack(fill="x", pady=(14, 6))
-        row = tk.Frame(self.rate_box, bg=T.CARD_BG)
+        row = T.FlowRow(self.rate_box)
         row.pack(fill="x")
-        T.PillButton(row, text="בטוח כאן", command=lambda: self.rate(True), fill=T.GREEN_BG, fg=T.GREEN,
-                     size=12).pack(side="right")
-        T.PillButton(row, text="לא בטוח כאן", command=lambda: self.rate(False), fill=T.RED_BG, fg=T.RED,
-                     size=12).pack(side="right", padx=8)
+        row.add(T.PillButton(row, text="✓ בטוח כאן", command=lambda: self.rate(True), fill=T.GREEN_BG, fg=T.GREEN,
+                             size=12))
+        row.add(T.PillButton(row, text="❗ לא בטוח כאן", command=lambda: self.rate(False), fill=T.RED_BG, fg=T.RED,
+                             size=12))
         hint = T.label(self.rate_box, "הדירוג תקף לשעה. \"לא בטוח\" גם מעלה את רמת הסיכון של המקום לשבועות הקרובים (נשמר רק אצלך). "
                        "הוא לא שולח התראה: בסכנה לוחצים SOS.", 10,
                        T.TEXT_MUTED, anchor="e", wraplength=340)
         hint.pack(fill="x", pady=(8, 0))
-        foot = tk.Frame(b, bg=T.CARD_BG)
-        foot.pack(side="bottom", fill="x", pady=(10, 0))
+        foot = self.foot = tk.Frame(b, bg=T.CARD_BG)
+        foot.pack(fill="x", pady=(10, 0))
         self.switch = T.plain_button(foot, "", self.toggle, size=10)
         self.switch.pack(side="left")
         self.undo = T.plain_button(foot, "ביטול הדירוג", lambda: self.rate(None), size=10)
         for x in (self.why, self.note, hint):
             T.autowrap(x)
         self._fill()
-        w.update_idletasks()
-        x, y = self.button.winfo_rootx(), self.button.winfo_rooty() + self.button.winfo_height()
-        w.geometry(f"400x460+{max(0, int(T.unpx(x)))}+{max(0, int(T.unpx(y)) + 6)}")      # geometry מוגדל לפי המסך
         w.transient(self.app.root)
-        w.focus_set()
 
     def _fill(self):
         if self.window is None or not self.window.winfo_exists():
@@ -148,7 +146,7 @@ class DangerIndicator:
         self.note.configure(text="\n".join(r["notes"]) if r else "")
         self.switch.configure(text="כיבוי האינדיקטור" if self.on else "הפעלת האינדיקטור")
         if self.on:
-            self.rate_box.pack(fill="x")
+            self.rate_box.pack(fill="x", before=self.foot)
         else:
             self.rate_box.pack_forget()
         if r and r.get("rated") is not None:

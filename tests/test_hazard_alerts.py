@@ -347,10 +347,13 @@ def test_settings_section_saves_and_reloads(shared_root, temp_env):  # noqa: F81
     frame = tk.Frame(shared_root)
     obj = SimpleNamespace(username="dana", engine=None)
     obj._save_hazard_prefs = lambda: settings_ui.SettingsWindow._save_hazard_prefs(obj)
-    labels = []
+
+    def all_text(w):                                # the section is now a card: its labels are nested, not direct children
+        own = [w.cget("text")] if isinstance(w, tk.Label) else []
+        return own + [t for c in w.winfo_children() for t in all_text(c)]
     try:
-        settings_ui.SettingsWindow._build_hazard_section(obj, frame, lambda t: labels.append(t))
-        assert labels == ["התראות סכנה מ-AI"] and obj.hz_popups.get() is True       # ברירת מחדל: פעיל
+        settings_ui.SettingsWindow._build_hazard_section(obj, frame)
+        assert "התראות סכנה מ-AI" in " ".join(all_text(frame)) and obj.hz_popups.get() is True   # ברירת מחדל: פעיל
         obj.hz_popups.set(False)
         obj.hz_sev.set(HA.MIN_SEVERITY_OPTIONS["high"])
         obj.hz_lang.set("English")
@@ -358,7 +361,7 @@ def test_settings_section_saves_and_reloads(shared_root, temp_env):  # noqa: F81
         assert "נשמר" in obj.hz_status.cget("text")
         p = HA.load_prefs("dana")
         assert (p["popups"], p["min_severity"], p["language"]) == (False, "high", "en")
-        texts = " ".join(w.cget("text") for w in frame.winfo_children() if isinstance(w, tk.Label))
+        texts = " ".join(all_text(frame))
         assert "נשארות פעילות תמיד" in texts and "לא פעיל" in texts                 # אין מאזין -> נאמר בגלוי
         assert p["danger_sound_walk_only"] is True and p["danger_sound_memory"] is True   # recommended defaults
         import false_alarm_memory as FAM

@@ -31,20 +31,19 @@ class ChatPanel(tk.Frame):
         self._quick_codes = None
         bg = bg or T.CARD_BG
         T.label(self, "💬 צ'אט האירוע", 12, T.TEXT, bold=True, anchor="e").pack(fill="x")
-        self.text = tk.Text(self, height=height, wrap="word", font=T.F(11), bg=T.CARD_BG_ALT, fg=T.TEXT,
-                            relief="flat", padx=8, pady=6, state="disabled")
+        self.text = tk.Text(self, height=height, wrap="word", font=T.F(11), bg=T.CARD_BG_ALT, fg=T.TEXT, padx=8, pady=6,
+                            state="disabled")
         self.text.tag_configure("rtl", justify="right")
         self.text.tag_configure("meta", foreground=T.TEXT_MUTED, font=T.F(9))
-        self.text.tag_configure("mine", foreground=T.BLUE)
+        self.text.tag_configure("mine", foreground=T.LINK)
         self.text.pack(fill="x")
         self.quick_row = tk.Frame(self, bg=bg)
         self.quick_row.pack(fill="x", pady=(6, 0))
         row = tk.Frame(self, bg=bg)
         row.pack(fill="x", pady=(6, 0))
         self.var = tk.StringVar()
-        e = tk.Entry(row, textvariable=self.var, font=T.F(12), justify="right", bg=T.CARD_BG_ALT, relief="flat",
-                     highlightthickness=2, highlightcolor=T.FOCUS)
-        e.pack(side="right", fill="x", expand=True, ipady=5)
+        e = tk.Entry(row, textvariable=self.var, font=T.F(12), justify="right")
+        e.pack(side="right", fill="x", expand=True)
         e.bind("<Return>", lambda ev: self.send())
         T.rtl_entry(e, self.var)
         T.primary_button(row, "שלח", self.send, size=11, pady=5).pack(side="right", padx=(0, 6))
