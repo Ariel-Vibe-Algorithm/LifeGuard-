@@ -1,0 +1,37 @@
+{
+ "prereg_sha256": "8671456ea126b1f325099101136d5d55d422e0879bd125ddbb604ba7cf955dda",
+ "dev": {
+  "recall_check_clap": 0.9516441005802708,
+  "recall_check_gate": 0.941972920696325,
+  "recall_high_clap": 0.46808510638297873,
+  "recall_high_gate": 0.46808510638297873,
+  "clap_runs_non_danger": 0.5667706013363029,
+  "threshold": -2.6205568753687056
+ },
+ "eval": {
+  "recall_check_clap": 0.9490084985835694,
+  "recall_check_gate": 0.9348441926345609,
+  "recall_high_clap": 0.5269121813031161,
+  "recall_high_gate": 0.5269121813031161,
+  "clap_runs_non_danger": 0.5990558854880463,
+  "clap_runs_danger": 0.942838370565046,
+  "n_eval_danger": 353,
+  "n_eval_not": 2521,
+  "n_eval_non_danger_windows": 13134,
+  "checks": {
+   "recall_loss_check_points": [
+    1.4164305949008527,
+    true
+   ],
+   "recall_loss_high_points": [
+    0.0,
+    true
+   ],
+   "clap_runs_non_danger": [
+    0.5990558854880463,
+    false
+   ]
+  },
+  "pass": false
+ }
+}

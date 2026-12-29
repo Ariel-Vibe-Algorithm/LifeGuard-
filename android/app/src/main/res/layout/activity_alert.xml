@@ -79,6 +79,6 @@
             android:id="@+id/silenceBtn" style="@style/Widget.LifeGuard.Button"
             android:layout_width="0dp" android:layout_weight="1" android:layout_marginStart="8dp" android:layout_height="64dp"
             android:text="@string/alert_silence" app:backgroundTint="@color/lg_on_fill"
-            android:textColor="@color/lg_fill_sos" app:rippleColor="#33D70015" />
+            android:textColor="@color/lg_fill_sos" app:rippleColor="#33C8283B" />
     </LinearLayout>
 </LinearLayout>

@@ -1,0 +1,28 @@
+{
+ "title": "Sound + motion field test (Android): does adding the CLAP sound signal to motion fusion catch staged attacks without bothering people on ordinary days?",
+ "status": "LOCKED 2026-12-21: approved by the product owner before any session was recorded. Do not edit; sha256 in PREREG.lock",
+ "app": "branch feat/phone-sound-motion: HazardRuntime.onSoundDanger -> MotionFusion (danger_sound + motion within 90 s -> 'הכל בסדר?')",
+ "data": "phone logs from FieldTest.kt (numbers only, no audio/location/names), exported by the participants; kept in research_data/field_sm/ (not in git)",
+ "analysis": "research_tools/sound_motion_report.py - every rule replayed on the same sessions; nothing tuned on these sessions",
+ "event_definition": "staged: each 'אירוע עכשיו' mark is one event; a rule catches it if it fires from 30 s before to 60 s after the mark",
+ "false_alarm_definition": "daily: alerts per hour of recording, alerts closer than 120 s count once",
+ "criteria": {
+  "min_staged_events": 40,
+  "min_participants": 4,
+  "min_phone_models": 2,
+  "min_daily_hours": 20,
+  "sound_motion_recall_min": 0.9,
+  "sound_motion_prompts_per_hour_max": 0.125,
+  "gain_over_sound_high_min": 0.15
+ },
+ "why_these_numbers": {
+  "0.90": "the product owner's target (raise from 75% to 90%)",
+  "0.125": "the agreed field budget in CLAUDE.md: at most 1 check-in per 8 hours on real background",
+  "0.15": "the new rule must clearly beat the danger-sound popup alone (sound_high), or it isn't worth the extra questions"
+ },
+ "decision_rule": {
+  "pass": "PASS: sound + motion may be on by default (with background listening + fall detection) and described with these numbers",
+  "fail": "FAIL: sound + motion stays experimental; the numbers are reported as they are, and nothing is re-tuned on these sessions"
+ },
+ "limits": "Staged pushes by consenting students are not real attacks: the result is an upper bound on what the phone can feel. One run; no thresholds are changed on this data."
+}

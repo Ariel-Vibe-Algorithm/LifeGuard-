@@ -13,6 +13,7 @@ import org.lifeguard.app.LG
 import org.lifeguard.app.alert.Notifier
 import org.lifeguard.app.api.TrustedNotifyResult
 import org.lifeguard.app.core.AesGcmSealer
+import org.lifeguard.app.core.MotionSignal
 import org.lifeguard.app.core.SealedFileTextStore
 import org.lifeguard.app.core.TextStore
 import org.lifeguard.app.service.EscortManager
@@ -53,6 +54,8 @@ class SecretTextStore(private val store: SecureStore, private val name: String) 
  */
 object HazardRuntime {
     private const val PREFS_KEY = "hazard_alert_prefs"
+    /** at most one sound signal to motion fusion per this many ms (a long scream is one signal, not twenty) */
+    const val SOUND_SIGNAL_GAP_MS = 10_000L
     private const val MODELS_JSON = "hazard/hazard_models.json"
     private const val MODELS_BIN = "hazard/hazard_models.bin"
 
@@ -98,12 +101,47 @@ object HazardRuntime {
     /** כמו engineUnavailableReason, בלי לטעון (לממשק - הטעינה עצמה ב-thread רקע) */
     fun engineReasonIfLoaded(): String? = if (loaded) engineError else null
 
+    /** the CLAP sound-danger model (ClapOrt.kt). null = not in this build / didn't load: YAMNet-only, as before */
+    val clap: ClapSoundDanger? by lazy { ClapOrtEncoder.load(LG.app).also { clapError = it.second }.first }
+    @Volatile var clapError: String? = null
+
+    /** the danger-sound popup's false-alarm memory (FalseAlarmMemory.kt), encrypted on this phone */
+    val faMemory: FalseAlarmMemory by lazy { FalseAlarmMemory(SecretTextStore(LG.store, "sound_false_alarm_memory")) }
+    @Volatile private var lastSoundSignalMs = 0L
+
+    /** sound + motion field test (FieldTest.kt): a log of numbers only, in app-private storage */
+    val fieldTest: FieldTestLog by lazy { FieldTestLog(File(LG.app.noBackupFilesDir, "fieldtest")) }
+
+    /** CLAP runs on a window only when something uses it: the danger-sound popup or sound + motion. */
+    private fun clapWanted(p: HazardPrefs) = p.dangerSoundListen || (p.soundMotion && LG.store.fallDetection) || fieldTest.active
+
+    /** sound + motion: a CLAP window at "check" / "high" becomes a motion-fusion signal. Alone it never asks anything
+     *  (MotionFusion needs 2 different kinds within 90 s); with an impact / fall / struggle it asks "הכל בסדר?". */
+    private fun onSoundDanger(sd: SoundDangerResult, now: Double) {
+        if (!(prefs().soundMotion || fieldTest.active) || !LG.store.fallDetection) return
+        val ms = (now * 1000).toLong()
+        if (ms - lastSoundSignalMs < SOUND_SIGNAL_GAP_MS) return
+        lastSoundSignalMs = ms
+        val conf = if (sd.level == "high") 0.75 else 0.5
+        val why = "צליל שדומה לצרחה או למכה (${(sd.probability * 100).toInt()}%, ${if (sd.level == "high") "ברור" else "לבדיקה"})"
+        LG.motion.addExternal(MotionSignal("danger_sound", conf, ms, why))?.let { LG.onMotionPrompt(it) }
+    }
+
     val monitor: HazardMonitor by lazy {
         engineUnavailableReason()
         val m = models
         val intel = m?.let { AudioIntel(it) }
         HazardMonitor(
-            analyze = { w -> intel?.analyze(w, yam) },
+            analyze = { w ->
+                val r0 = intel?.analyze(w, yam)
+                val r = if (r0 == null || !clapWanted(prefs())) r0
+                    else r0.copy(soundDanger = runCatching { clap?.assess(w) }.getOrNull())
+                if (r != null) fieldTest.sound(r.soundDanger)
+                r
+            },
+            walking = { EscortManager.activeId != null },
+            onSoundDanger = ::onSoundDanger,
+            remembered = { sd -> faMemory.remembered(sd.fingerprint, sd.score, sd.model) },
             canShow = ::canShowNow,
             onAlert = ::onAlert,
             record = { a, shown, why -> log.recordAlert(a, shown, why) },
@@ -124,7 +162,12 @@ object HazardRuntime {
                 }
             },
             // אחרי אישור מפורש בלבד: אותו מסלול כמו החזקת כפתור ה-SOS (trigger=manual)
-            startSos = { IncidentManager.startSos(LG.app, "loud", source = "hazard_alert") })
+            startSos = { IncidentManager.startSos(LG.app, "loud", source = "hazard_alert") },
+            onFalseAlarm = { a ->
+                val f = monitor.forgetAlert(a)
+                if (a.category == "danger_sound" && f.isNotEmpty() && prefs().dangerSoundMemory)
+                    clap?.let { faMemory.add(f, it.head.version) }
+            })
     }
 
     /** מצב האפליקציה: אין חלון במצוקה שקטה / ליווי שקט / SOS פעיל. */

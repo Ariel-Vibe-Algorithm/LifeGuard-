@@ -11,7 +11,9 @@ import sound_danger as SD
 
 
 @pytest.fixture(autouse=True)
-def _reset():
+def _reset(monkeypatch, tmp_path):
+    # these tests are about the YAMNet-feature models: keep the CLAP model out (tests/test_sound_danger_clap.py)
+    monkeypatch.setattr(SD, "CLAP_HEAD_PATH", str(tmp_path / "no_clap.npz"))
     SD._reset_for_tests()
     yield
     SD._reset_for_tests()

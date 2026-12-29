@@ -1,0 +1,16 @@
+{
+ "title": "YAMNet gate before CLAP on the phone: run CLAP only on windows the cheap YAMNet pass finds suspicious",
+ "written": "2026-12-21, before any gate score was computed",
+ "data": "research_data/exp_r95 main set (train+val only; no test set opened): 6,264 clips, verified labels (870 danger, 4,909 not), YAMNet window features data/audio_windows.npz (mean+max of YAMNet embeddings per 1.5 s window, what the phone already computes) aligned 1:1 with the CLAP out-of-fold window scores robust/oof/base_main.pkl",
+ "split": "by uploader: sha256(uploader) % 2 == 0 -> dev (choose everything), == 1 -> eval (report once)",
+ "gate": "standardise + logistic regression on the 2048 YAMNet window features, C = 0.01, class_weight balanced, window label = its clip is danger; dev gate scores out-of-fold by 5-fold uploader-grouped CV; final gate fit on all of dev and applied to eval",
+ "cascade": "a clip is caught at a level if some window has gate >= g AND CLAP score >= that level's score (check = -0.5523834548324944, high = 0.8871597124770876, models/clap_head.json)",
+ "threshold_rule": "g = the highest gate threshold whose dev recall at 'check' is >= CLAP-alone dev recall at 'check' minus 1.0 point",
+ "criteria_eval": {
+  "max_recall_loss_check_points": 1.5,
+  "max_recall_loss_high_points": 1.5,
+  "max_clap_runs_on_non_danger_windows": 0.40
+ },
+ "decision": "all three pass -> ship the gate on the phone with g; any fails -> no gate (CLAP keeps running on every window), numbers reported as they are",
+ "limits": "the non-danger clips are hard everyday sounds (laughter, sports, crowds, doors, kitchen); quiet background is already skipped by EnergyGate before YAMNet, so the saving on an ordinary day should be at least this. Battery itself is not measured here."
+}

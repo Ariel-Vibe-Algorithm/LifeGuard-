@@ -4,8 +4,8 @@ area_risk.py - רמת הסיכון של האזור שבו נמצאים, והשפ
 
 הרעיון: הצליל הוא הראיה. האזור רק קובע כמה ראיה צריך. ככל שהאזור מסוכן יותר, הסף לזיהוי צליל נמוך יותר.
 
-- **יחס האזור** = שיעור תיקי המשטרה לתושב חלקי החציון של אותה עיר, הגבוה מבין שתי השנים האחרונות. זה הכלל שניצח
-  את המודלים (model/compare_models.py), מוזז לשנים האחרונות שיש. 2 ומעלה = אזור בסיכון גבוה.
+- **יחס האזור** = תחזית לשיעור תיקי האלימות והאיומים לתושב חלקי החציון של אותה עיר (model/violence_v2). 2 ומעלה =
+  המודל מסמן את האזור כסיכון גבוה. דיווחים שהמשתמש/ת אישר/ה יכולים להעלות אותו (area_updates).
 - **רגישות** 0..1 עולה ברצף: יחס 1 (אזור רגיל) -> 0, יחס 2 -> 0.5, יחס 3 ומעלה -> 1. זו מדיניות, לא מספר שנלמד.
 - **הסף** יורד באופן לינארי מהסף הרגיל (רגישות 0) לסף המרבי שנמדד (models/area_sensitivity.json, רגישות 1).
 
@@ -15,6 +15,7 @@ area_risk.py - רמת הסיכון של האזור שבו נמצאים, והשפ
 - הכל במחשב: המיקום לא נשמר ולא נשלח מכאן, וברשומת ההתראה נשמרת רק הרמה (בלי שם אזור ובלי קואורדינטות).
 
 מקור הגבולות: הלשכה המרכזית לסטטיסטיקה (הלמ"ס), אזורים סטטיסטיים 2022. נבנה ע"י research_tools/build_area_risk.py.
+קודי המשטרה הם לפי חלוקת 2011, ולכן 102 אזורים שהגבול שלהם לא תואם הוסרו והם "לא ידוע" (model/violence_v2/boundary_check.py).
 """
 import gzip
 import json
@@ -30,7 +31,7 @@ FRESH_SECONDS = 600
 _KEY = "area_sensitivity"
 _CACHE = {}
 UNKNOWN = {"known": False, "ratio": None, "level": "unknown", "sensitivity": 0.0}
-NOTE_HE = "באזור הזה יש יותר תיקי משטרה לתושב מהרגיל בעיר, ולכן הזיהוי כאן רגיש יותר"
+NOTE_HE = "באזור הזה הסיכון גבוה מהרגיל בעיר (תיקי אלימות ואיומים, או דיווח שלך), ולכן הזיהוי כאן רגיש יותר"
 
 
 def _load(path, opener):
@@ -64,14 +65,19 @@ def _inside(y, x, rings):
     return odd
 
 
-def lookup(location, now=None):
-    """location: dict של location_module. -> {known, ratio, level, sensitivity}."""
+def usable_location(location, now=None):
+    """מיקום מדויק וטרי מספיק כדי לדעת באיזה אזור נמצאים."""
     now = time.time() if now is None else now
     if not location or not location.get("available", True) or location.get("lat") is None or location.get("lon") is None:
-        return dict(UNKNOWN)
+        return False
     acc = location.get("accuracy_m_estimate")
     good = location.get("is_precise") or (location.get("source") == "windows_location" and acc and acc <= MAX_ACCURACY_M)
-    if not good or now - float(location.get("timestamp") or now) > FRESH_SECONDS:
+    return bool(good) and now - float(location.get("timestamp") or now) <= FRESH_SECONDS
+
+
+def lookup(location, now=None):
+    """location: dict של location_module. -> {known, ratio, level, sensitivity}."""
+    if not usable_location(location, now):
         return dict(UNKNOWN)
     data = _load(AREAS_PATH, gzip.open)
     y, x = float(location["lat"]) * 1e5, float(location["lon"]) * 1e5
@@ -136,7 +142,8 @@ def ratio_at(location, username=None, now=None):
     or the area is unknown; None never means "safe"."""
     if username is not None and not enabled(username):
         return None
-    return sound_ratio(lookup(location, now))
+    import area_updates
+    return sound_ratio(area_updates.apply(lookup(location, now), username, location, now))
 
 # ================================================================= הגדרה (ברירת מחדל: פעיל)
 def enabled(username):

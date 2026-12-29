@@ -1,0 +1,38 @@
+{
+ "created_utc": "2026-12-20T19:20:01+00:00",
+ "decided_by": "product owner chose 'Run the test now' on 2026-12-20, after the robustness round kept C0 (robust/PLAN.md decision rule)",
+ "model": "robust/final/final_base.npz (C0 base: CLAP window embedding -> signed-sqrt, standardise -> RBF-SVM; trained on all kept verified main train+val + kept fresh)",
+ "model_sha256": "3eff0ee4657ea90675cd29c1bdb3e73a3b21b4ca23597b4570f0a8d8197e92e5",
+ "threshold": -0.5523834548324944,
+ "threshold_rule": "pooled-OOF R95 of window-max event scores (robust/oof/base_main.pkl); fixed before this test, never changed by it",
+ "script": "final_test/run_final.py",
+ "script_sha256": "0e9db07f545a3f4d2d9fbe4307c881d12321321ec4bed5c31fa6089c4f830b89",
+ "fresh2_lock": "fresh2/LOCK.json",
+ "fresh2_lock_sha256": "b1ed239a10ea03fe437a20d2e7c566f8245a0b9804daa1f0bb20897bee488525",
+ "fresh2_labels_sha256": "a48646f75e759a2e3a34b300b0a8aa760f2edf4c38401211413a14bb95163025",
+ "fresh2_danger_lock": "fresh2_danger/LOCK.json (verify_lock.py must print OK 444)",
+ "fresh2_danger_lock_sha256": "352ce536d758e3d86e438f7ca2746daaaf0a382c2fd9d328667945581b735e33",
+ "scoring": "every clip cut into 1.5 s app windows (hazard_monitor windowing; a last window < 0.75 s dropped unless it is the only one); fresh2_danger audio resampled to 16 kHz first; each window 16->48 kHz and embedded with the training recipe (windows/extract_clapwin.py: HF ClapProcessor repeat-pad, pooled 768-d); event score = max window decision; alarm iff score >= threshold",
+ "positives": "fresh2 clips with verified y==1 and keep (AMBIG removed)  UNION  fresh2_danger part=='danger' (130 VIVAE/Nonspeech7k fear/pain screams)",
+ "negatives_for_precision": "fresh2 clips with verified y==0 and keep",
+ "prev37": 0.3698914431673052,
+ "criteria": {
+  "C1": "pooled recall over all positives >= 0.95 (primary; Wilson 95% CI reported)",
+  "C2": "precision re-weighted to 37% danger, p37 = .37*recall_pooled / (.37*recall_pooled + .63*FPR_fresh2) >= 0.59",
+  "C3": "fresh2 clip AUC (window-max) of this model > that of the shipped recipe (yam_ship 10-group LR on YAMNet, fitted on all kept main train+val as in review2/dress_rehearsal.py)"
+ },
+ "success": "C1 and C2 and C3",
+ "reported_not_judged": [
+  "recall on fresh2 alone and on fresh2_danger alone, with CIs",
+  "p37 with fresh2-only recall",
+  "FA/h on fresh2 kept non-danger windows",
+  "flag rate per fresh2_danger hard-negative part (play screams, sung screams)",
+  "shipped recall/FPR/p37 at its own OOF R95 threshold",
+  "missed clips"
+ ],
+ "commitments": [
+  "run once; no threshold, model or criteria change after seeing results",
+  "report the outcome as it is, pass or fail",
+  "fresh2 and fresh2_danger are spent after this run"
+ ]
+}

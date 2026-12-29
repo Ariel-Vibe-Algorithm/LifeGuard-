@@ -394,3 +394,19 @@ def test_real_toast_with_launch_uri_is_accepted_by_windows():
     assert _history_count() == before + 1
     windows_notify.remove("agentselftest")
     assert _wait(lambda: _history_count() == before, 10)
+
+
+def test_packaged_agent_gets_its_own_unpacked_copy(monkeypatch, tmp_path):
+    import agent_bridge
+    import subprocess
+    import sys
+    calls = []
+    monkeypatch.setattr(agent_bridge.sys, "platform", "win32")
+    monkeypatch.setattr(agent_bridge, "mutex_exists", lambda name: False)
+    monkeypatch.setattr(subprocess, "Popen", lambda cmd, **k: calls.append((cmd, k)))
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "LifeGuard.exe"))
+    assert agent_bridge.ensure_agent_running() is True
+    cmd, kw = calls[0]
+    assert cmd == [str(tmp_path / "LifeGuard.exe"), "--agent"]
+    assert kw["env"]["PYINSTALLER_RESET_ENVIRONMENT"] == "1" and kw["cwd"] == str(tmp_path)

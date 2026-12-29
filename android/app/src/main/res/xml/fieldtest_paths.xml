@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Field-test logs (numbers only, no audio), copied here right before the participant shares them. -->
+<paths>
+    <cache-path name="fieldtest" path="fieldtest/" />
+</paths>

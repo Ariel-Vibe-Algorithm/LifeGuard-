@@ -130,9 +130,14 @@ abstract class BundleYamnet : DefaultTask() {
     }
 }
 
+// CLAP sound-danger model (as in the desktop app): models/clap_audio.onnx (Apache-2.0, 59 MB) + its SVM head
+// (models/clap_head.json/.bin, tools/build_clap_phone.py), copied into the same assets/hazard/. Run by onnxruntime on the device.
+val clapFiles = listOf("clap_audio.onnx", "clap_head.json", "clap_head.bin").map { rootProject.file("../models/$it") }
+
 val bundleYamnet = tasks.register<BundleYamnet>("bundleYamnet") {
-    description = "Copies ../research/models/yamnet/yamnet_float_embeddings.tflite into generated assets (assets/hazard/...)"
+    description = "Copies the YAMNet tflite and the CLAP model + head into generated assets (assets/hazard/...)"
     source.from(yamnetModel)
+    source.from(clapFiles)
 }
 
 android {
@@ -164,7 +169,7 @@ android {
 
     // מודל TFLite נטען ב-memory map ישירות מה-APK - חייב להישמר לא דחוס
     androidResources {
-        noCompress += "tflite"
+        noCompress += listOf("tflite", "onnx")
     }
 
     buildFeatures {
@@ -226,6 +231,8 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     // זיהוי סכנה קולי במכשיר (YAMNet): LiteRT = TensorFlow Lite (Apache-2.0), יוני 2025, תומך בדפי 16KB
     implementation("com.google.ai.edge.litert:litert:1.4.0")
+    // CLAP sound-danger encoder on the device: ONNX Runtime (MIT), Maven Central; approved by the product owner 21.12.2026
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")

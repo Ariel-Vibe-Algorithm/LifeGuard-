@@ -1,0 +1,300 @@
+{
+ "level": "high",
+ "T": 0.8871597124770876,
+ "grid_dev": [
+  {
+   "sessions": 291,
+   "later_clips": 24,
+   "fp_later_without": 0.125,
+   "fp_later_with": 0.125,
+   "danger_lost_per_user_mean": 0.0,
+   "danger_lost_per_user_max": 0.0,
+   "same_uploader_danger_lost": [
+    0.0,
+    37
+   ],
+   "s": 0.6,
+   "F": 0.5
+  },
+  {
+   "sessions": 291,
+   "later_clips": 24,
+   "fp_later_without": 0.125,
+   "fp_later_with": 0.125,
+   "danger_lost_per_user_mean": 0.0,
+   "danger_lost_per_user_max": 0.0,
+   "same_uploader_danger_lost": [
+    0.0,
+    37
+   ],
+   "s": 0.6,
+   "F": 0.887
+  },
+  {
+   "sessions": 291,
+   "later_clips": 24,
+   "fp_later_without": 0.125,
+   "fp_later_with": 0.08333333333333333,
+   "danger_lost_per_user_mean": 0.018959649975692754,
+   "danger_lost_per_user_max": 0.1115702479338843,
+   "same_uploader_danger_lost": [
+    0.05405405405405406,
+    37
+   ],
+   "s": 0.6,
+   "F": 1.3
+  },
+  {
+   "sessions": 291,
+   "later_clips": 24,
+   "fp_later_without": 0.125,
+   "fp_later_with": 0.08333333333333333,
+   "danger_lost_per_user_mean": 0.03403014098201264,
+   "danger_lost_per_user_max": 0.1859504132231405,
+   "same_uploader_danger_lost": [
+    0.32432432432432434,
+    37
+   ],
+   "s": 0.6,
+   "F": 9.9
+  },
+  {
+   "sessions": 291,
+   "later_clips": 24,
+   "fp_later_without": 0.125,
+   "fp_later_with": 0.125,
+   "danger_lost_per_user_mean": 0.0,
+   "danger_lost_per_user_max": 0.0,
+   "same_uploader_danger_lost": [
+    0.0,
+    37
+   ],
+   "s": 0.7,
+   "F": 0.5
+  },
+  {
+   "sessions": 291,
+   "later_clips": 24,
+   "fp_later_without": 0.125,
+   "fp_later_with": 0.125,
+   "danger_lost_per_user_mean": 0.0,
+   "danger_lost_per_user_max": 0.0,
+   "same_uploader_danger_lost": [
+    0.0,
+    37
+   ],
+   "s": 0.7,
+   "F": 0.887
+  },
+  {
+   "sessions": 291,
+   "later_clips": 24,
+   "fp_later_without": 0.125,
+   "fp_later_with": 0.08333333333333333,
+   "danger_lost_per_user_mean": 0.003889158969372873,
+   "danger_lost_per_user_max": 0.01652892561983471,
+   "same_uploader_danger_lost": [
+    0.0,
+    37
+   ],
+   "s": 0.7,
+   "F": 1.3
+  },
+  {
+   "sessions": 291,
+   "later_clips": 24,
+   "fp_later_without": 0.125,
+   "fp_later_with": 0.08333333333333333,
+   "danger_lost_per_user_mean": 0.006319883325230919,
+   "danger_lost_per_user_max": 0.04132231404958678,
+   "same_uploader_danger_lost": [
+    0.0,
+    37
+   ],
+   "s": 0.7,
+   "F": 9.9
+  },
+  {
+   "sessions": 291,
+   "later_clips": 24,
+   "fp_later_without": 0.125,
+   "fp_later_with": 0.125,
+   "danger_lost_per_user_mean": 0.0,
+   "danger_lost_per_user_max": 0.0,
+   "same_uploader_danger_lost": [
+    0.0,
+    37
+   ],
+   "s": 0.8,
+   "F": 0.5
+  },
+  {
+   "sessions": 291,
+   "later_clips": 24,
+   "fp_later_without": 0.125,
+   "fp_later_with": 0.125,
+   "danger_lost_per_user_mean": 0.0,
+   "danger_lost_per_user_max": 0.0,
+   "same_uploader_danger_lost": [
+    0.0,
+    37
+   ],
+   "s": 0.8,
+   "F": 0.887
+  },
+  {
+   "sessions": 291,
+   "later_clips": 24,
+   "fp_later_without": 0.125,
+   "fp_later_with": 0.08333333333333333,
+   "danger_lost_per_user_mean": 0.0,
+   "danger_lost_per_user_max": 0.0,
+   "same_uploader_danger_lost": [
+    0.0,
+    37
+   ],
+   "s": 0.8,
+   "F": 1.3
+  },
+  {
+   "sessions": 291,
+   "later_clips": 24,
+   "fp_later_without": 0.125,
+   "fp_later_with": 0.08333333333333333,
+   "danger_lost_per_user_mean": 0.00024307243558580456,
+   "danger_lost_per_user_max": 0.004132231404958678,
+   "same_uploader_danger_lost": [
+    0.0,
+    37
+   ],
+   "s": 0.8,
+   "F": 9.9
+  },
+  {
+   "sessions": 291,
+   "later_clips": 24,
+   "fp_later_without": 0.125,
+   "fp_later_with": 0.125,
+   "danger_lost_per_user_mean": 0.0,
+   "danger_lost_per_user_max": 0.0,
+   "same_uploader_danger_lost": [
+    0.0,
+    37
+   ],
+   "s": 0.85,
+   "F": 0.5
+  },
+  {
+   "sessions": 291,
+   "later_clips": 24,
+   "fp_later_without": 0.125,
+   "fp_later_with": 0.125,
+   "danger_lost_per_user_mean": 0.0,
+   "danger_lost_per_user_max": 0.0,
+   "same_uploader_danger_lost": [
+    0.0,
+    37
+   ],
+   "s": 0.85,
+   "F": 0.887
+  },
+  {
+   "sessions": 291,
+   "later_clips": 24,
+   "fp_later_without": 0.125,
+   "fp_later_with": 0.125,
+   "danger_lost_per_user_mean": 0.0,
+   "danger_lost_per_user_max": 0.0,
+   "same_uploader_danger_lost": [
+    0.0,
+    37
+   ],
+   "s": 0.85,
+   "F": 1.3
+  },
+  {
+   "sessions": 291,
+   "later_clips": 24,
+   "fp_later_without": 0.125,
+   "fp_later_with": 0.125,
+   "danger_lost_per_user_mean": 0.0,
+   "danger_lost_per_user_max": 0.0,
+   "same_uploader_danger_lost": [
+    0.0,
+    37
+   ],
+   "s": 0.85,
+   "F": 9.9
+  },
+  {
+   "sessions": 291,
+   "later_clips": 24,
+   "fp_later_without": 0.125,
+   "fp_later_with": 0.125,
+   "danger_lost_per_user_mean": 0.0,
+   "danger_lost_per_user_max": 0.0,
+   "same_uploader_danger_lost": [
+    0.0,
+    37
+   ],
+   "s": 0.9,
+   "F": 0.5
+  },
+  {
+   "sessions": 291,
+   "later_clips": 24,
+   "fp_later_without": 0.125,
+   "fp_later_with": 0.125,
+   "danger_lost_per_user_mean": 0.0,
+   "danger_lost_per_user_max": 0.0,
+   "same_uploader_danger_lost": [
+    0.0,
+    37
+   ],
+   "s": 0.9,
+   "F": 0.887
+  },
+  {
+   "sessions": 291,
+   "later_clips": 24,
+   "fp_later_without": 0.125,
+   "fp_later_with": 0.125,
+   "danger_lost_per_user_mean": 0.0,
+   "danger_lost_per_user_max": 0.0,
+   "same_uploader_danger_lost": [
+    0.0,
+    37
+   ],
+   "s": 0.9,
+   "F": 1.3
+  },
+  {
+   "sessions": 291,
+   "later_clips": 24,
+   "fp_later_without": 0.125,
+   "fp_later_with": 0.125,
+   "danger_lost_per_user_mean": 0.0,
+   "danger_lost_per_user_max": 0.0,
+   "same_uploader_danger_lost": [
+    0.0,
+    37
+   ],
+   "s": 0.9,
+   "F": 9.9
+  }
+ ],
+ "eval": {
+  "sessions": 330,
+  "later_clips": 82,
+  "fp_later_without": 0.07317073170731707,
+  "fp_later_with": 0.036585365853658534,
+  "danger_lost_per_user_mean": 0.00020678246484698098,
+  "danger_lost_per_user_max": 0.005376344086021506,
+  "same_uploader_danger_lost": [
+   0.0,
+   47
+  ],
+  "s": 0.8,
+  "F": 1.3
+ }
+}

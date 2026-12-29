@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 ui_theme.py
-מערכת העיצוב של LifeGuard ל-Windows (Tk): כחול נייבי, לבן וכחול - לפי design/tokens.json ו-DESIGN_SYSTEM_HE.md.
+מערכת העיצוב של LifeGuard ל-Windows (Tk): טורקיז "ים רגוע", לבן ואדום ל-SOS בלבד - לפי design/tokens.json ו-DESIGN_SYSTEM_HE.md.
 
 מה יש כאן, לפי הסדר:
 1. חדות במסכי DPI גבוה (enable_dpi_awareness / px): בלי מודעות DPI, Windows מותח את כל החלון כתמונה (פי 2.5 במסך
@@ -20,9 +20,11 @@ ui_theme.py
 מסך ה-SOS משתמש באותה פלטה של מסך הבית; מצב החירום מסומן בפס ובתג אדום. EMERGENCY_* נשמרו לתאימות בלבד.
 """
 
+import math
 import os
 import re
 import sys
+import time
 import weakref
 import tkinter as tk
 from collections import OrderedDict
@@ -416,32 +418,32 @@ _install_bidi()
 # =====================================================================================
 # 3. ערכות צבע (design/tokens.json) - בהירה וכהה
 # =====================================================================================
-# כחול האקסנט ‎#0B63E5 ולא ‎#007AFF של אפל: לבן על ‎#007AFF = 4.0:1 בלבד. כל טקסט עובר 4.5:1 על המשטח שלו.
+# אקסנט טורקיז עמוק ‎#1D6F6A: לבן עליו = 5.9:1 (טורקיז בהיר יותר לא עובר 4.5:1 עם לבן). כל טקסט עובר 4.5:1 על המשטח שלו.
 PALETTES = {
     "light": dict(
-        BG="#F4F6FA", CARD_BG="#FFFFFF", CARD_BG_ALT="#EEF2F8", FILL="#E6EBF3", BORDER="#D5DCE7",
-        TEXT="#0B1426", TEXT_SECONDARY="#47546A", TEXT_MUTED="#5F6B80", TEXT_ON_DARK="#FFFFFF",
-        BLUE="#0B63E5", BLUE_DARK="#0950BA", LIGHT_BLUE="#E3EEFF", LINK="#0B5ACF", ON_ACCENT="#FFFFFF",
-        RED="#D70015", RED_DARK="#A50011", RED_BG="#FFE9EA", SOS_FILL="#D70015",
-        GREEN="#1E7F3B", GREEN_BG="#E4F5E9", YELLOW="#A44A00", YELLOW_BG="#FFF1DE", ORANGE="#C93400",
-        NAVY="#0A1F44", NAVY_2="#132E5C", BRAND="#0A1F44", ON_NAVY="#FFFFFF", ON_NAVY_MUTED="#C3CFE4",
-        NAV_BG="#FFFFFF", FOCUS="#0B63E5", SHADOW="#E3E8F0",
-        MAP_LOW="#DCE8FB", MAP_MID="#7FA8EC", MAP_HIGH="#0A1F44", ROUTE_ALT="#8592A8", ROUTE_CASING="#FFFFFF",
-        MAP_BG="#EEF2F8",
+        BG="#F2F7F6", CARD_BG="#FFFFFF", CARD_BG_ALT="#E8F1EF", FILL="#E3EDEA", BORDER="#D3E2DF",
+        TEXT="#13262A", TEXT_SECONDARY="#4A5F62", TEXT_MUTED="#526669", TEXT_ON_DARK="#FFFFFF",
+        BLUE="#1D6F6A", BLUE_DARK="#165A56", LIGHT_BLUE="#DCEFEC", LINK="#196A64", ON_ACCENT="#FFFFFF",
+        RED="#C8283B", RED_DARK="#A31F30", RED_BG="#FBE6E9", SOS_FILL="#C8283B",
+        GREEN="#28723F", GREEN_BG="#E5F3EA", YELLOW="#9A5A12", YELLOW_BG="#FBF0E1", ORANGE="#C93400",
+        NAVY="#14383F", NAVY_2="#1F4C54", BRAND="#14383F", ON_NAVY="#FFFFFF", ON_NAVY_MUTED="#BCD9D4",
+        NAV_BG="#FFFFFF", FOCUS="#1D6F6A", SHADOW="#DFE9E7",
+        MAP_LOW="#D7ECE8", MAP_MID="#6FB0A7", MAP_HIGH="#14383F", ROUTE_ALT="#82979A", ROUTE_CASING="#FFFFFF",
+        MAP_BG="#E8F1EF",
     ),
     "dark": dict(
-        BG="#060D1A", CARD_BG="#0F1B2E", CARD_BG_ALT="#16243B", FILL="#1E2E48", BORDER="#26375A",
-        TEXT="#EEF2F8", TEXT_SECONDARY="#B2BDD0", TEXT_MUTED="#97A3B8", TEXT_ON_DARK="#FFFFFF",
-        BLUE="#4C93FF", BLUE_DARK="#2F7BF0", LIGHT_BLUE="#13294D", LINK="#8DB4FF", ON_ACCENT="#06101F",
-        RED="#FF4F45", RED_DARK="#C41A26", RED_BG="#3A1416", SOS_FILL="#D41F2B",
+        BG="#061214", CARD_BG="#0D1C1F", CARD_BG_ALT="#142A2D", FILL="#183034", BORDER="#244347",
+        TEXT="#EAF3F1", TEXT_SECONDARY="#ADC4C1", TEXT_MUTED="#91A9A6", TEXT_ON_DARK="#FFFFFF",
+        BLUE="#4DBDB0", BLUE_DARK="#35A397", LIGHT_BLUE="#103532", LINK="#8FD3CB", ON_ACCENT="#04120F",
+        RED="#FF675A", RED_DARK="#C41A26", RED_BG="#3A1416", SOS_FILL="#D41F2B",
         GREEN="#4ADE80", GREEN_BG="#123222", YELLOW="#FFB547", YELLOW_BG="#3A2710", ORANGE="#FF8A4C",
-        NAVY="#0B1A33", NAVY_2="#16243B", BRAND="#8DB4FF", ON_NAVY="#FFFFFF", ON_NAVY_MUTED="#A9B8D3",
-        NAV_BG="#0B1526", FOCUS="#8DB4FF", SHADOW="#03070F",
-        MAP_LOW="#1A2B47", MAP_MID="#3E6BB8", MAP_HIGH="#B7CEFF", ROUTE_ALT="#7D8AA3", ROUTE_CASING="#0F1B2E",
-        MAP_BG="#16243B",
+        NAVY="#0A1C1F", NAVY_2="#142A2D", BRAND="#8FD3CB", ON_NAVY="#FFFFFF", ON_NAVY_MUTED="#A6C7C2",
+        NAV_BG="#0A181B", FOCUS="#8FD3CB", SHADOW="#020809",
+        MAP_LOW="#14302D", MAP_MID="#2F8379", MAP_HIGH="#B5E4DE", ROUTE_ALT="#7A9594", ROUTE_CASING="#0D1C1F",
+        MAP_BG="#142A2D",
     ),
 }
-_SHADOW_RGBA = {"light": (10, 31, 68, 34), "dark": (0, 0, 0, 150)}
+_SHADOW_RGBA = {"light": (20, 56, 63, 34), "dark": (0, 0, 0, 150)}
 THEME = "light"
 THEME_LABELS = {"light": "בהיר", "dark": "כהה", "system": "לפי Windows"}
 
@@ -1348,33 +1350,180 @@ class SlimScrollbar(tk.Canvas):
         self.command("moveto", max(0.0, lo0 + (e.y - y0) / h))
 
 
-def scrollable(parent, bg=None):
-    """מחזיר (outer, inner): מסגרת עם גלילה אנכית (גלגלת + PageUp/Down) ופס גלילה דק."""
+def _paint_now(widget):
+    """Windows מצייר עכשיו את כל מה שנחשף בתוך הרכיב, במקום כשיתפנה. בלי זה, בגלילה מהירה כמה הזזות קורות לפני ציור
+    אחד, והשאריות נמרחות על המסך (הכי בולט כשהמחשב עמוס)."""
+    if sys.platform == "win32":
+        import ctypes
+        RDW_UPDATENOW, RDW_ALLCHILDREN = 0x0100, 0x0080
+        ctypes.windll.user32.RedrawWindow(widget.winfo_id(), None, None, RDW_UPDATENOW | RDW_ALLCHILDREN)
+
+
+class ScrollView(tk.Frame):
+    """
+    אזור גלילה אנכי: התוכן (self.inner) מוזז כחלון אחד בתוך המסגרת.
+    למה לא Canvas: ב-Canvas כל צעד מצייר מחדש את כל המשטח (כ-26ms לצעד במסך 4K, מול כ-13ms כאן), וגלגלת קפצה 30%
+    מגובה המסך בלי תנועת ביניים. אותו ממשק כמו Canvas: yview / yview_moveto / yview_scroll. בהפחתת תנועה - קפיצה
+    ישירה, בלי אנימציה.
+    """
+    NOTCH = 110          # צעד גלגלת אחד, במידות לוגיות (כמו בדפדפן)
+    TAU = 0.055          # קבוע הזמן של ההאטה (שניות)
+    FRAME_MS = 1         # מנוחה בין ציור לציור (לשאר האירועים). 8 הוריד כ-30% מהפריימים: השעון של Windows מעגל ל-16ms
+
+    def __init__(self, parent, bg=None, width=None):
+        bg = bg or _parent_bg(parent)
+        super().__init__(parent, bg=bg, width="10c", height="7c")          # ברירת המחדל של Canvas
+        self.on_scroll = None                                              # on_scroll(lo, hi) - פס הגלילה
+        self._pos, self._target, self._after, self._last = 0.0, 0.0, None, 0.0
+        self._glide = self._dead = False
+        self.inner = tk.Frame(self, bg=bg)
+        size = {"width": px(width)} if width else {"relwidth": 1.0}
+        self.inner.tk.call("place", "configure", self.inner._w, "-x", 0, "-y", 0, "-anchor", "nw",
+                           *[x for k, v in size.items() for x in (f"-{k}", v)])
+        self.inner.bind("<Configure>", self._layout)
+        self.bind("<Configure>", self._layout)
+        self.bind("<Destroy>", self._on_destroy, add="+")
+        self._sizes = None
+        _install_wheel(self)
+
+    # ---------- מידות ----------
+    def _range(self):
+        """(גובה התוכן, כמה אפשר לגלול) בפיקסלים פיזיים."""
+        h = max(1, self.inner.winfo_height())
+        return h, max(0, h - self.winfo_height())
+
+    def _layout(self, _e=None):
+        sizes = (self.inner.winfo_height(), self.winfo_height())
+        if sizes != self._sizes:                   # גם הזזה של התוכן שולחת Configure; רק שינוי גודל מעניין
+            self._sizes = sizes
+            self._target = min(self._target, self._range()[1])
+            self._move(self._pos)
+
+    def _move(self, pos):
+        top = self._range()[1]
+        old, self._pos = int(round(self._pos)), min(max(0.0, pos), top)
+        y = int(round(self._pos))
+        if y != old:
+            # ישירות ל-Tk: place של המודול מכפיל במקדם ה-DPI, וכאן אלה כבר פיקסלים פיזיים
+            self.inner.tk.call("place", "configure", self.inner._w, "-y", -y)
+        if self.on_scroll:
+            self.on_scroll(*self.yview())
+
+    # ---------- ממשק תואם Canvas ----------
+    def yview(self, *args):
+        if not args:
+            h, top = self._range()
+            return (self._pos / h, min(1.0, (self._pos + self.winfo_height()) / h)) if top else (0.0, 1.0)
+        if args[0] == "moveto":                    # גרירת הפס: אירוע לכל תזוזת עכבר, ולכן דרך _tick כמו הגלגלת
+            return self.scroll_by(float(args[1]) * self._range()[0] - (self._target if self._after else self._pos),
+                                  smooth=False)
+        return self.yview_scroll(int(args[1]), args[2])
+
+    def yview_moveto(self, fraction):
+        """מיד, בלי אנימציה (חזרה לראש הדף)."""
+        self._stop()
+        self._move(float(fraction) * self._range()[0])
+        self._target = self._pos
+
+    def yview_scroll(self, number, what="units"):
+        self.scroll_by(number * (self.winfo_height() * 0.9 if what.startswith("p") else px(self.NOTCH) / 3))
+
+    # ---------- תנועה ----------
+    def scroll_by(self, delta, smooth=True):
+        """delta בפיקסלים פיזיים. צעדים מהירים מצטברים ליעד אחד, והתנועה ממשיכה אליו ברצף.
+        גם בלי אנימציה זזים רק ב-_tick: הזזה בכל אירוע מקדימה את הציור ומשאירה "מריחות" על המסך."""
+        self._target = min(max(0.0, (self._target if self._after else self._pos) + delta), self._range()[1])
+        self._glide = smooth and not REDUCED_MOTION
+        if self._after is None and self._target != self._pos:
+            self._last = time.perf_counter() - 1 / 60
+            self._after = self.after_idle(self._tick)
+
+    def wheel(self, delta):
+        """-> True אם יש כאן מה לגלול. משטח מגע שולח צעדים קטנים (פחות מ-120): הם כבר חלקים, בלי אנימציה."""
+        if not self._range()[1]:
+            return False
+        self.scroll_by(-delta / 120 * px(self.NOTCH), smooth=abs(delta) >= 120)
+        return True
+
+    def _tick(self):
+        self._after = None
+        now = time.perf_counter()
+        # לפי הזמן שעבר ולא לפי מספר הפריימים: כשהמחשב עמוס יש פחות פריימים, אבל התנועה לא מתארכת
+        left = (self._target - self._pos) * math.exp(-(now - self._last) / self.TAU) if self._glide else 0.0
+        self._last = now
+        if abs(left) < 0.5:
+            self._move(self._target)
+            left = 0.0
+        else:
+            self._move(self._target - left)
+        # מזיזים ומציירים מיד, והצעד הבא מתחיל רק כשאין ציור ממתין (idle): אחרת בגלילה מהירה המסך "נמרח"
+        self.update_idletasks()
+        if self._dead:
+            return
+        _paint_now(self)
+        self._after = self.after_idle(self._wait_for_paint)
+
+    def _wait_for_paint(self):
+        self._after = self.after(self.FRAME_MS, self._painted)
+
+    def _painted(self):
+        self._after = self.after_idle(self._next)
+
+    def _next(self):
+        self._after = None
+        if self._target != self._pos:
+            self._tick()
+
+    def _stop(self):
+        if self._after is not None:
+            self.after_cancel(self._after)
+            self._after = None
+
+    def _on_destroy(self, e):
+        if e.widget is self:
+            self._dead = True
+            self._stop()
+
+
+def _install_wheel(widget):
+    """מאזין גלגלת אחד לכל האפליקציה: גולל את אזור הגלילה שמתחת לסמן. (קודם כל אזור רשם וביטל מאזין ב-Enter/Leave,
+    והגלגלת הפסיקה לעבוד אחרי שהסמן עבר בין רקע לתוכן.)"""
+    root = widget._root()
+    if getattr(root, "_lg_wheel", False):
+        return
+    root._lg_wheel = True
+
+    def on_wheel(e):
+        w = e.widget
+        delta = e.delta or {4: 120, 5: -120}.get(e.num, 0)
+        while isinstance(w, tk.Misc) and delta:                 # מחרוזת = חלון פנימי של Tk (למשל רשימה נפתחת)
+            if isinstance(w, ScrollView) and w.wheel(delta):
+                return
+            if isinstance(w, (tk.Text, tk.Listbox)) and tuple(w.yview()) != (0.0, 1.0):
+                return                                          # תיבת טקסט או רשימה גוללת את עצמה
+            if isinstance(w, (tk.Toplevel, tk.Tk)):
+                return
+            w = w.master
+    for ev in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+        root.bind_all(ev, on_wheel, add="+")
+
+
+def scrollable(parent, bg=None, width=None):
+    """מחזיר (outer, inner): מסגרת עם גלילה אנכית חלקה (גלגלת + PageUp/Down) ופס גלילה דק. outer.canvas = ScrollView.
+    width: רוחב תוכן קבוע (מידה לוגית); בלי זה התוכן ממלא את הרוחב."""
     bg = bg or _parent_bg(parent)
     outer = tk.Frame(parent, bg=bg)
-    canvas = tk.Canvas(outer, bg=bg, highlightthickness=0)
-    bar = SlimScrollbar(outer, command=canvas.yview, bg=bg)
-    inner = tk.Frame(canvas, bg=bg)
-    inner.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
-    win = canvas.create_window((0, 0), window=inner, anchor="nw")
-    canvas.bind("<Configure>", lambda e: canvas.itemconfigure(win, width=e.width))
-    canvas.configure(yscrollcommand=bar.set)
+    view = ScrollView(outer, bg=bg, width=width)
+    bar = SlimScrollbar(outer, command=view.yview, bg=bg)
+    view.on_scroll = bar.set
     bar.pack(side="left", fill="y")
-    canvas.pack(side="right", fill="both", expand=True)
-
-    def _wheel(event):
-        try:
-            canvas.yview_scroll(int(-1 * (event.delta / 120) * 3), "units")
-        except tk.TclError:
-            pass
-    canvas.bind("<Enter>", lambda e: canvas.bind_all("<MouseWheel>", _wheel))
-    canvas.bind("<Leave>", lambda e: canvas.unbind_all("<MouseWheel>"))
-    outer.canvas = canvas
+    view.pack(side="right", fill="both", expand=True)
+    outer.canvas = view
     outer.bind_all_keys = lambda top: (
-        top.bind("<Prior>", lambda e: canvas.yview_scroll(-1, "pages")),
-        top.bind("<Next>", lambda e: canvas.yview_scroll(1, "pages")),
+        top.bind("<Prior>", lambda e: view.yview_scroll(-1, "pages")),
+        top.bind("<Next>", lambda e: view.yview_scroll(1, "pages")),
     )
-    return outer, inner
+    return outer, view.inner
 
 
 class Segmented(tk.Canvas):
@@ -1626,7 +1775,7 @@ def flash_feedback(label_widget, text, color=None, ms=6000):
 # 8. ברירות מחדל לכל שורש Tk (שדות קלט, רשימות, תפריטים, ttk) לפי הערכה הפעילה
 # =====================================================================================
 def style_root(root):
-    field = CARD_BG_ALT if THEME == "light" else "#0B1526"
+    field = CARD_BG_ALT if THEME == "light" else "#0A181B"
     opts = {
         "*Entry.background": field, "*Entry.foreground": TEXT, "*Entry.insertBackground": TEXT,
         "*Entry.selectBackground": BLUE, "*Entry.selectForeground": ON_ACCENT, "*Entry.relief": "flat",
@@ -1640,8 +1789,8 @@ def style_root(root):
         "*Text.selectBackground": BLUE, "*Text.selectForeground": ON_ACCENT,
         "*Listbox.background": field, "*Listbox.foreground": TEXT, "*Listbox.selectBackground": BLUE,
         "*Listbox.selectForeground": ON_ACCENT,
-        "*Checkbutton.selectColor": CARD_BG_ALT if THEME == "light" else "#0B1526",
-        "*Checkbutton.activeForeground": TEXT, "*Radiobutton.selectColor": CARD_BG_ALT if THEME == "light" else "#0B1526",
+        "*Checkbutton.selectColor": CARD_BG_ALT if THEME == "light" else "#0A181B",
+        "*Checkbutton.activeForeground": TEXT, "*Radiobutton.selectColor": CARD_BG_ALT if THEME == "light" else "#0A181B",
         "*Radiobutton.activeForeground": TEXT,
         "*Menubutton.background": CARD_BG_ALT, "*Menubutton.foreground": TEXT, "*Menubutton.relief": "flat",
         "*Menubutton.activeBackground": FILL, "*Menubutton.activeForeground": TEXT,
@@ -1685,7 +1834,7 @@ def _check_pil(s, on_, kind, bg):
     x0 = gap * SS
     box = (x0 + SS, SS, W - SS, H - SS)
     edge = mix(TEXT_MUTED, bg, 0.25)
-    fill = BLUE if on_ else (CARD_BG if THEME == "light" else "#0B1526")
+    fill = BLUE if on_ else (CARD_BG if THEME == "light" else "#0A181B")
     bw = max(1, int(px(1.6) * SS))
     if kind == "radio":
         d.ellipse(box, fill=_rgb(BLUE if on_ else edge))

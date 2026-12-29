@@ -26,7 +26,30 @@
         android:textAppearance="@style/TextAppearance.LifeGuard.Headline" android:textColor="@color/lg_label" android:textStyle="bold"
         android:accessibilityLiveRegion="polite" />
 
+    <TextView
+        android:id="@+id/voiceHint" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="12dp" android:gravity="center" android:visibility="gone"
+        android:textAppearance="@style/TextAppearance.LifeGuard.Headline" android:textColor="@color/lg_label"
+        android:accessibilityLiveRegion="polite" />
+
     <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+
+    <!-- Duress code (DuressCodes): shown instead of okBtn when the user has set codes -->
+    <LinearLayout
+        android:id="@+id/codeBox" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:visibility="gone">
+        <EditText
+            android:id="@+id/codeInput" android:layout_width="match_parent" android:layout_height="64dp"
+            android:inputType="numberPassword" android:maxLength="8" android:gravity="center" android:textSize="28sp"
+            android:hint="@string/wellness_code_hint" android:importantForAutofill="no" />
+        <TextView
+            android:id="@+id/codeMsg" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center" android:textColor="@color/lg_label" android:accessibilityLiveRegion="polite" />
+        <Button
+            android:id="@+id/codeOk" style="@style/Widget.LifeGuard.Button.Success"
+            android:layout_width="match_parent" android:layout_height="80dp" android:layout_marginTop="8dp"
+            android:text="@string/wellness_ok" android:textSize="24sp" app:cornerRadius="@dimen/lg_radius_card" />
+    </LinearLayout>
 
     <Button
         android:id="@+id/okBtn" style="@style/Widget.LifeGuard.Button.Success"

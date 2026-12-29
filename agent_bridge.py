@@ -223,8 +223,13 @@ def ensure_agent_running(mutex_name=AGENT_MUTEX):
              | getattr(subprocess, "CREATE_NO_WINDOW", 0))
     cmd = ([sys.executable, "--agent"] if getattr(sys, "frozen", False)
            else [pythonw_path(), os.path.join(_HERE, "lifeguard_agent.py")])
+    env, cwd = None, _HERE
+    if getattr(sys, "frozen", False):
+        # onefile: the agent outlives the app, so it must unpack its own copy instead of reusing (and holding open)
+        # the app's temporary folder, which is deleted when the app closes
+        env, cwd = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1"), os.path.dirname(sys.executable)
     try:
-        subprocess.Popen(cmd, creationflags=flags, close_fds=True, cwd=_HERE)
+        subprocess.Popen(cmd, creationflags=flags, close_fds=True, cwd=cwd, env=env)
         return True
     except OSError:
         return False

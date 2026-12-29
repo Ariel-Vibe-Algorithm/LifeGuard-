@@ -123,6 +123,7 @@ class HomeScreen(tk.Frame):
         self.readiness.refresh()
         self.diagnostics.refresh()
         self.national.refresh()
+        self.danger_meter.refresh()
 
     # ---------- מצב במבט אחד ----------
     def _build_status(self, parent):
@@ -135,6 +136,8 @@ class HomeScreen(tk.Frame):
         self.app.recording_label.pack(side="left")
         self.app.status_label = T.label(b, "● ממתין", 22, T.GREEN, bold=True, anchor="e")
         self.app.status_label.pack(fill="x", pady=(6, 2))
+        import danger_meter_ui
+        self.danger_meter = danger_meter_ui.DangerIndicator(b, self.app)
         self.app.reach_label = T.label(b, "מתחבר לשרת LifeGuard...", 12, T.TEXT_SECONDARY, anchor="e",
                                        wraplength=440)
         self.app.reach_label.pack(fill="x")
@@ -382,7 +385,7 @@ class MapScreen(tk.Frame):
         return b
 
     def _build_panel(self, p):
-        T.label(p, "מפה", 22, T.TEXT, bold=True, anchor="e").pack(fill="x", pady=(0, 8))
+        T.label(p, "ניווט", 22, T.TEXT, bold=True, anchor="e").pack(fill="x", pady=(0, 8))
         b = self._card(p, "📍 המיקום שלי")
         self.loc_label = T.label(b, "מאתר מיקום...", 11, T.TEXT_SECONDARY, anchor="e", wraplength=340)
         self.loc_label.pack(fill="x")
@@ -1160,11 +1163,11 @@ class ProfileScreen(tk.Frame):
                      sub="באירוע אמיתי התמונות נשמרות כראיה מוצפנת ולא מטושטשת (לזיהוי התוקף), ולא נכנסות לאימון.",
                      size=11)
         T.separator(b)
-        self.cloud_speech = tk.BooleanVar(master=self, value=app.get_setting("cloud_speech_in_danger", "1") == "1")
+        self.cloud_speech = tk.BooleanVar(master=self, value=app.get_setting("cloud_speech_in_danger", "0") == "1")
         T.toggle_row(b, "שיפור זיהוי הדיבור בזמן סכנה בעזרת Google", self.cloud_speech,
                      setter("cloud_speech_in_danger", self.cloud_speech),
-                     sub="ברגיל הזיהוי מקומי בלבד (חוסך חשמל, בלי רשת). בזמן סכנה בלבד קטעי דיבור נשלחים גם ל-Google "
-                         "לדיוק נוסף.", size=11)
+                     sub="כבוי: כל זיהוי הדיבור נעשה במחשב ושום הקלטה לא יוצאת ממנו. פעיל: בזמן סכנה בלבד קטעי דיבור "
+                         "נשלחים גם ל-Google, לדיוק נוסף.", size=11)
         T.separator(b)
         self.agent_var = tk.BooleanVar(master=self, value=app.get_setting("background_agent", "1") == "1")
         T.toggle_row(b, "לקבל התראות חירום גם כשהתוכנה סגורה (סוכן רקע שעולה עם Windows)", self.agent_var,

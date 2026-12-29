@@ -275,16 +275,17 @@ CLOUD_ASSIST_TIMEOUT_S = 4.0
 
 
 def cloud_assist_enabled(username=None):
-    """הגדרה גלובלית (config.CLOUD_ASSIST_IN_DANGER) + העדפה אישית cloud_speech_in_danger (ברירת מחדל: פעיל)."""
+    """הגדרה גלובלית (config.CLOUD_ASSIST_IN_DANGER) + העדפה אישית cloud_speech_in_danger.
+    ברירת מחדל: כבוי - אודיו יוצא מהמחשב רק למי שהפעיל את זה בעצמו בהגדרות. בלי משתמש / בתקלה בקריאה: כבוי."""
     if not getattr(config, "CLOUD_ASSIST_IN_DANGER", True):
         return False
     if username:
         try:
             import incident_store
-            return incident_store.get_setting(username, "cloud_speech_in_danger", "1") == "1"
+            return incident_store.get_setting(username, "cloud_speech_in_danger", "0") == "1"
         except Exception:  # noqa: BLE001
-            return True
-    return True
+            return False
+    return False
 
 
 def _google_async(recognizer, audio_data, language):

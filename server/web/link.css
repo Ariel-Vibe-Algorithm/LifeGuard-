@@ -2,16 +2,16 @@
    Same look as the app: navy / white / blue tokens (design/tokens.json), system font, rounded card; text >= 4.5:1. */
 /* tokens: design/tokens.json (navy / white / blue) */
 :root {
-  --bg: #F4F6FA; --card: #FFFFFF; --text: #0B1426; --text2: #47546A; --sep: #D5DCE7; --brand: #0A1F44;
-  --tint-text: #0B63E5; --tint-fill: #0B63E5; --on-tint: #FFFFFF; --red: #D70015; --red-text: #D70015; --red-soft: #FFE9EA;
-  --focus: #0B63E5;
+  --bg: #F2F7F6; --card: #FFFFFF; --text: #13262A; --text2: #4A5F62; --sep: #D3E2DF; --brand: #14383F;
+  --tint-text: #1D6F6A; --tint-fill: #1D6F6A; --on-tint: #FFFFFF; --red: #C8283B; --red-text: #C8283B; --red-soft: #FBE6E9;
+  --focus: #1D6F6A;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #060D1A; --card: #0F1B2E; --text: #EEF2F8; --text2: #B2BDD0; --sep: #26375A; --brand: #8DB4FF;
-    --tint-text: #4C93FF; --tint-fill: #4C93FF; --on-tint: #06101F; --red: #FF4F45; --red-text: #FF4F45; --red-soft: #3A1416;
-    --focus: #8DB4FF;
+    --bg: #061214; --card: #0D1C1F; --text: #EAF3F1; --text2: #ADC4C1; --sep: #244347; --brand: #8FD3CB;
+    --tint-text: #4DBDB0; --tint-fill: #4DBDB0; --on-tint: #04120F; --red: #FF675A; --red-text: #FF675A; --red-soft: #3A1416;
+    --focus: #8FD3CB;
   }
 }
 * { box-sizing: border-box; }

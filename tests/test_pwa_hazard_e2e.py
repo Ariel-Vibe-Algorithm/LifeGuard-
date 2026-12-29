@@ -65,7 +65,7 @@ def test_pwa_hazard_alerts_in_real_chrome(live_server):
 
     env = dict(os.environ, CHROME_PATH=CHROME, LG_HAZARD_USERS=json.dumps(users, ensure_ascii=False), LG_E2E_PW=PW)
     proc = subprocess.run([node, "run_hazard_e2e.mjs", url], cwd=E2E_DIR, env=env, capture_output=True,
-                          text=True, encoding="utf-8", errors="replace", timeout=600)
+                          text=True, encoding="utf-8", errors="replace", timeout=900)
     out = proc.stdout or ""
     line = next((ln for ln in reversed(out.splitlines()) if ln.startswith("E2E_SUMMARY ")), None)
     assert line, f"no summary from node script\nstdout:\n{out[-4000:]}\nstderr:\n{proc.stderr[-4000:]}"
@@ -77,10 +77,10 @@ def test_pwa_hazard_alerts_in_real_chrome(live_server):
     assert proc.returncode == 0 and summary["ok"] and not failed, report
     assert not summary["page_errors"], summary["page_errors"]
     passed = " | ".join(s["name"] for s in summary["steps"] if s["ok"])
-    for r in ("first load downloads no model", "settings: defaults", "SOS from the alert only after confirmation",
+    for r in ("first load downloads no YAMNet model", "settings: defaults", "SOS from the alert only after confirmation",
               "no popup during an active SOS", "grouping / escalation", "alert contacts: confirm", "alert contacts offline",
               "call emergency", "false alarm with a reason", "find safe place", "English (LTR)", "in-browser YAMNet",
-              "foreground listening"):
+              "in-browser CLAP", "CLAP runs in the worker on the captured windows", "foreground listening"):
         assert r in passed, f"required flow did not run: {r}"
     # server side: the contacts message went out once, as an unverified AI detection
     notes = svc._q("SELECT payload FROM notifications WHERE username=? AND type='info'", (b,))

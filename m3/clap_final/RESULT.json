@@ -1,0 +1,72 @@
+{
+ "threshold": -0.5523834548324944,
+ "n_pos": 153,
+ "caught": 146,
+ "recall_pooled": 0.954248366013072,
+ "recall_ci95": [
+  0.9085814781383138,
+  0.9776637850175262
+ ],
+ "recall_fresh2": 0.9565217391304348,
+ "n_pos_fresh2": 23,
+ "recall_ci95_fresh2": [
+  0.7900884474454931,
+  0.9922833339420488
+ ],
+ "recall_fresh2_danger": 0.9538461538461539,
+ "n_pos_fresh2_danger": 130,
+ "recall_ci95_fresh2_danger": [
+  0.9029620739214435,
+  0.9786780470567225
+ ],
+ "fresh2_neg": 1458,
+ "fresh2_ambig_removed": 19,
+ "fpr_fresh2": 0.18724279835390947,
+ "p37_pooled": 0.7494789469285512,
+ "p37_fresh2_only": 0.7499254641406763,
+ "fa_h_fresh2": 175.69546120058564,
+ "neg_hours": 3.6995833333333334,
+ "auc_fresh2": 0.9705075445816187,
+ "fresh2_danger_flag_rate_by_part": {
+  "danger": [
+   124,
+   130
+  ],
+  "hardneg_playscream": [
+   175,
+   192
+  ],
+  "hardneg_play_fs": [
+   2,
+   2
+  ],
+  "hardneg_performance": [
+   15,
+   120
+  ]
+ },
+ "shipped": {
+  "oof_r95_threshold": 0.19922267551700268,
+  "auc_fresh2": 0.952973101926403,
+  "recall_fresh2": 1.0,
+  "fpr_fresh2": 0.5672153635116598,
+  "p37_fresh2": 0.5085825734999109
+ },
+ "missed_fresh2": [
+  "643895"
+ ],
+ "missed_fresh2_danger": [
+  "audio/vivae/S01_pain_strong_01.wav",
+  "audio/vivae/S09_fear_peak_04.wav",
+  "audio/vivae/S09_fear_strong_02.wav",
+  "audio/vivae/S09_fear_strong_03.wav",
+  "audio/vivae/S10_fear_strong_06.wav",
+  "audio/vivae/S10_fear_strong_07.wav"
+ ],
+ "criteria": {
+  "C1_recall_pooled>=0.95": true,
+  "C2_p37>=0.59": true,
+  "C3_auc_beats_shipped": true
+ },
+ "success": true
+}

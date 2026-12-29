@@ -2,15 +2,21 @@
 // - Web Push: shows the notification the server sent (content is minimal by design: no location, no medical info).
 // - Offline start: the app shell is cached. API calls (/v1/...) are NEVER cached or answered from the cache:
 //   offline they fail, and the app tells the user plainly that nothing was sent.
-// - AI hazard models (/app/models/, ~15MB): NOT part of the shell and never fetched on first load. The page downloads
-//   them into MODEL_CACHE only after the user turns on "listening for danger" (hazard.js); here they are served
-//   network-first with that cache as the offline fallback, and never copied into the shell cache.
+// - AI hazard models (/app/models/) and the on-device model runtime (/app/vendor/): NOT part of the shell, and never
+//   copied into the shell cache. The page puts them into MODEL_CACHE itself (hazard.js), each file checked against
+//   its sha256 first:
+//   * YAMNet + hazard heads (~15MB): only after the user turns on "listening for danger".
+//   * the CLAP sound-danger model + onnxruntime-web (clap_audio.onnx, clap_head.json/.bin, ort.wasm.bundle.min.mjs,
+//     ort-wasm-simd-threaded.wasm; ~80MB): for EVERY user, once, in the background after the app has loaded and is
+//     idle (product-owner decision 21.12.2026), silently retried later on failure - so it is ready on the way.
+//   Here both are served network-first with MODEL_CACHE as the offline fallback (the hazard worker imports the
+//   runtime module by URL, so offline it must come from that cache). All same origin: no CDN, no third party.
 // - iOS/iPadOS (home-screen web app, 16.4+): every push MUST show a notification, or Safari revokes the
 //   subscription. The push handler therefore always calls showNotification, whatever the payload looks like.
-const CACHE = 'lg-shell-v9';
+const CACHE = 'lg-shell-v10';
 const MODEL_CACHE = 'lg-hazard-models-v1';   // same name in hazard.js
 const SHELL = ['/app/', '/app/index.html', '/app/app.css', '/app/app.js', '/app/api.js', '/app/icons.js',
-  '/app/envmap.js', '/app/link.css', '/app/hazard.js', '/app/hazard_core.js',
+  '/app/envmap.js', '/app/link.css', '/app/hazard.js', '/app/hazard_core.js', '/app/clap_engine.js',
   '/app/manifest.webmanifest', '/app/icon.svg', '/app/icon-192.png', '/app/icon-512.png',
   '/app/apple-touch-icon-180.png', '/app/apple-touch-icon-167.png', '/app/apple-touch-icon-152.png',
   '/app/apple-touch-icon-120.png'];
@@ -34,7 +40,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin || !url.pathname.startsWith('/app/')) return; // API & others: network only
-  if (url.pathname.startsWith('/app/models/')) {
+  if (url.pathname.startsWith('/app/models/') || url.pathname.startsWith('/app/vendor/')) {
     event.respondWith(fetch(req).catch(async (e) => (await caches.match(req, { cacheName: MODEL_CACHE })) || Promise.reject(e)));
     return;
   }

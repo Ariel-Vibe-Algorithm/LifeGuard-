@@ -2214,24 +2214,32 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def _send_raw(self, status, data, content_type, cache="no-store", extra_headers=None):
+    def _send_raw(self, status, data, content_type, cache="no-store", extra_headers=None, wasm=False):
+        self._raw_headers(status, len(data), content_type, cache, extra_headers, wasm)
+        if self.command != "HEAD":
+            self.wfile.write(data)
+
+    def _raw_headers(self, status, length, content_type, cache, extra_headers=None, wasm=False):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Content-Length", str(length))
         self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("X-Frame-Options", "DENY")
-        # בלי סקריפטים inline ובלי מקורות חיצוניים (חוץ מאריחי מפה) - מקטין סיכון XSS לטוקן בדפדפן
+        # בלי סקריפטים inline ובלי מקורות חיצוניים (חוץ מאריחי מפה) - מקטין סיכון XSS לטוקן בדפדפן.
+        # wasm=True (PWA files under /app/ only): 'wasm-unsafe-eval' lets the page compile WebAssembly, which
+        # onnxruntime-web needs to run the CLAP sound-danger model on the device (under script-src 'self' alone,
+        # WebAssembly.instantiate is blocked). It does NOT allow eval() / new Function / inline or foreign scripts,
+        # and the .wasm itself can only come from our own server (connect-src 'self').
+        script_src = "'self' 'wasm-unsafe-eval'" if wasm else "'self'"
         self.send_header("Content-Security-Policy",
                          "default-src 'self'; img-src 'self' https://*.tile.openstreetmap.org data:; "
-                         "style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; "
+                         f"style-src 'self'; script-src {script_src}; connect-src 'self'; frame-ancestors 'none'; "
                          "base-uri 'none'; form-action 'self'")
         for k, v in (extra_headers or {}).items():
             self.send_header(k, v)
         self.end_headers()
-        if self.command != "HEAD":
-            self.wfile.write(data)
 
     def _admin(self, allow_session=False):
         """נתיבי ניהול: LIFEGUARD_ADMIN_TOKEN (מוגדר בשרת בלבד). טוקן כניסת מנהל/ת מהדף (POST /v1/admin/login)
@@ -3184,8 +3192,38 @@ _MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=u
          ".json": "application/manifest+json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml",
          ".png": "image/png", ".ico": "image/x-icon",
          # AI hazard detector weights (server/web/models/yamnet.bin, tools/build_yamnet_web.py) - fetched by the PWA
-         # only after the user turns listening on. Run in plain JS: no WebAssembly, so the CSP needs no change.
-         ".bin": "application/octet-stream"}
+         # only after the user turns listening on. YAMNet runs in plain JS.
+         ".bin": "application/octet-stream",
+         # onnxruntime-web (server/web/vendor/onnxruntime-web/), which runs the CLAP sound-danger model on the device:
+         # an ES module + its WebAssembly binary (needs 'wasm-unsafe-eval' in the PWA's CSP, see _raw_headers)
+         ".mjs": "text/javascript; charset=utf-8", ".wasm": "application/wasm"}
+
+# The CLAP sound-danger model for the PWA, served straight from the repo's models/ (in Docker: /app/models/) instead of
+# a 59MB copy under server/web/. Exactly these names - nothing else from models/ is reachable from here.
+CLAP_MODELS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models")
+_CLAP_FILES = {"clap_audio.onnx": "application/octet-stream", "clap_head.json": "application/json",
+               "clap_head.bin": "application/octet-stream"}
+
+
+@route("GET", r"/app/models/(clap_audio\.onnx|clap_head\.json|clap_head\.bin)")
+def _clap_model(h, name, query):
+    ctype = _CLAP_FILES.get(name)
+    path = os.path.join(CLAP_MODELS_DIR, name) if ctype else None
+    if not path or not os.path.isfile(path):
+        raise ApiError(404, "not_found", "קובץ לא נמצא")
+    size = os.path.getsize(path)
+    # no-cache = revalidate (the PWA keeps its own sha256-checked copy in Cache Storage); streamed - 59MB never in RAM
+    h._raw_headers(200, size, ctype, "no-cache", wasm=True)
+    try:
+        with open(path, "rb") as fh:
+            while True:
+                chunk = fh.read(1 << 20)
+                if not chunk:
+                    break
+                h.wfile.write(chunk)
+    except OSError:                          # the phone went away mid-download: it retries later
+        h.close_connection = True
+    return None
 
 
 @route("GET", r"/app/?([A-Za-z0-9_\-./]*)")
@@ -3199,7 +3237,7 @@ def _static(h, rel, query):
     with open(path, "rb") as fh:
         data = fh.read()
     extra = {"Service-Worker-Allowed": "/app/"} if rel == "sw.js" else None
-    h._send_raw(200, data, _MIME[ext], cache="no-cache", extra_headers=extra)
+    h._send_raw(200, data, _MIME[ext], cache="no-cache", extra_headers=extra, wasm=True)
     return None
 
 

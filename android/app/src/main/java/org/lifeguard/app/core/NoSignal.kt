@@ -34,6 +34,10 @@ data class PendingSos(
     val riskJson: String? = null,
     /** manual (כפתור / נסיעה) או טריגר אוטומטי (wellness_no_response / sensor ...) - ראו ActivationPolicy */
     val trigger: String = Triggers.MANUAL,
+    /** נשאר בתור מהתחברות שאבדה מזמן: לא נשלח לשום מקום עד שהבעלים עונה (IncidentManager.startSos = כן, resolve = לא) */
+    val needsAnswer: Boolean = false,
+    /** הבעלים ביקש/ה עזרה שוב על SOS כזה. אם האירוע הישן כבר נסגר בשרת - נפתח חדש (client_id חדש) */
+    val renewed: Boolean = false,
 ) {
     val isAutomatic get() = Triggers.isAutomatic(trigger)
     val confidence: Double? get() = risk()?.let { if (it.has("confidence")) it.optDouble("confidence") else null }
@@ -44,7 +48,7 @@ data class PendingSos(
         .apply {
             location?.let { put("location", it.toJson()) }; escortId?.let { put("escort_id", it) }
             riskJson?.let { put("risk_json", it) }
-            put("trigger", trigger)
+            put("trigger", trigger); put("needs_answer", needsAnswer); put("renewed", renewed)
         }
 
     fun risk(): JSONObject? = riskJson?.let { runCatching { JSONObject(it) }.getOrNull() }
@@ -64,6 +68,8 @@ data class PendingSos(
             lastSmsAt = o.dbl("last_sms_at") ?: 0.0,
             riskJson = o.str("risk_json"),
             trigger = o.str("trigger") ?: Triggers.MANUAL,
+            needsAnswer = o.optBoolean("needs_answer", false),
+            renewed = o.optBoolean("renewed", false),
         )
     }
 }
@@ -77,20 +83,44 @@ object NoSignalPolicy {
     const val SMS_RETRY_SECONDS = 60.0
     const val SMS_MAX_ATTEMPTS = 5
     const val MAX_RETRY_DELAY_SECONDS = 15.0
+    /** בלי התחברות ה-SMS הוא הדרך היחידה החוצה: ניסיון בדקה במשך כחצי שעה (כישלון = שום SMS לא יצא) */
+    const val SMS_MAX_ATTEMPTS_NO_LOGIN = 30
+    /** כמה זמן מחכים לתוצאת השליחה מאנדרואיד לפני שמפסיקים להמתין */
+    const val SMS_RESULT_WAIT_SECONDS = 120.0
+    /** SOS ישן מזה אחרי התחברות מחדש: שואלים לפני ששולחים */
+    const val ASK_AFTER_SECONDS = 30 * 60.0
 
     /** 1, 2, 4, 8, 15, 15... שניות */
     fun retryDelaySeconds(attempts: Int): Double =
         if (attempts <= 0) 0.0 else min(MAX_RETRY_DELAY_SECONDS, 2.0.pow(attempts - 1))
 
-    fun shouldAttemptCreate(p: PendingSos, now: Double): Boolean = now - p.lastAttemptAt >= retryDelaySeconds(p.attempts)
+    fun shouldAttemptCreate(p: PendingSos, now: Double): Boolean =
+        !p.needsAnswer && now - p.lastAttemptAt >= retryDelaySeconds(p.attempts)
 
-    fun shouldSendSms(p: PendingSos, now: Double, networkAvailable: Boolean, hasNumbers: Boolean, hasPermission: Boolean): Boolean {
-        if (!hasNumbers || !hasPermission) return false
+    /** רק אחרי התחברות מחדש (יש מי שיענה). SOS שמחכה לרשת בלי שההתחברות אבדה נשלח תמיד, בכל גיל. */
+    fun shouldAskAfterLogin(p: PendingSos, now: Double): Boolean = now - p.createdAt >= ASK_AFTER_SECONDS
+
+    private fun smsAllowed(p: PendingSos, hasNumbers: Boolean, hasPermission: Boolean): Boolean {
+        if (!hasNumbers || !hasPermission || p.needsAnswer) return false
         // SOS אוטומטי שהשרת היה דוחה (ביטחון < 0.4) לא נשלח גם ב-SMS ישיר. SOS ידני - תמיד (בלי שום בדיקת ביטחון).
-        if (p.isAutomatic && ActivationPolicy.expectedActivation(p.trigger, p.confidence) == null) return false
+        return !(p.isAutomatic && ActivationPolicy.expectedActivation(p.trigger, p.confidence) == null)
+    }
+
+    /** ההתחברות אבדה: האם השירות צריך להישאר חי בשביל ה-SMS (ניסיון נוסף, או תוצאה שעוד לא חזרה) */
+    fun keepTryingSmsWithoutLogin(p: PendingSos, now: Double, hasNumbers: Boolean, hasPermission: Boolean): Boolean =
+        smsAllowed(p, hasNumbers, hasPermission) && when (p.smsState) {
+            SmsState.NONE -> true
+            SmsState.SENT -> false
+            SmsState.SENDING -> now - p.lastSmsAt < SMS_RESULT_WAIT_SECONDS
+            SmsState.FAILED -> p.smsAttempts < SMS_MAX_ATTEMPTS_NO_LOGIN && now - p.lastSmsAt < ASK_AFTER_SECONDS
+        }
+
+    fun shouldSendSms(p: PendingSos, now: Double, networkAvailable: Boolean, hasNumbers: Boolean, hasPermission: Boolean,
+                      maxAttempts: Int = SMS_MAX_ATTEMPTS): Boolean {
+        if (!smsAllowed(p, hasNumbers, hasPermission)) return false
         return when (p.smsState) {
             SmsState.SENT, SmsState.SENDING -> false
-            SmsState.FAILED -> p.smsAttempts < SMS_MAX_ATTEMPTS && now - p.lastSmsAt >= SMS_RETRY_SECONDS
+            SmsState.FAILED -> p.smsAttempts < maxAttempts && now - p.lastSmsAt >= SMS_RETRY_SECONDS
             SmsState.NONE -> !networkAvailable || p.attempts >= SMS_AFTER_FAILURES || now - p.createdAt >= SMS_AFTER_SECONDS
         }
     }

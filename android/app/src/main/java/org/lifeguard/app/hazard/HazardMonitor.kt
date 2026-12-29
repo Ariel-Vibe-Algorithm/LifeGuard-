@@ -15,6 +15,12 @@ class HazardMonitor(
     private val prefs: () -> HazardPrefs = { HazardPrefs() },
     val manager: AlertManager = AlertManager(),
     var sequenceRule: ShoutRule? = null,
+    /** is the user on the way now (an active escort)? For danger_sound_walk_only. Unknown -> not walking */
+    private val walking: () -> Boolean = { false },
+    /** the strongest CLAP window of this chunk at "check" or "high" (for sound + motion; never an alert by itself) */
+    private val onSoundDanger: (SoundDangerResult, Double) -> Unit = { _, _ -> },
+    /** false-alarm memory (FalseAlarmMemory.remembered): true = this user already marked this sound "התראת שווא" */
+    private val remembered: (SoundDangerResult) -> Boolean = { false },
 ) {
     data class Decision(val kind: String, val alert: HazardAlert, val show: Boolean, val why: String?)
 
@@ -22,7 +28,9 @@ class HazardMonitor(
 
     private var soft = ArrayList<Soft>()
     private var seqConf = 0.0
-    val stats = linkedMapOf("chunks" to 0L, "analyzed" to 0L, "detections" to 0L)
+    val stats = linkedMapOf("chunks" to 0L, "analyzed" to 0L, "detections" to 0L, "remembered_false_alarm" to 0L)
+    /** alert id -> fingerprints of the windows that raised / updated it (for forgetAlert) */
+    private val fps = LinkedHashMap<String, ArrayList<FloatArray>>()
 
     /** מקטע אחד (16kHz) -> אפס או יותר החלטות. now - שניות epoch (לכלל הרצף). */
     @Synchronized
@@ -59,6 +67,8 @@ class HazardMonitor(
         }
         val dets = ArrayList<Detection>()
         val p0 = prefs()
+        val sds = reps.mapNotNull { it.soundDanger }.filter { it.level != "none" }
+        sds.maxByOrNull { it.probability }?.let { best -> runCatching { onSoundDanger(best, now) } }
         for (e in events) {
             if (HazardAlerts.rank(e.severityPrior) < HazardAlerts.rank("low")) continue     // "מידע" (סירנה) - לא חלון
             if (e.category == "gunshot" && !p0.gunshotListen) continue                    // ירי בזיהוי ברקע: רק אם הופעל בהגדרות
@@ -69,6 +79,24 @@ class HazardMonitor(
         if (d?.detected == true) {
             dets += Detection("distress_voice", "medium", d.probability ?: 0.0, DISTRESS_LABEL_HE, DISTRESS_EXPLAIN_HE,
                 linkedMapOf("score" to d.score, "model_version" to rep.modelVersion))
+        }
+        // the desktop rule (hazard_monitor.py): a "danger_sound" window only at "high", opt-in, and with walk-only (default)
+        // only while an escort is active. Not when the distress head already fired on this chunk.
+        var listen = p0.dangerSoundListen
+        if (listen && p0.dangerSoundWalkOnly) listen = runCatching { walking() }.getOrDefault(false)
+        var high = if (listen) sds.filter { it.level == "high" } else emptyList()
+        if (high.isNotEmpty() && p0.dangerSoundMemory) {
+            val known = high.filter { runCatching { remembered(it) }.getOrDefault(false) }
+            if (known.isNotEmpty()) {
+                stats["remembered_false_alarm"] = stats.getValue("remembered_false_alarm") + known.size
+                high = high - known.toSet()
+            }
+        }
+        if (high.isNotEmpty() && d?.detected != true) {
+            val sd = high.maxBy { it.probability }
+            dets += Detection("danger_sound", "medium", sd.probability, DANGER_SOUND_LABEL_HE, DANGER_SOUND_EXPLAIN_HE,
+                linkedMapOf("model" to sd.model, "threshold" to sd.highThreshold, "area_tier" to sd.areaTier,
+                    "model_version" to rep.modelVersion))
         }
         if (d?.detected != true && sequenceFired(now)) {
             val rule = sequenceRule!!
@@ -90,6 +118,7 @@ class HazardMonitor(
                 val (ok, reason) = canShow()
                 if (!ok) { show = false; why = reason }
             }
+            if (alert.category == "danger_sound") keepFps(alert.id, high.mapNotNull { it.fingerprint })
             if (kind == "new" || kind == "update") {
                 runCatching { record(alert, show, why) }
                 if (show) onAlert(kind, alert)
@@ -98,6 +127,18 @@ class HazardMonitor(
         }
         return out
     }
+
+    private fun keepFps(id: String, f: List<FloatArray>) {
+        if (f.isEmpty()) return
+        val l = fps.getOrPut(id) { ArrayList() }
+        l += f
+        while (l.size > MAX_FPS_PER_ALERT) l.removeAt(0)
+        while (fps.size > 20) fps.remove(fps.keys.first())
+    }
+
+    /** "התראת שווא" on a danger_sound popup: the fingerprints that raised it (removed from here). */
+    @Synchronized
+    fun forgetAlert(alert: HazardAlert): List<FloatArray> = fps.remove(alert.id) ?: emptyList()
 
     /** (מספר אירועים, האם מצוקה זוהתה) - כמו מפתח ה-max ב-Python (בתיקו - הראשון). */
     private fun key(r: HazardReport) = r.events.size * 2 + if (r.distress?.detected == true) 1 else 0
@@ -121,12 +162,15 @@ class HazardMonitor(
     }
 
     companion object {
+        const val MAX_FPS_PER_ALERT = 8
         const val MIN_SECONDS = 0.5
         const val MAX_SECONDS = 6.0
         const val WINDOW_S = 1.5
         const val DISTRESS_LABEL_HE = "קול מצוקה (צרחה / צעקה / בכי)"
         const val DISTRESS_EXPLAIN_HE = "צליל שדומה לצרחה, צעקה או בכי. צעקות שמחה ומשחק נשמעות דומה."
         const val SEQUENCE_LABEL_HE = "צעקות חוזרות"
+        const val DANGER_SOUND_LABEL_HE = "צליל סכנה (צרחה / מכה)"
+        const val DANGER_SOUND_EXPLAIN_HE = "צליל שדומה לצרחה או למכה. צחוק, קהל וספורט נשמעים לפעמים דומה."
 
         /** לכל קטגוריה - האירוע עם ה-margin הגבוה ביותר מכל החלונות (סדר ההופעה הראשונה נשמר). */
         fun mergeEvents(reps: List<HazardReport>): List<HazardEvent> {

@@ -22,6 +22,7 @@ import hashlib
 import json
 import math
 import os
+import threading
 
 import numpy as np
 
@@ -30,7 +31,9 @@ from research_tools.acoustic_eval import TARGET_SR, Detector
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL_DIR = os.path.join(os.path.dirname(HERE), "research", "models", "yamnet")
 EMB_MODEL = os.path.join(MODEL_DIR, "yamnet_float_embeddings.tflite")
-CLASS_MAP = os.path.join(MODEL_DIR, "yamnet_class_map.csv")
+# The 521 class names ship with the app (models/, in git): tools/get_yamnet.py downloads only the .tflite, and without the
+# names hazard_features fails, so a fresh install had no sound detection at all
+CLASS_MAP = os.path.join(os.path.dirname(HERE), "models", "yamnet_class_map.csv")
 
 FRAME_WIN = 15600        # 0.96 s + חלון STFT (0.025) - צעד STFT (0.010) - האורך המינימלי ש-YAMNet צורך
 FRAME_HOP = 7680         # 0.48 s
@@ -75,8 +78,13 @@ class Yamnet:
         self.out_scores, self.out_emb = outs[0]["index"], outs[1]["index"]
         self.chunk_frames = max(2, int(chunk_frames))
         self._len = None
+        self._lock = threading.Lock()      # ההאזנה ברקע והערכת הסיכון חולקות מפרש אחד, והוא לא בטוח לשני threads
 
     def _run(self, x):
+        with self._lock:
+            return self._run_locked(x)
+
+    def _run_locked(self, x):
         if self._len != len(x):
             self.it.resize_tensor_input(self.inp, [len(x)])
             self.it.allocate_tensors()

@@ -5,6 +5,7 @@
 - אזור לבדו לא מתריע. בלי נתונים / מיקום גס / ישן -> סף רגיל ו"לא ידוע".
 - רמת הסכנה: הצליל ואז האזור. SOS לא מופעל. ברשומה אין מיקום.
 """
+import csv
 import json
 import time
 
@@ -77,7 +78,7 @@ def test_normal_thresholds_match_the_shipped_models():
 def test_lookup_real_areas_and_honest_unknown():
     AR._load(AR.AREAS_PATH, AR.gzip.open)
     data = AR._CACHE[AR.AREAS_PATH]
-    assert len(data["areas"]) == 530 and "הלמ" in data["attribution"]
+    assert len(data["areas"]) == 428 and "הלמ" in data["attribution"]
     city_hall = AR.lookup(_loc(32.0813, 34.7806))                           # כיכר רבין, תל אביב
     assert city_hall["known"] and city_hall["sensitivity"] == AR.sensitivity_for(city_hall["ratio"])
     sea = AR.lookup(_loc(32.08, 34.70))
@@ -88,6 +89,18 @@ def test_lookup_real_areas_and_honest_unknown():
     assert AR.lookup(_loc(*p, is_precise=False, source="windows_location", accuracy_m_estimate=80))["known"]
     assert not AR.lookup(_loc(*p, timestamp=time.time() - 3600))["known"]
     assert AR.lookup(None) == AR.lookup({"available": False}) == AR.UNKNOWN
+
+
+def test_areas_whose_code_is_another_place_are_unknown():
+    """קודי המשטרה הם לפי חלוקת 2011. אזור שהגבול שלו ב-2022 הוא מקום אחר לא נכנס לאפליקציה (boundary_check.py)."""
+    with open("model/violence_v2/dataset/boundary_overlap.csv", encoding="utf-8") as fh:
+        overlap = {r["unit"]: r["overlap"] for r in csv.DictReader(fh)}
+    bad = {u for u, v in overlap.items() if v and float(v) < 0.5}
+    units = [a["unit"] for a in AR._load(AR.AREAS_PATH, AR.gzip.open)["areas"]]
+    assert len(overlap) == 530 and len(bad) == 102 and len(units) == len(set(units))
+    assert set(units) == set(overlap) - bad
+    # הגבול ש"מורשה (מוסררה)", ירושלים, קיבלה בטעות: סומן כסיכון גבוה במרחק של כ-1.8 ק"מ מהשכונה
+    assert AR.lookup(_loc(31.7892, 35.2082)) == AR.UNKNOWN
 
 
 def test_polygon_with_hole():
