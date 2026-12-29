@@ -214,6 +214,11 @@ class LifeGuardApp:
         במעקב שקט (הקלטה/מיקום/שידור). שחזור: קיצור הכיבוי + סיסמת החשבון האמיתית.
         """
         self._ui_hidden = True
+        # An open "הכל בסדר?" window would stay on screen and beep after the app "closed": take it down, no SOS.
+        self.engine.wellness.withdraw_question()
+        win, self._wellness_window = getattr(self, "_wellness_window", None), None
+        if win is not None and win.winfo_exists():
+            win.destroy()
         self._close_all_secondary_windows()
         self.root.withdraw()
 

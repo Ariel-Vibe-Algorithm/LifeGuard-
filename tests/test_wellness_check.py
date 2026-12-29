@@ -215,3 +215,31 @@ def test_real_app_hidden_window_fall_does_not_start_sos(app):
         a.engine.wellness.checkin_seconds = W.CHECKIN_SECONDS
         a._restore_window()
         root.withdraw()
+
+
+def test_real_app_fake_quit_takes_down_an_open_question(app):
+    """The question is already on screen when the duress phrase "closes" the app: it must vanish and never fire SOS."""
+    a, root = app
+    root.deiconify()
+    a._wellness_window = None
+    a.engine.wellness.quiet_until = 0.0
+    a.engine.wellness.checkin_seconds = 3
+    try:
+        a.engine.report_sensor_signal("fall", 0.95)
+        end = time.time() + 2
+        while time.time() < end and not a._wellness_window:
+            root.update()
+            time.sleep(0.02)
+        win = a._wellness_window
+        assert win and win.winfo_exists()
+        a._fake_quit()
+        assert not win.winfo_exists() and a.engine.wellness.pending is None
+        end = time.time() + 3.5
+        while time.time() < end:
+            root.update()
+            time.sleep(0.05)
+        assert a.engine.state.name == "IDLE"
+    finally:
+        a.engine.wellness.checkin_seconds = W.CHECKIN_SECONDS
+        a._restore_window()
+        root.withdraw()
