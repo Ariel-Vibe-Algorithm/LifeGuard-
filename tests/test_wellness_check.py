@@ -221,12 +221,13 @@ def test_real_app_fake_quit_takes_down_an_open_question(app):
     """The question is already on screen when the duress phrase "closes" the app: it must vanish and never fire SOS."""
     a, root = app
     root.deiconify()
+    root.update()                       # the first paint of the whole app must not eat the short countdown below
     a._wellness_window = None
     a.engine.wellness.quiet_until = 0.0
-    a.engine.wellness.checkin_seconds = 3
+    a.engine.wellness.checkin_seconds = 6
     try:
         a.engine.report_sensor_signal("fall", 0.95)
-        end = time.time() + 2
+        end = time.time() + 5
         while time.time() < end and not a._wellness_window:
             root.update()
             time.sleep(0.02)
@@ -234,7 +235,7 @@ def test_real_app_fake_quit_takes_down_an_open_question(app):
         assert win and win.winfo_exists()
         a._fake_quit()
         assert not win.winfo_exists() and a.engine.wellness.pending is None
-        end = time.time() + 3.5
+        end = time.time() + 6.5
         while time.time() < end:
             root.update()
             time.sleep(0.05)
