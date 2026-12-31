@@ -11,6 +11,7 @@ app_screens.py
 import threading
 import time
 import tkinter as tk
+from tkinter import font as tkfont
 import webbrowser
 
 import config
@@ -220,10 +221,9 @@ class HomeScreen(tk.Frame):
             ("📋", "הכנה לחירום", "תרחישים וצ'קליסטים", T.YELLOW_BG, T.YELLOW, lambda: self.app._open_safety_center()),
             ("🕘", "היסטוריית אירועים", "ציר זמן, דוחות ומחיקה", T.FILL, T.TEXT_SECONDARY, self.app._open_history),
         ]
-        for i, (icon, title, sub, tint, fg, cmd) in enumerate(items):
+        tiles = []
+        for icon, title, sub, tint, fg, cmd in items:
             c, b = T.card(grid, padding=12)
-            first = i % 2 == 0
-            c.grid(row=i // 2, column=1 if first else 0, sticky="nsew", padx=(3, 0) if first else (0, 3), pady=(0, 6))
             tile = T.icon_tile(b, icon, tint, fg, size=40)
             tile.pack(side="right", anchor="n", padx=(8, 0), pady=(4, 0))
             words = tk.Frame(b, bg=T.CARD_BG)
@@ -242,8 +242,32 @@ class HomeScreen(tk.Frame):
             for w in (c, tile, btn, sub_l):
                 w.bind("<Enter>", lambda e, x=btn: x.configure(fg=T.LINK), add="+")
                 w.bind("<Leave>", lambda e, x=btn: x.configure(fg=T.TEXT), add="+")
-        grid.grid_columnconfigure(0, weight=1, uniform="tiles")
-        grid.grid_columnconfigure(1, weight=1, uniform="tiles")
+            tiles.append((c, btn))
+        state = {"cols": 0}
+
+        def arrange(cols):
+            if cols == state["cols"]:
+                return
+            state["cols"] = cols
+            for i, (card, _btn) in enumerate(tiles):
+                right = i % cols == 0
+                pad = 0 if cols == 1 else (3, 0) if right else (0, 3)
+                card.grid(row=i // cols, column=1 if right and cols == 2 else 0, sticky="nsew", padx=pad, pady=(0, 6))
+            grid.grid_columnconfigure(0, weight=1, uniform="tiles")
+            grid.grid_columnconfigure(1, weight=cols - 1, uniform="tiles" if cols == 2 else "")
+
+        def fit(_event=None):
+            """מילה אחת לא נשברת לשורות: כשהיא רחבה מחצי מסך (טקסט גדול, מסך צר) האריחים עוברים לעמודה אחת."""
+            card, btn = tiles[0]
+            if btn.winfo_width() <= 1:                       # עוד לא סודר; יגיע אירוע נוסף מהכפתור עצמו
+                return
+            font = tkfont.Font(root=grid, font=btn.cget("font"))
+            word = max(font.measure(w) for t in items for w in t[1].split())
+            around = card.winfo_width() - btn.winfo_width() + T.px(28)     # + שוליים של כפתור Tk
+            arrange(1 if word + around > grid.winfo_width() // 2 else 2)
+        arrange(2)
+        grid.bind("<Configure>", fit, add="+")
+        tiles[0][1].bind("<Configure>", fit, add="+")
 
     # ---------- כלים ----------
     def _build_tools(self, parent):
