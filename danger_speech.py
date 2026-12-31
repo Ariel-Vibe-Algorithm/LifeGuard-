@@ -10,8 +10,9 @@ danger_speech.py - זיהוי שיח אלים: איומים, תחינות וקל
 קללה בודדת, קללות בשקט, או צעקות בלי מילים כאלה - לא מתריעים.
 
 - "קול חזק" = יחסית לדיבור הרגיל שנשמע במיקרופון הזה (LOUD_OVER_USUAL_DB), לא מספר קבוע לכולם. עוצמה לבדה לא מתריעה.
-- המילים: content/danger_speech.json. נשמעות רק שפות שיש להן מודל תמלול במחשב (speech_local: עברית, אנגלית, רוסית);
-  heard_languages() אומר אילו. הכול במחשב: שום קול או טקסט לא יוצא, לא נשמר ולא נרשם - רק סוג ההתראה וכמה פעמים.
+- המילים: content/danger_speech.json. נשמעות רק שפות שיש להן מודל תמלול במחשב; heard_languages() אומר אילו. עברית,
+  אנגלית ורוסית - מודל לכל שפה; ערבית, אוקראינית, צרפתית וספרדית - מודל רב-לשוני אחד (speech_local.MULTI), פחות מדויק,
+  שרץ רק כשנשמע קול חזק או שהשיח כבר התחיל, ורק כשהמודלים האחרים לא שמעו כלום מהמילון. הכול במחשב: שום קול או טקסט לא יוצא, לא נשמר ולא נרשם - רק סוג ההתראה וכמה פעמים.
 - התוצאה היא חלון ששואל (hazard_monitor.report_speech), אף פעם לא SOS בעצמו. בדיחה, סרט או משחק יכולים להישמע אותו דבר.
 - מי מחליט: מבוגר/ת מכבה או מפעיל/ה בפרופיל (ברירת מחדל: פעיל). בחשבון ילד/ה עם קישור הורה מאושר זה תמיד פעיל.
 """
@@ -54,7 +55,7 @@ def _entries():
 
 
 def text_language(text):
-    """לפי הכתב. המודלים במחשב הם עברית / אנגלית / רוסית, ולכן הכתב מספיק."""
+    """לפי הכתב. למודלים של עברית / אנגלית / רוסית זה מספיק; המודל הרב-לשוני אומר בעצמו מה השפה."""
     for ch in text or "":
         for lang, lo, hi in _SCRIPTS:
             if lo <= ch <= hi:
@@ -84,6 +85,40 @@ def _threat_sounds():
     return out
 
 
+_AR_SOUND = str.maketrans("أإآىةطصضظذثقؤئ", "ااايهتسدزدتكوي")
+AR_MISTAKES, AR_MIN_LETTERS = 0.2, 8
+
+
+def _ar_sound(tokens):
+    return "".join(tokens).translate(_AR_SOUND)
+
+
+def _inside(want, heard):
+    """כמה אותיות צריך לתקן כדי למצוא את want בתוך heard."""
+    prev = [0] * (len(heard) + 1)
+    for i, a in enumerate(want, 1):
+        cur = [i]
+        for j, b in enumerate(heard, 1):
+            cur.append(min(prev[j] + 1, cur[-1] + 1, prev[j - 1] + (a != b)))
+        prev = cur
+    return min(prev)
+
+
+def _ar_similar(tokens, kind):
+    """
+    התמלול בערבית שוגה בערך בכל אות רביעית ומחבר מילים, ולכן ביטויים של כמה מילים מושווים לפי צליל, ובביטוי של 8 אותיות
+    ומעלה מותרת שגיאה בחמישית מהן. נמדד על 28 הקלטות: כך נתפסים 47% מהביטויים באורך הזה (מדויק: פחות מ-16%), והתאמה שגויה
+    אחת ב-1,275 משפטים רגילים. בסף של רבע: 60%, אבל 22 התאמות שגויות.
+    """
+    heard = _ar_sound(tokens)
+    out = set()
+    for p, w in _entries()["ar"][kind]:
+        s = _ar_sound(w)
+        if len(w) > 1 and _inside(s, heard) <= (int(len(s) * AR_MISTAKES) if len(s) >= AR_MIN_LETTERS else 0):
+            out.add(p)
+    return out
+
+
 def find(text, lang=None):
     """-> {"threat": [...], "plea": [...], "abuse": [...]}: ביטויים מהמילון שנאמרו. מילה בודדת - רק התאמה מדויקת."""
     lang = lang or text_language(text)
@@ -102,12 +137,16 @@ def find(text, lang=None):
         if kind == "threat" and lang == "he":
             hits |= {_threat_sounds()[s] for i in range(len(tokens)) for n in (1, 2, 3, 4)
                      for s in [_sound(tokens[i:i + n])] if s in _threat_sounds()}
+        if lang == "ar":
+            hits |= _ar_similar(tokens, kind)
         out[kind] = sorted(p for p in hits if not any(p != o and p in o for o in hits))
     return out
 
 
 def heard_languages():
-    return [c for c in SL.CATALOG if SL.is_available(c) and c in lexicon()]
+    own = [c for c in SL.CATALOG if SL.is_available(c)]
+    multi = [c for c in SL.MULTI_LANGUAGES if c not in own] if SL.is_available(SL.MULTI) else []
+    return [c for c in own + multi if c in lexicon()]
 
 
 # ------------------------------------------------------------------ מי מחליט
@@ -227,10 +266,11 @@ def detection(found, child):
 class Monitor:
     """מקבל את התמלול מהמאזין הקולי, מתהליכון נפרד: תמלול לשפות נוספות לא מעכב את מילות הקוד."""
 
-    def __init__(self, username, report, shouted=None, transcribe=None):
+    def __init__(self, username, report, shouted=None, transcribe=None, transcribe_multi=None):
         self.username, self.report = username, report
         self.shouted = shouted or (lambda: False)   # מודל הקול שמע צעקה בשניות האחרונות
         self._transcribe = transcribe or SL.transcribe
+        self._multi = transcribe_multi or SL.transcribe_multi
         self.loudness, self.rule = Loudness(), Rule()
         self._q = queue.Queue(maxsize=3)
         self._thread = None
@@ -248,6 +288,7 @@ class Monitor:
             pass
 
     def _loop(self):
+        SL.preload([SL.MULTI])                   # ברקע: שהצעקה הראשונה לא תחכה לטעינה
         while True:
             try:
                 texts, audio = self._q.get(timeout=30)
@@ -263,13 +304,19 @@ class Monitor:
         x, sr = SL.audio_data_to_float(audio)
         loud = self.loudness.loud(level_db(x, sr)) or bool(self.shouted())
         texts = list(texts)
-        if loud or self.rule.active(now):        # שפות נוספות עולות זמן מעבד: רק כשיש סיבה
+        reason = loud or self.rule.active(now)
+        if reason:                               # שפות נוספות עולות זמן מעבד: רק כשיש סיבה
             have = {text_language(t) for t in texts}
-            texts += [t for t in (self._transcribe(x, sr, c) for c in heard_languages() if c not in have) if t]
+            texts += [t for t in (self._transcribe(x, sr, c) for c in heard_languages()
+                                  if c not in have and c in SL.CATALOG) if t]
         hits = {k: set() for k in KINDS}
         for t in texts:
             for k, v in find(t).items():
                 hits[k] |= set(v)
+        if reason and not any(hits.values()):
+            text, lang = self._multi(x, sr)
+            if lang:
+                hits = {k: set(v) for k, v in find(text, lang).items()}
         found = self.rule.add(hits, loud, now)
         if found:
             self.report(detection(found, is_child(self.username, now)))

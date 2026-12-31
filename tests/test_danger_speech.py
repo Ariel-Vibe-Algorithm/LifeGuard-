@@ -21,10 +21,10 @@ def tone(a, s=1.5):
     return (a * np.sin(np.linspace(0, 3000 * s, int(16000 * s)))).astype(np.float32)
 
 
-def talk(*said, step=3.0, transcribe=lambda x, sr, lang: ""):
+def talk(*said, step=3.0, transcribe=lambda x, sr, lang: "", multi=lambda x, sr: ("", None)):
     """[(טקסט, עוצמה)] אחרי כמה משפטים רגילים -> סוגי ההתראות."""
     out = []
-    m = DS.Monitor("dana", out.append, transcribe=transcribe)
+    m = DS.Monitor("dana", out.append, transcribe=transcribe, transcribe_multi=multi)
     now = 1000.0
     for _ in range(6):
         m.process(["מה שלומך היום"], tone(QUIET), now=now)
@@ -98,6 +98,43 @@ def test_other_languages_are_transcribed_only_when_there_is_a_reason(monkeypatch
         return "я тебя убью"
     assert talk(("בלה", QUIET), transcribe=tr) == [] and asked == []
     assert talk(("בלה", LOUD), transcribe=tr) == ["threat"] and asked == ["ru"]
+
+
+def test_multilingual_model_only_when_needed():
+    asked = []
+
+    def multi(x, sr):
+        asked.append(1)
+        return "رح اقتلك", "ar"
+    assert talk(("בלה", QUIET), multi=multi) == [] and not asked
+    assert talk(("אני אהרוג אותך", LOUD), multi=multi) == ["threat"] and not asked     # העברית כבר שמעה
+    assert talk(("בלה", LOUD), multi=multi) == ["threat"] and len(asked) == 1
+
+
+@pytest.mark.parametrize("text,lang,kind", [
+    ("راح أقطلك", "ar", "threat"), ("لا تلمسنيي", "ar", "plea"), ("je vais te tuer", "fr", "threat"),
+    ("te voy a matar", "es", "threat"), ("я тебе вб'ю", "uk", "threat")])
+def test_multilingual_languages_and_arabic_mistakes(text, lang, kind):
+    assert DS.find(text, lang)[kind]
+
+
+def test_unsupported_language_from_the_model_is_ignored(monkeypatch):
+    import threading
+    from types import SimpleNamespace
+    res = SimpleNamespace(text="blah", lang="am")
+    rec = SimpleNamespace(create_stream=lambda: SimpleNamespace(accept_waveform=lambda *a: None, result=res),
+                          decode_stream=lambda s: None)
+    monkeypatch.setattr(DS.SL, "_load", lambda lang: (rec, threading.Lock()))
+    assert DS.SL.transcribe_multi(tone(LOUD), 16000) == ("", None)
+    res.lang = "ar"
+    assert DS.SL.transcribe_multi(tone(LOUD), 16000) == ("blah", "ar")
+
+
+def test_heard_languages_are_the_installed_ones(monkeypatch):
+    monkeypatch.setattr(DS.SL, "is_available", lambda c: c in ("he", DS.SL.MULTI))
+    assert DS.heard_languages() == ["he", "ar", "uk", "fr", "es"]
+    monkeypatch.setattr(DS.SL, "is_available", lambda c: c == "he")
+    assert DS.heard_languages() == ["he"]
 
 
 # ---------------------------------------------------------------- התראה

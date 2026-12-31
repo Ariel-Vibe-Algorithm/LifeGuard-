@@ -1284,10 +1284,13 @@ class ProfileScreen(tk.Frame):
             self.speech_var = tk.BooleanVar(master=self, value=on)
             T.toggle_row(self.speech_box, "להתריע על שיח אלים", self.speech_var, self._set_danger_speech, size=11)
             rows = [about]
-        names = [speech_local.LANGUAGE_NAMES_HE.get(code, code) for code in langs]
+        names = [speech_local.LANGUAGE_NAMES_HE.get(code, code) for code in langs if code in speech_local.CATALOG]
+        weak = [speech_local.LANGUAGE_NAMES_HE.get(code, code) for code in langs if code not in speech_local.CATALOG]
         rows.append("עובד כשפקודת הקול במסך הבית פעילה. "
                     + (f"שפות שנשמעות במחשב הזה: {', '.join(names)}." if names else
                        "כרגע אין במחשב הזה מודל תמלול, ולכן הוא לא שומע שום שפה."))
+        if weak:
+            rows.append(f"פחות מדויק, ורק כשמדברים חזק: {', '.join(weak)}.")
         for text in rows:
             lab = T.label(self.speech_box, text, 10, T.TEXT_MUTED, anchor="e", wraplength=440)
             lab.pack(fill="x", pady=(4, 0))
