@@ -153,6 +153,7 @@ class LifeGuardApp:
         # התראות סכנה אינטראקטיביות (hazard_alert_ui.py) - הזיהוי רק מציע; כל פעולה אחרי אישור
         self._hazard_windows = {}
         self.engine.on_hazard_alert = lambda kind, alert: self._post(self._show_hazard_alert, kind, alert)
+        self.engine.on_danger_changed = lambda: self._post(self._refresh_danger_meter)
         self.root.after(1500, self._poll_connectivity_ui)
         self._run_startup_health_check()
         self.root.after(1000, self._tick_indicators)
@@ -395,6 +396,7 @@ class LifeGuardApp:
             client.start_stream(lambda n: self._post(self._on_server_notification, n),
                                 lambda st: self._post(self._on_stream_state, st))
             self._sync_circle_on_connect()
+            self._sync_child_profile()
             target, self._open_target = self._open_target, {}
             if target.get("incident"):
                 self.open_alert(target["incident"])
@@ -617,6 +619,8 @@ class LifeGuardApp:
                 self.show_toast(text, 8000)
                 if ntype.startswith("relationship") or ntype == "test":
                     self._os_notify("LifeGuard · מעגל הביטחון", text)
+        elif ntype == "guardian_update":
+            self._sync_child_profile()
         elif ntype.startswith("escort_"):
             self._on_escort_notification(ntype, payload, quiet)
         elif ntype == "national_mode":
@@ -719,8 +723,31 @@ class LifeGuardApp:
         win = hazard_alert_ui.HazardAlertWindow(self.root, self, alert)
         self._hazard_windows = {k: w for k, w in self._hazard_windows.items() if w.winfo_exists()}
         self._hazard_windows[alert["id"]] = win
+        import hazard_alerts
+        if alert["category"] in hazard_alerts.DISCREET:      # מי שמאיים אולי רואה את המסך: בלי לומר מה נשמע
+            self._os_notify("LifeGuard", "הכול בסדר? אפשר לבקש עזרה מהאפליקציה.", urgent=False, tag="hazard")
+            return
         self._os_notify("⚠️ LifeGuard - סכנה אפשרית", f"{alert.get('label_he') or alert['category']}. "
                         "פתח/י את האפליקציה לבחירת פעולה.", urgent=False, tag="hazard")
+
+    def _refresh_danger_meter(self):
+        """צליל סכנה חדש: מד הסכנה במסך הבית מתעדכן מיד ולא מחכה לסיבוב הבא."""
+        meter = getattr(self.screens.get("home"), "danger_meter", None)
+        if meter is not None:
+            meter.refresh()
+
+    def _sync_child_profile(self):
+        """קישור הורה-ילד/ה מהשרת -> זיהוי שיח אלים קבוע בחשבון של ילד/ה (danger_speech)."""
+        import danger_speech
+        client, user = self.client, self.username
+        if client is None:
+            return
+
+        def done(_child):
+            profile = self.screens.get("profile")
+            if profile is not None and hasattr(profile, "refresh_danger_speech"):
+                profile.refresh_danger_speech()
+        run_bg(self, lambda: danger_speech.update_child(user, client.guardian_links()), done, lambda _e: None)
 
     def _ask_wellness(self, reason, deadline, answer):
         """חלון 'הכל בסדר?' בולט, עם ספירה לאחור. לא מוצג כשהחלון מוסתר (מצב כיבוי מדומה/שקט) - ואז

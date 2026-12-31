@@ -27,9 +27,11 @@ voice_trigger_module.py
 - תמלולים וביטויים לעולם לא נרשמים ליומן (גלוי או שקט).
 """
 
+import queue
 import threading
 
 import config
+import phrase_stream
 import speech_local
 
 try:
@@ -100,7 +102,8 @@ class VoiceTriggerListener:
     def __init__(self, secret_word="", silent_phrase="", cancel_phrase="", duress_phrase="",
                  on_triggered=None, on_silent_triggered=None, on_cancel_triggered=None,
                  on_duress_triggered=None, log_callback=None, language="he-IL", username=None,
-                 fake_call_phrase="", on_fake_call=None, danger_fn=None, on_audio=None):
+                 fake_call_phrase="", on_fake_call=None, danger_fn=None, on_audio=None, on_window=None,
+                 on_speech=None):
         self.secret_word = (secret_word or "").strip().lower()
         self.silent_phrase = (silent_phrase or "").strip().lower()
         self.cancel_phrase = (cancel_phrase or "").strip().lower()
@@ -111,7 +114,12 @@ class VoiceTriggerListener:
         # danger_fn() -> True בזמן סכנה: מצרפים את Google לדיוק (speech_local cloud_assist); ברגיל - מקומי בלבד
         self.danger_fn = danger_fn or (lambda: False)
         # on_audio(audio): זיהוי סכנה ברקע (hazard_monitor) על אותו מקטע - לא חוסם, לא פותח מיקרופון נוסף
+        # on_window(phrase_id, samples): חלון מלא של 1.5 ש' *תוך כדי* הצליל; אז on_audio מקבל גם phrase_id ו-done=מספר
+        # החלונות שכבר נמסרו (phrase_stream.py)
         self.on_audio = on_audio
+        self.on_window = on_window
+        # on_speech(texts, audio): התמלול, רק כשלא נאמרה מילת קוד (danger_speech.py). לא נרשם ליומן
+        self.on_speech = on_speech
         self.on_triggered = on_triggered or (lambda: None)
         self.on_silent_triggered = on_silent_triggered or (lambda: None)
         self.on_cancel_triggered = on_cancel_triggered or (lambda: None)
@@ -129,6 +137,7 @@ class VoiceTriggerListener:
         self._mic = None
         self._stop_listening_fn = None
         self._running = False
+        self._work = None              # תור לתהליכון התמלול: המיקרופון ממשיך להקליט בזמן שמתמללים
         self._lock = threading.Lock()
 
     def set_log_callback(self, callback):
@@ -177,8 +186,12 @@ class VoiceTriggerListener:
                 self._mic = sr.Microphone()
                 with self._mic as source:
                     self._recognizer.adjust_for_ambient_noise(source, duration=0.5)
-                self._stop_listening_fn = self._recognizer.listen_in_background(
-                    self._mic, self._on_audio_chunk, phrase_time_limit=4
+                work = self._work = queue.Queue()
+                threading.Thread(target=self._transcribe_loop, args=(work, self._recognizer),
+                                 name="LifeGuard-ASR", daemon=True).start()
+                self._stop_listening_fn = phrase_stream.listen_in_background(
+                    self._recognizer, self._mic, lambda audio, live: work.put(("done", live, audio)),
+                    lambda: self._phrase_begin(work), phrase_time_limit=4
                 )
                 _MIC_RELEASED.clear()  # המיקרופון בשימוש עד ש-stop ישחרר אותו במלואו
                 parts = []
@@ -231,12 +244,43 @@ class VoiceTriggerListener:
         except Exception:  # noqa: BLE001
             return set()
 
-    def _on_audio_chunk(self, recognizer, audio):
+    # ---------- תוך כדי דיבור (phrase_stream): נקרא מתהליכון המיקרופון, ולכן רק מעביר לתורים ----------
+    def _phrase_begin(self, work):
+        def window(phrase, x):
+            if self.on_window is not None and self._running:
+                self.on_window(phrase.id, x)
+        return phrase_stream.LivePhrase(self._mic.SAMPLE_RATE, self._mic.SAMPLE_WIDTH, on_window=window,
+                                        on_samples=lambda phrase, x: work.put(("samples", phrase.id, x)))
+
+    def _transcribe_loop(self, work, recognizer):
+        """מתמלל תוך כדי הדיבור. תהליכון אחד: סדר המשפטים נשמר."""
+        phrase, live_text = None, None
+        while True:
+            item = work.get()
+            if item is None:
+                return
+            kind, what, data = item
+            try:
+                if kind == "samples":
+                    if what != phrase:
+                        phrase, live_text = what, speech_local.LiveTranscriber(self._languages)
+                    live_text.feed(data)
+                else:
+                    self._on_audio_chunk(recognizer, data, live=what,
+                                         live_text=live_text if what is not None and what.id == phrase else None)
+                    phrase, live_text = None, None
+            except Exception:  # noqa: BLE001 - משפט אחד שנכשל לא עוצר את ההאזנה
+                phrase, live_text = None, None
+
+    def _on_audio_chunk(self, recognizer, audio, live=None, live_text=None):
         if not self._running:
             return
         if self.on_audio is not None:
             try:
-                self.on_audio(audio)
+                if live is None:
+                    self.on_audio(audio)
+                else:
+                    self.on_audio(audio, phrase=live.id, done=live.windows)
             except Exception:  # noqa: BLE001 - זיהוי סכנה ברקע לעולם לא עוצר את זיהוי מילות הקוד
                 pass
         # תמלול במכשיר (speech_local); ענן רק בהסכמה מפורשת ורק כשאין מודל מקומי. שקט/לא ברור -> []
@@ -246,15 +290,21 @@ class VoiceTriggerListener:
             assist = False
         texts = speech_local.recognize_speech(audio, self._languages, recognizer=recognizer,
                                               cloud_language=self.language, log_callback=self.log_callback,
-                                              cloud_assist=assist)
+                                              cloud_assist=assist,
+                                              local_texts=live_text.texts(audio) if live_text is not None else None)
         personal = self._personal_hits(audio)
-        if texts or personal:
-            self._handle_transcripts(texts, personal)
+        said_code = self._handle_transcripts(texts, personal) if texts or personal else False
+        if self.on_speech is not None and texts and not said_code:
+            try:
+                self.on_speech(texts, audio)
+            except Exception:  # noqa: BLE001 - זיהוי שיח אלים לעולם לא עוצר את זיהוי מילות הקוד
+                pass
 
     def _handle_transcripts(self, texts, personal_hits=()):
         """
         texts - תמלול אחד לכל מודל שפה שרץ על אותו קטע; personal_hits - מזהי ביטויים מהמודל האישי
         (loud/silent/cancel; לביטוי כפייה אין מודל אישי). התמלול והביטויים לעולם לא נרשמים ליומן.
+        מחזיר האם נאמר אחד הביטויים.
         """
         personal_hits = set(personal_hits or ())
 
@@ -271,21 +321,21 @@ class VoiceTriggerListener:
                 self.on_duress_triggered()
             except Exception:
                 pass
-            return
+            return True
 
         if spoken(self.cancel_phrase, "cancel"):
             try:
                 self.on_cancel_triggered()
             except Exception:
                 pass
-            return
+            return True
 
         if spoken(self.silent_phrase, "silent"):
             try:
                 self.on_silent_triggered()
             except Exception:
                 pass
-            return
+            return True
 
         if spoken(self.secret_word, "loud"):
             # בלי התמלול/הביטוי עצמו: היומן נשמר לדיסק ומוצג על המסך
@@ -294,7 +344,7 @@ class VoiceTriggerListener:
                 self.on_triggered()
             except Exception as e:
                 self.log_callback(f"❌ שגיאה בהפעלת הטריגר מהזיהוי הקולי: {e}")
-            return
+            return True
 
         # שיחה מזויפת - אחרונה: ביטוי חירום באותו תמלול תמיד גובר. בלי רישום ליומן.
         if spoken(self.fake_call_phrase):
@@ -302,6 +352,8 @@ class VoiceTriggerListener:
                 self.on_fake_call()
             except Exception:
                 pass
+            return True
+        return False
 
     def stop(self, suppress_log=False):
         """
@@ -314,6 +366,9 @@ class VoiceTriggerListener:
                 return
             self._running = False
             stopper, self._stop_listening_fn = self._stop_listening_fn, None
+            if self._work is not None:
+                self._work.put(None)
+                self._work = None
             if not suppress_log:
                 self.log_callback("🎙️ האזנה קולית הופסקה")
         if stopper is None:

@@ -514,7 +514,25 @@ class PrivacyMixin:
         return {"ok": True}
 
     def my_guardian_links(self, user):
-        return {"links": [self._guardian_view(g, user) for g in self._guardian_rows(user)]}
+        return {"links": [self._guardian_view(g, user) for g in self._guardian_rows(user)],
+                "child_lock_until": self._child_lock_until(user)}
+
+    def _child_lock_until(self, user):
+        """Until when this is a child's account, so its protections can't be switched off (danger_speech on the
+        desktop); 0 = it isn't. Decided per guardian by the latest link both sides approved: active, or cancelled by the
+        child alone (a child can't unlock themselves; the guardian can). Without an age only an active link counts."""
+        now, until, seen = time.time(), 0.0, set()
+        for g in self._q("""SELECT * FROM guardian_links WHERE child=? AND guardian_approved_at IS NOT NULL
+                            AND child_approved_at IS NOT NULL ORDER BY created_at DESC, rowid DESC""", (user,)):
+            if g["guardian"] in seen:
+                continue
+            seen.add(g["guardian"])
+            active = g["status"] == "active"
+            if g["child_age"] is None:
+                until = max(until, now + 365 * 86400 if active else 0.0)
+            elif active or g["revoked_by"] == user:
+                until = max(until, g["created_at"] + (18 - g["child_age"]) * 365.25 * 86400)
+        return until if until > now else 0
 
     def admin_guardian_verify(self, username, verified=True):
         self._x("UPDATE users SET guardian_verified=? WHERE username=?", (int(bool(verified)), username))

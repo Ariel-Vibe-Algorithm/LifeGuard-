@@ -130,7 +130,12 @@ class LifeGuardEngine:
         self.hazard_monitor = hazard_monitor.HazardMonitor(
             self.username, can_show=self._hazard_can_show,
             on_alert=lambda kind, alert: self.on_hazard_alert(kind, alert), area_fn=self._hazard_area,
-            walking_fn=self.is_safety_timer_active)
+            walking_fn=self.is_safety_timer_active, on_sounds=lambda: self.on_danger_changed())
+        self.on_danger_changed = lambda: None                # main.py: רענון מיידי של מד הסכנה
+        # שיח אלים (איומים / קללות בצעקות): אותו מאזין ואותו תמלול, והתוצאה היא חלון ששואל
+        import danger_speech
+        self.danger_speech = danger_speech.Monitor(self.username, self.hazard_monitor.report_speech,
+                                                   shouted=self.hazard_monitor.shouted)
         self._hz_area = {"checked": 0.0, "located": 0.0, "area": None}
         self._meter_loc = {"checked": 0.0, "loc": None}
         self._meter_rating = None
@@ -1063,6 +1068,8 @@ class LifeGuardEngine:
             on_fake_call=self._handle_fake_call_phrase,
             danger_fn=self._cloud_speech_now,
             on_audio=self.hazard_monitor.feed,
+            on_window=self.hazard_monitor.feed_window,
+            on_speech=self.danger_speech.feed,
         )
         self.hazard_monitor.start()
         self._voice_listener.start()

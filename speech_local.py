@@ -236,6 +236,70 @@ def transcribe(samples, sample_rate, lang):
     return (text or "").strip()
 
 
+class LiveTranscriber:
+    """
+    תמלול תוך כדי דיבור: אותם מודלים ואותו ריפוד כמו transcribe(), אבל הפענוח מתקדם עם הדיבור, ובסוף המשפט נשאר לפענח
+    רק את הסוף. הטקסט זהה ל-transcribe() על המקטע השלם (המודלים עצמם streaming).
+    texts() -> כמו recognize_speech, או None אם משהו נכשל (ואז מתמללים את המקטע השלם כרגיל).
+    """
+
+    def __init__(self, languages):
+        self.fed = 0
+        self._streams = []
+        self._ok = True
+        try:
+            for lang in [code for code in languages if is_available(code)]:
+                rec, lock = _load(lang)
+                stream = rec.create_stream()
+                stream.accept_waveform(SAMPLE_RATE, np.zeros(int(0.5 * SAMPLE_RATE), dtype=np.float32))
+                self._streams.append((rec, lock, stream))
+        except Exception:  # noqa: BLE001 - מודל שלא נטען: המקטע השלם יתומלל בדרך הרגילה
+            self._ok = False
+
+    def feed(self, samples):
+        if not self._ok or not len(samples):
+            return
+        self.fed += len(samples)
+        try:
+            for rec, lock, stream in self._streams:
+                with lock:
+                    stream.accept_waveform(SAMPLE_RATE, samples)
+                    while rec.is_ready(stream):
+                        rec.decode_stream(stream)
+        except Exception:  # noqa: BLE001
+            self._ok = False
+
+    def texts(self, audio_data):
+        """audio_data: המקטע השלם. מה שכבר הוזן לא מוזן שוב."""
+        if not self._ok or not self._streams:
+            return None
+        try:
+            samples, _ = audio_data_to_float(audio_data)
+            if self.fed > len(samples):
+                return None
+            rest = np.concatenate([samples[self.fed:], np.zeros(int(1.5 * SAMPLE_RATE), dtype=np.float32)])
+            out = [None] * len(self._streams)
+
+            def finish(i):
+                rec, lock, stream = self._streams[i]
+                with lock:
+                    stream.accept_waveform(SAMPLE_RATE, rest)
+                    stream.input_finished()
+                    while rec.is_ready(stream):
+                        rec.decode_stream(stream)
+                    result = rec.get_result(stream)
+                out[i] = ((result if isinstance(result, str) else getattr(result, "text", "")) or "").strip()
+            workers = [threading.Thread(target=finish, args=(i,), daemon=True) for i in range(1, len(out))]
+            for w in workers:
+                w.start()
+            finish(0)
+            for w in workers:
+                w.join()
+            return None if None in out else [t for t in out if t]
+        except Exception:  # noqa: BLE001
+            return None
+
+
 def audio_data_to_float(audio_data):
     """speech_recognition.AudioData -> (float32 16kHz מונו, 16000). מקבל גם bytes של PCM16 ב-16kHz,
     או מערך numpy של float32 שכבר ב-16kHz."""
@@ -368,8 +432,9 @@ def _reset_warnings():
 
 
 def recognize_speech(audio_data, languages, recognizer=None, cloud_language=None, log_callback=None,
-                     cloud_assist=False):
+                     cloud_assist=False, local_texts=None):
     """
+    local_texts: תמלול מקומי שכבר נעשה תוך כדי הדיבור (LiveTranscriber.texts); None = לתמלל עכשיו.
     מחזיר רשימת תמלולים (אחד לכל מודל מקומי שרץ). [] = לא זוהה / לא זמין.
     Google נקרא אם CLOUD_SPEECH_FALLBACK=True וגם אין מודל מקומי - או (cloud_assist=True) בזמן סכנה,
     במקביל למקומי, כתמלול נוסף: לא מחליף את המקומי, וכישלון/איטיות של הענן מעכבים לכל היותר
@@ -378,8 +443,13 @@ def recognize_speech(audio_data, languages, recognizer=None, cloud_language=None
     cloud = None
     if cloud_assist and recognizer is not None and hasattr(recognizer, "recognize_google"):
         cloud = _google_async(recognizer, audio_data, cloud_language or config.VOICE_TRIGGER_LANGUAGE)
-    out = _recognize_local_or_fallback(audio_data, languages, recognizer, cloud_language, log_callback,
-                                       skip_cloud_fallback=cloud is not None)
+    if local_texts is not None:
+        out = list(local_texts)
+        if any(not is_available(lang) for lang in languages):
+            warn_unavailable(log_callback, languages)
+    else:
+        out = _recognize_local_or_fallback(audio_data, languages, recognizer, cloud_language, log_callback,
+                                           skip_cloud_fallback=cloud is not None)
     if cloud is not None:
         cloud[0].join(CLOUD_ASSIST_TIMEOUT_S)
         text = cloud[1].get("text")
@@ -510,7 +580,11 @@ def phrase_in_transcript(transcript, phrase, allow_prefixes=False):
     מילים ע"י ה-ASR (רק כשהאותיות זהות). allow_prefixes - לתחיליות עבריות במילה הראשונה (למילות מצוקה,
     לא לביטויים סודיים).
     """
-    heard, want = normalize_tokens(transcript), normalize_tokens(phrase)
+    return tokens_contain(normalize_tokens(transcript), normalize_tokens(phrase), allow_prefixes)
+
+
+def tokens_contain(heard, want, allow_prefixes=False):
+    """phrase_in_transcript על מילים שכבר עברו normalize_tokens (למילון ארוך: danger_speech)."""
     if not want or not heard:
         return False
     n = len(want)

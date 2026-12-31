@@ -1166,6 +1166,12 @@ class ProfileScreen(tk.Frame):
             ("⚙️", "הגדרות: סיסמה ומילות קוד קוליות", app._open_settings),
         )])
 
+        T.section_label(right, "זיהוי שיח אלים")
+        c, b = T.card(right)
+        c.pack(fill="x", pady=(0, 14))
+        self.speech_box = b
+        self.refresh_danger_speech()
+
         # --- פרטיות: מתגים ---
         T.section_label(right, "פרטיות")
         c, b = T.card(right)
@@ -1255,6 +1261,42 @@ class ProfileScreen(tk.Frame):
 
     def on_show(self):
         self.update_server()
+        self.refresh_danger_speech()
+
+    def refresh_danger_speech(self):
+        """מבוגר/ת: מתג. חשבון ילד/ה: תמיד פעיל, בלי מתג."""
+        import danger_speech
+        import speech_local
+        user = self.app.username
+        state = (danger_speech.is_child(user), danger_speech.enabled(user), tuple(danger_speech.heard_languages()))
+        if state == getattr(self, "_speech_state", None):
+            return
+        self._speech_state = state
+        child, on, langs = state
+        for w in self.speech_box.winfo_children():
+            w.destroy()
+        about = ("מתריע על איומים, על תחינות כמו \"אל תיגע בי\", ועל קללות בצעקות שחוזרות על עצמן. קללה אחת לא מתריעה. "
+                 "הבדיקה הזאת נעשית במחשב הזה ולא שומרת או שולחת שום הקלטה או טקסט. רק את/ה מחליט/ה אם לבקש עזרה.")
+        if child:
+            T.label(self.speech_box, "🛡️ פעיל תמיד", 12, T.GREEN, bold=True, anchor="e").pack(fill="x")
+            rows = ["זה חשבון של ילד/ה עם הורה מקושר, ולכן אי אפשר לכבות את זה כאן.", about]
+        else:
+            self.speech_var = tk.BooleanVar(master=self, value=on)
+            T.toggle_row(self.speech_box, "להתריע על שיח אלים", self.speech_var, self._set_danger_speech, size=11)
+            rows = [about]
+        names = [speech_local.LANGUAGE_NAMES_HE.get(code, code) for code in langs]
+        rows.append("עובד כשפקודת הקול במסך הבית פעילה. "
+                    + (f"שפות שנשמעות במחשב הזה: {', '.join(names)}." if names else
+                       "כרגע אין במחשב הזה מודל תמלול, ולכן הוא לא שומע שום שפה."))
+        for text in rows:
+            lab = T.label(self.speech_box, text, 10, T.TEXT_MUTED, anchor="e", wraplength=440)
+            lab.pack(fill="x", pady=(4, 0))
+            T.autowrap(lab)
+
+    def _set_danger_speech(self):
+        import danger_speech
+        on = danger_speech.set_enabled(self.app.username, self.speech_var.get())
+        self._speech_state = (self._speech_state[0], on, self._speech_state[2])
 
     def _set_theme(self, value):
         import appearance

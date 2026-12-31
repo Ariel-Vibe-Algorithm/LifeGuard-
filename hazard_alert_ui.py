@@ -36,7 +36,7 @@ class HazardAlertWindow(tk.Toplevel):
         self.protocol("WM_DELETE_WINDOW", self.dismiss)
         self._build()
         self.refresh(alert)
-        if self.prefs.get("sound", True):
+        if self.prefs.get("sound", True) and alert["category"] not in HA.DISCREET:
             try:
                 import winsound
                 winsound.MessageBeep(winsound.MB_ICONEXCLAMATION)
@@ -54,21 +54,25 @@ class HazardAlertWindow(tk.Toplevel):
         head = T.RoundedCard(body, bg=T.NAVY, padding=14)
         head.pack(fill="x", pady=(0, 10))
         box = head.body
-        self._lbl(box, "⚠️ " + self.s["title"], 13, T.ON_NAVY, T.NAVY, bold=True).pack(fill="x")
+        discreet = self.alert["category"] in HA.DISCREET
+        self._lbl(box, "LifeGuard" if discreet else "⚠️ " + self.s["title"], 13, T.ON_NAVY, T.NAVY,
+                  bold=True).pack(fill="x")
         self.kind = self._lbl(box, "", 20, T.ON_NAVY, T.NAVY, bold=True)
         self.kind.pack(fill="x", pady=(4, 0))
         self.updated = self._lbl(box, "", 11, T.ON_NAVY_MUTED, T.NAVY)
         self.updated.pack(fill="x")
 
         chips = tk.Frame(body, bg=T.BG)
-        chips.pack(fill="x")
+        if not discreet:
+            chips.pack(fill="x")
         self.sev_chip = T.Chip(chips, "", T.SOS_FILL, "#FFFFFF", size=11)
         self.sev_chip.pack(side=self.side, padx=(0, 6) if not self.rtl else (6, 0))
         self.conf_chip = T.Chip(chips, "", T.CARD_BG_ALT, T.TEXT, size=11, bold=False)
         self.conf_chip.pack(side=self.side)
         self.explain = self._lbl(body, "", 12, T.TEXT, T.BG)
         self.explain.pack(fill="x", pady=(10, 2))
-        self._lbl(body, self.s["not_verified"], 10, T.TEXT_MUTED, T.BG).pack(fill="x")
+        if not discreet:
+            self._lbl(body, self.s["not_verified"], 10, T.TEXT_MUTED, T.BG).pack(fill="x")
         self.loc = self._lbl(body, "", 10, T.TEXT_SECONDARY, T.BG)
         self.loc.pack(fill="x", pady=(2, 8))
         self._lbl(body, self.s["question"], 13, T.TEXT, T.BG, bold=True).pack(fill="x", pady=(4, 6))
@@ -122,7 +126,11 @@ class HazardAlertWindow(tk.Toplevel):
         else:
             self.kind.configure(text=HA.LABELS_EN.get(alert["category"], alert["category"]))
             self.explain.configure(text=HA.EXPLAIN_EN.get(alert["category"], ""))
-        self.updated.configure(text=f"{self.s['updated']} (×{alert['count']})" if updated or alert["count"] > 1 else
+        if alert["category"] in HA.DISCREET:
+            self.kind.configure(text=self.s["discreet_title"])
+            self.explain.configure(text=self.s["discreet"])
+            updated = False
+        self.updated.configure(text=f"{self.s['updated']} (×{alert['count']})" if updated or (alert["count"] > 1 and alert["category"] not in HA.DISCREET) else
                                time.strftime("%H:%M:%S", time.localtime(alert["first_ts"])))
         self.loc.configure(text=self._location_text())
 

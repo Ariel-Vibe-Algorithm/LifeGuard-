@@ -341,6 +341,11 @@ class PrivacyWindow(tk.Toplevel):
         if not self.winfo_exists() or self.current != "guardian":
             return
         c = self.app.client
+        try:
+            import danger_speech
+            danger_speech.update_child(self.app.username, res)       # חשבון ילד/ה: זיהוי שיח אלים תמיד פעיל
+        except Exception:  # noqa: BLE001 - המסך הזה עובד גם בלי זה
+            pass
         for g in res.get("links", []):
             card, b = T.card(self.g_list)
             card.pack(fill="x", pady=3)
