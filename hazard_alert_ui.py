@@ -5,6 +5,7 @@ hazard_alert_ui.py - חלון "LifeGuard זיהה סכנה אפשרית" (Window
 - סוג, חומרה, ביטחון בזיהוי, הסבר קצר ומיקום (אם ידוע). "זיהוי צליל בלבד - לא אישור לסכנה".
 - פעולות: SOS (אחרי אישור), מקום בטוח, התראה לאנשי הקשר (אחרי אישור; רק כשמחובר לשרת), חיוג לחירום (אחרי
   אישור; tel: - אם אין אפליקציית חיוג במחשב אומרים זאת), התראת שווא (עם סיבה אופציונלית), סגירה.
+- ספירה של דקה: אין שום תגובה -> SOS (hazard_no_answer.py). כל תגובה עוצרת אותה.
 - שום פעולה לא "מצליחה" בלי תוצאה אמיתית: אנשי קשר - מוצג למי השרת שלח, ואחר כך מי אישר קבלה באפליקציה.
 - עברית RTL / אנגלית LTR לפי ההעדפה (hazard_alerts.DEFAULTS["language"]).
 """
@@ -30,12 +31,14 @@ class HazardAlertWindow(tk.Toplevel):
         self.confirm = confirm or (lambda title, text: messagebox.askyesno(title, text, parent=self))
         self.dialer = dialer or (lambda number: os.startfile(f"tel:{number}"))   # noqa: S606 - פעולה יזומה
         self.closed = False
+        self._beeped = None
         self.title("LifeGuard")
         self.configure(bg=T.BG)
         self.attributes("-topmost", True)
         self.protocol("WM_DELETE_WINDOW", self.dismiss)
         self._build()
         self.refresh(alert)
+        self._tick()
         if self.prefs.get("sound", True) and alert["category"] not in HA.DISCREET:
             try:
                 import winsound
@@ -75,6 +78,8 @@ class HazardAlertWindow(tk.Toplevel):
             self._lbl(body, self.s["not_verified"], 10, T.TEXT_MUTED, T.BG).pack(fill="x")
         self.loc = self._lbl(body, "", 10, T.TEXT_SECONDARY, T.BG)
         self.loc.pack(fill="x", pady=(2, 8))
+        self.wait_label = self._lbl(body, "", 13, T.TEXT if discreet else T.RED, T.BG, bold=True)
+        self.wait_label.pack(fill="x", pady=(0, 4))
         self._lbl(body, self.s["question"], 13, T.TEXT, T.BG, bold=True).pack(fill="x", pady=(4, 6))
 
         grid = tk.Frame(body, bg=T.BG)
@@ -133,6 +138,31 @@ class HazardAlertWindow(tk.Toplevel):
         self.updated.configure(text=f"{self.s['updated']} (×{alert['count']})" if updated or (alert["count"] > 1 and alert["category"] not in HA.DISCREET) else
                                time.strftime("%H:%M:%S", time.localtime(alert["first_ts"])))
         self.loc.configure(text=self._location_text())
+        self.app.engine.hazard_wait.arm(alert, self.prefs)       # גם כשהחומרה או הסוג עלו באמצע
+
+    def _tick(self):
+        """הספירה לאחור ל-SOS. נעלמת כשהגיבו; החלון נסגר כשה-SOS הופעל."""
+        if self.closed or not self.winfo_exists():
+            return
+        if self.alert.get("response") == "no_answer":
+            self._close()
+            return
+        deadline = self.app.engine.hazard_wait.deadline(self.alert)
+        discreet = self.alert["category"] in HA.DISCREET
+        text = ""
+        if deadline is not None:
+            left = max(0, int(round(deadline - time.time())))
+            text = self.s["auto_sos_discreet" if discreet else "auto_sos"].format(t=f"{left // 60}:{left % 60:02d}")
+            if left <= 20 and left % 5 == 0 and left != self._beeped and not discreet and self.prefs.get("sound", True):
+                self._beeped = left
+                try:
+                    import winsound
+                    winsound.MessageBeep(winsound.MB_ICONEXCLAMATION)
+                except Exception:  # noqa: BLE001
+                    pass
+        if self.wait_label.cget("text") != text:
+            self.wait_label.configure(text=text)
+        self.after(250, self._tick)
 
     def _location_text(self):
         try:
@@ -155,6 +185,8 @@ class HazardAlertWindow(tk.Toplevel):
 
     def activate_sos(self):
         if not self.confirm("SOS", self.s["confirm_sos"]):
+            return
+        if self.closed or not self.winfo_exists():        # הדקה נגמרה בזמן שאלת האישור: ה-SOS כבר הופעל
             return
         self.app.engine.hazard_activate_sos(self.alert)
         self._close()
@@ -216,6 +248,7 @@ class HazardAlertWindow(tk.Toplevel):
         self.app.engine.hazard_respond(self.alert, "call")
 
     def show_reasons(self):
+        self.app.engine.hazard_wait.answered(self.alert)         # מי שלחץ/ה "התראת שווא" נמצא/ת כאן
         for w in self.reasons.winfo_children():
             w.destroy()
         self._lbl(self.reasons, self.s["why"], 11, T.TEXT, T.BG).pack(fill="x")

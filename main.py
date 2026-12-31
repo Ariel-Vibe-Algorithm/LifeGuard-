@@ -214,6 +214,11 @@ class LifeGuardApp:
         win, self._wellness_window = getattr(self, "_wellness_window", None), None
         if win is not None and win.winfo_exists():
             win.destroy()
+        self.engine.hazard_wait.cancel_all()          # גם חלון סכנה פתוח: יורד מהמסך, בלי SOS
+        for hw in self._hazard_windows.values():
+            if hw.winfo_exists():
+                hw.destroy()
+        self._hazard_windows = {}
         self._close_all_secondary_windows()
         self.root.withdraw()
 
@@ -724,11 +729,14 @@ class LifeGuardApp:
         self._hazard_windows = {k: w for k, w in self._hazard_windows.items() if w.winfo_exists()}
         self._hazard_windows[alert["id"]] = win
         import hazard_alerts
+        waiting = self.engine.hazard_wait.deadline(alert) is not None
         if alert["category"] in hazard_alerts.DISCREET:      # מי שמאיים אולי רואה את המסך: בלי לומר מה נשמע
-            self._os_notify("LifeGuard", "הכול בסדר? אפשר לבקש עזרה מהאפליקציה.", urgent=False, tag="hazard")
+            self._os_notify("LifeGuard", "הכול בסדר? " + ("כדאי לענות באפליקציה תוך דקה." if waiting else
+                            "אפשר לבקש עזרה מהאפליקציה."), urgent=False, tag="hazard")
             return
         self._os_notify("⚠️ LifeGuard - סכנה אפשרית", f"{alert.get('label_he') or alert['category']}. "
-                        "פתח/י את האפליקציה לבחירת פעולה.", urgent=False, tag="hazard")
+                        + ("בלי תשובה תוך דקה יופעל SOS." if waiting else "פתח/י את האפליקציה לבחירת פעולה."),
+                        urgent=waiting, tag="hazard")
 
     def _refresh_danger_meter(self):
         """צליל סכנה חדש: מד הסכנה במסך הבית מתעדכן מיד ולא מחכה לסיבוב הבא."""
@@ -1458,6 +1466,9 @@ class SosWindow(tk.Toplevel):
         self.sub_label = tk.Label(center, text="", font=T.F(13), fg=T.TEXT_SECONDARY, bg=T.CARD_BG,
                                   wraplength=720, justify="center")
         self.sub_label.pack(pady=(0, 10))
+        # הפעלה אוטומטית אחרי התראה שלא נענתה: רק אנשי הקשר קיבלו; מתנדבים אחרי אישור
+        self.confirm_btn = T.big_button(center, "✋ זה אמיתי: להזעיק גם מתנדבים", self._confirm_real, bg=T.SOS_FILL,
+                                        size=13)
 
         # ספירה חיה גדולה (מצב countdown בלבד) + פס זמן שנותר (בלי אנימציה - מתעדכן עם הספירה עצמה)
         self.countdown_label = tk.Label(center, text="", font=T.F(64, "bold"), fg=T.RED, bg=T.CARD_BG)
@@ -1504,6 +1515,7 @@ class SosWindow(tk.Toplevel):
         self.countdown_label.pack_forget()
         self.countdown_bar.pack_forget()
         self.location_label.pack_forget()
+        self.confirm_btn.pack_forget()
         self.delivery_label.pack_forget()
         self.password_frame.pack_forget()
         self.left_tabs.pack_forget()
@@ -1519,6 +1531,12 @@ class SosWindow(tk.Toplevel):
         else:
             self.title_label.configure(text="🚨 SOS פעיל")  # בעבר: "עזרה נשלחת" - גם כשלא נשלח כלום
             self.sub_label.configure(text="סירנה, מיקום, אודיו ותמונות מתועדים. מצב השליחה בפועל מוצג למטה.")
+            event = self.engine.current_event or {}
+            if event.get("trigger_source") == "hazard_no_answer":
+                self.sub_label.configure(text="זוהתה סכנה ולא הייתה תשובה במשך דקה, ולכן הופעל SOS לאנשי הקשר. "
+                                              "הכול בסדר? הזן/י סיסמה לביטול.")
+                if not event.get("confirmed"):
+                    self.confirm_btn.pack(pady=(0, 8))
             self.send_now_btn.pack_forget()
             self.delivery_label.pack(pady=(4, 10))
             self.location_label.pack(pady=(0, 12))
@@ -1546,6 +1564,11 @@ class SosWindow(tk.Toplevel):
             self._countdown_total = max(1.0, left)
         self.countdown_bar.set(left / self._countdown_total, smooth=False)
         self._countdown_after = self.after(200, self._tick_countdown)
+
+    def _confirm_real(self):
+        if self.engine.confirm_active_sos():
+            self.engine.current_event["confirmed"] = True
+            self.confirm_btn.pack_forget()
 
     def _send_now(self):
         self.engine.skip_countdown()

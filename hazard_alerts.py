@@ -3,7 +3,8 @@
 hazard_alerts.py - התראות אינטראקטיביות על סכנה שה-AI זיהה: העדפות, ניהול חכם (בלי הצפה) ותיעוד תגובות.
 
 עקרונות בטיחות:
-- זיהוי AI לעולם לא מפעיל SOS ולא פונה לשירותי חירום בעצמו - רק מציע. כל פעולה משמעותית דורשת אישור מפורש.
+- זיהוי AI לא מפעיל SOS מיד, אלא שואל. אם החלון הוצג ולא הייתה שום תגובה במשך דקה, מופעל SOS לאנשי הקשר
+  (hazard_no_answer.py, העדפה auto_sos, פעיל כברירת מחדל). לשירותי החירום אין פנייה אוטומטית.
 - כיבוי החלונות הקופצים לא מכבה את הזיהוי: הוא ממשיך לרוץ ונרשם (בלי חלון). התראות קריטיות של האפליקציה
   (ספירה לאחור של SOS, "הכל בסדר?" אחרי נפילה, קריאות מאנשי הקשר) לא תלויות בהגדרה הזו.
 - במעקב שקט / SOS פעיל / מצב כיבוי מדומה - שום חלון לא קופץ (נרשם בלבד).
@@ -36,7 +37,7 @@ FAMILY = {"gunshot": "blast", "explosion": "blast", "fireworks": "blast", "screa
           "alarm": "signal", "siren": "signal", "violent_speech": "speech"}
 FALSE_REASONS = {"music_tv": "מוזיקה / טלוויזיה", "fireworks": "זיקוקים", "horn": "צופר רכב",
                  "construction": "עבודות / בנייה", "other": "אחר"}
-RESPONSES = ("sos", "safe_place", "contacts", "call", "false_alarm", "dismiss")
+RESPONSES = ("sos", "safe_place", "contacts", "call", "false_alarm", "dismiss", "no_answer")
 # danger_sound_listen: חלון "צליל סכנה" מהמודל הקולי בהאזנה הרציפה. כבוי כברירת מחדל: שיעור השווא בחלונות של 1.5 ש'
 # בשטח עוד לא נמדד (docs/index.html). בהערכת סיכון אחרי טריגר המודל רץ תמיד.
 # danger_sound_walk_only: כשהחלון הזה מופעל - רק בזמן "ליווי הביתה" (טיימר הבטיחות). ברירת מחדל: כן. ברחוב ובתחבורה
@@ -48,7 +49,7 @@ RESPONSES = ("sos", "safe_place", "contacts", "call", "false_alarm", "dismiss")
 # בהערכת סיכון אחרי טריגר זיהוי הירי פעיל תמיד.
 DEFAULTS = {"popups": True, "sound": True, "vibration": False, "min_severity": "medium", "language": "he",
             "danger_sound_listen": False, "danger_sound_walk_only": True, "danger_sound_memory": True,
-            "gunshot_listen": False}
+            "gunshot_listen": False, "auto_sos": True}
 _KEY = "hazard_alert_prefs"
 
 # מחרוזות ממשק - עברית (RTL) ואנגלית (LTR)
@@ -63,6 +64,7 @@ STRINGS = {
            "confirm_call": "לפתוח חיוג ל-{n}?", "why": "למה זו התראת שווא? (לא חובה)",
            "not_verified": "זיהוי של צליל בלבד - לא אישור לסכנה", "dir": "rtl",
            "discreet_title": "הכול בסדר?", "discreet": "אם משהו לא בסדר, אפשר לבקש עזרה מכאן. אם הכול טוב, אפשר לסגור.",
+           "auto_sos": "בלי תשובה יופעל SOS בעוד {t}", "auto_sos_discreet": "בלי תשובה נבקש עזרה בשבילך בעוד {t}",
            "not_connected": "לא מחובר לשרת", "sending": "שולח...", "approx": "משוער", "min_ago": "לפני {m} דק'",
            "no_contacts": "אין אנשי קשר מאושרים במעגל הביטחון - ההודעה לא נשלחה לאף אחד",
            "sent": "השרת שלח ל-{n} אנשי קשר. ממתין לאישור קבלה באפליקציות...",
@@ -82,6 +84,7 @@ STRINGS = {
            "not_verified": "Sound-only detection - not a confirmation of danger", "dir": "ltr",
            "discreet_title": "Everything OK?",
            "discreet": "If something is wrong, you can ask for help from here. If all is well, just close this.",
+           "auto_sos": "No answer: SOS starts in {t}", "auto_sos_discreet": "No answer: we will ask for help in {t}",
            "not_connected": "not connected to server", "sending": "Sending...", "approx": "approximate",
            "min_ago": "{m} min ago", "no_contacts": "No approved contacts in your safety circle - nothing was sent",
            "sent": "The server sent it to {n} contacts. Waiting for their apps to confirm receipt...",
@@ -133,6 +136,7 @@ def save_prefs(username, prefs):
     clean["danger_sound_walk_only"] = bool(clean["danger_sound_walk_only"])
     clean["danger_sound_memory"] = bool(clean["danger_sound_memory"])
     clean["gunshot_listen"] = bool(clean["gunshot_listen"])
+    clean["auto_sos"] = bool(clean["auto_sos"])
     clean["vibration"] = False                       # אין רטט ב-Windows - לא שומרים ערך שלא מתבצע
     incident_store.set_setting(username, _KEY, storage.protect_text(json.dumps(clean)))
     return clean

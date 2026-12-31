@@ -205,7 +205,7 @@ class SettingsWindow(tk.Toplevel):
         listener = getattr(self.engine, "_voice_listener", None) if self.engine is not None else None
         b = T.form_card(f, "🔔 התראות סכנה מ-AI",
                         "כשה-AI מזהה צליל שעשוי להעיד על סכנה (ירי, פיצוץ, שבירה, צרחה...) מופיע חלון עם אפשרויות: "
-                        "SOS, מקום בטוח, התראה לאנשי הקשר, חיוג לחירום, התראת שווא. ה-AI לעולם לא מפעיל SOS לבד. "
+                        "SOS, מקום בטוח, התראה לאנשי הקשר, חיוג לחירום, התראת שווא. "
                         + ("הזיהוי ברקע פעיל (מקומי, בלי שמירת אודיו)." if listener is not None else
                            "כרגע הזיהוי ברקע לא פעיל: הוא עובד רק כשההאזנה הקולית למילות הקוד פועלת."))
 
@@ -215,6 +215,10 @@ class SettingsWindow(tk.Toplevel):
         self.hz_sound = tk.BooleanVar(value=prefs["sound"])
         T.check(b, "חלונות קופצים על סכנה שזוהתה", self.hz_popups)
         T.check(b, "צליל התראה", self.hz_sound)
+        self.hz_auto_sos = tk.BooleanVar(value=prefs.get("auto_sos", True))
+        T.check(b, "SOS אוטומטי: אם לא עניתי להתראה במשך דקה", self.hz_auto_sos)
+        note(b, "על ירי, פיצוץ, צרחה, קול מצוקה ושיח אלים. נשלח לאנשי הקשר; מתנדבים רק אחרי שתאשר/י שזה אמיתי. "
+                "תינוק בוכה, זיקוקים או סרט עלולים להפעיל את זה כשאין אף אחד ליד המחשב.")
         self.hz_gunshot_listen = tk.BooleanVar(value=prefs.get("gunshot_listen", False))
         T.check(b, "ניסיוני: חלון על ירי גם בהאזנה ברקע (זיקוקים ותופים מזוהים לפעמים כירי)", self.hz_gunshot_listen)
         self.hz_danger_listen = tk.BooleanVar(value=prefs.get("danger_sound_listen", False))
@@ -259,7 +263,8 @@ class SettingsWindow(tk.Toplevel):
                                           "danger_sound_listen": bool(self.hz_danger_listen.get()),
                                           "danger_sound_walk_only": bool(self.hz_danger_walk.get()),
                                           "danger_sound_memory": bool(self.hz_danger_memory.get()),
-                                          "gunshot_listen": bool(self.hz_gunshot_listen.get())})
+                                          "gunshot_listen": bool(self.hz_gunshot_listen.get()),
+                                          "auto_sos": bool(self.hz_auto_sos.get())})
             import area_risk
             area_risk.set_enabled(self.username, bool(self.hz_area.get()))
             self.hz_status.configure(text="✅ נשמר", fg=T.GREEN)

@@ -92,6 +92,10 @@ class AlertGateway:
         if payload:
             self._queue_op(event_id, {"risk": payload})
 
+    def confirm(self, event_id):
+        """המשתמש/ת אישר/ה הפעלה אוטומטית -> השרת מצרף מתנדבים."""
+        self._queue_op(event_id, {"_confirm": True})
+
     def set_loud(self, event_id):
         self._queue_op(event_id, {"mode": "loud"})
 
@@ -173,6 +177,8 @@ class AlertGateway:
             op = st["ops"][0]
             if "_message" in op:
                 c.send_message(sid, text=op["_message"])
+            elif "_confirm" in op:
+                c.confirm_incident(sid)
             else:
                 c.update_incident(sid, **op)
             st["ops"].pop(0)
