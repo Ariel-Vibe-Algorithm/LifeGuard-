@@ -5,10 +5,14 @@ hazard_monitor.py - זיהוי סכנה ברקע מתוך מקטעי הקול ש
 - לא פותח את המיקרופון בפעם השנייה: מקבל את אותם מקטעים (VAD - רק כשיש קול), ומריץ עליהם את audio_intel
   בתהליכון נפרד. תור באורך 1: אם הניתוח עסוק - המקטע מדולג (אסור לעכב את זיהוי מילות הקוד).
 - זמין רק כשהמאזין הקולי פעיל. כשהוא כבוי - אין זיהוי ברקע (status() אומר זאת במפורש).
+- מהר: כל חלון של 1.5 ש' מנותח ברגע שהוקלט, בלי לחכות לסוף הצעקה (phrase_stream.py, feed_window). אותם חלונות,
+  אותם מודלים ואותם ספים כמו בניתוח של המקטע השלם, ולכן אותן החלטות - רק מוקדם יותר. מקטע אחד = צליל אחד במד
+  הסכנה ובמונה של ההתראה, גם אם נשמע בכמה חלונות.
 - רגישות לפי אזור (area_risk): באזור מסוכן יותר הסף לצלילים נמוך יותר. בלי צליל אין התראה, ובלי נתוני אזור - סף רגיל.
 - אין שמירת אודיו. רק מטא-דאטה של הזיהוי עוברת ל-hazard_alerts.
 - תוצאה -> AlertManager -> on_alert(kind, alert) לממשק, או רישום בלבד (חלונות כבויים / מצב לא מתאים).
 """
+import collections
 import queue
 import threading
 import time
@@ -19,6 +23,7 @@ import hazard_alerts as HA
 MIN_SECONDS = 0.5
 MAX_SECONDS = 6.0
 WINDOW_S = 1.5
+QUEUE_WINDOWS = 4                        # חלונות שמחכים לניתוח; כשהמחשב עמוס מוותרים על הישן ביותר
 MAX_FPS_PER_ALERT = 8                    # fingerprints kept per danger-sound popup (false-alarm memory)
 
 
@@ -41,7 +46,7 @@ VOICE_LIKE = ("distress_voice", "scream", "danger_sound")      # danger_meter.VO
 
 class HazardMonitor:
     def __init__(self, username, can_show=lambda: (True, None), on_alert=None, analyze=None, prefs_fn=None, area_fn=None,
-                 walking_fn=None):
+                 walking_fn=None, on_sounds=None):
         self.username = username
         self.can_show = can_show                 # () -> (bool, סיבה) - מצב המנוע (SOS/שקט/כיבוי מדומה)
         self.on_alert = on_alert or (lambda kind, alert: None)
@@ -52,7 +57,10 @@ class HazardMonitor:
         self.walking_fn = walking_fn or (lambda: False)
         self._fps = {}                           # alert id -> (model, [fingerprints]) of the windows that popped it up
         self.manager = HA.AlertManager()
-        self._q = queue.Queue(maxsize=1)
+        # on_sounds(): נוסף צליל סכנה - המד במסך הבית מתעדכן מיד ולא בסיבוב הבא
+        self.on_sounds = on_sounds or (lambda: None)
+        self._q = queue.Queue(maxsize=QUEUE_WINDOWS)
+        self._speech = collections.deque()       # החלטות של danger_speech: לא נזרקות גם כשהמחשב עמוס
         self._stop = threading.Event()
         self._thread = None
         self.stats = {"chunks": 0, "skipped_busy": 0, "analyzed": 0, "detections": 0, "remembered_false_alarm": 0}
@@ -98,13 +106,35 @@ class HazardMonitor:
             return 0
 
     # ------------------------------------------------------------ קלט
-    def feed(self, audio_data):
-        """נקרא מתהליכון המאזין. לא חוסם."""
+    def feed(self, audio_data, phrase=None, done=0):
+        """נקרא מתהליכון המאזין. לא חוסם. phrase + done: המקטע הסתיים, ו-done החלונות הראשונים כבר הגיעו ב-feed_window."""
         self.stats["chunks"] += 1
-        try:
-            self._q.put_nowait(audio_data)
-        except queue.Full:
+        if phrase is not None:
+            self._put((phrase, audio_data, done))
+        elif self._q.empty():
+            self._put((None, audio_data, 0))
+        else:
             self.stats["skipped_busy"] += 1
+
+    def feed_window(self, phrase, samples):
+        """חלון מלא מתוך מקטע שעוד נמשך. נקרא מתהליכון המיקרופון. לא חוסם."""
+        self._put((phrase, samples, None))
+
+    def report_speech(self, det):
+        """החלטה של danger_speech (שיח אלים). עוברת באותו מסלול של שאר ההתראות."""
+        self._speech.append(det)
+
+    def _put(self, item):
+        while True:
+            try:
+                self._q.put_nowait(item)
+                return
+            except queue.Full:
+                try:
+                    self._q.get_nowait()
+                    self.stats["skipped_busy"] += 1
+                except queue.Empty:
+                    pass
 
     def start(self):
         if self._thread and self._thread.is_alive():
@@ -123,11 +153,22 @@ class HazardMonitor:
     def _loop(self):
         while not self._stop.is_set():
             try:
+                while self._speech:
+                    self._emit([self._speech.popleft()], [], self._area(), time.time())
+            except Exception:  # noqa: BLE001
+                pass
+            try:
                 item = self._q.get(timeout=0.5)
             except queue.Empty:
                 continue
             try:
-                self.process(item)
+                phrase, data, done = item
+                if phrase is None:
+                    self.process(data)
+                elif done is None:
+                    self._process_windows([data], 16000, time.time(), phrase)
+                else:
+                    self._process_rest(data, done, phrase)
             except Exception:  # noqa: BLE001 - כשל בניתוח לא מפיל את המאזין
                 pass
 
@@ -144,13 +185,30 @@ class HazardMonitor:
         x, sr = speech_local.audio_data_to_float(audio_data)
         if len(x) < MIN_SECONDS * sr:
             return []
+        return self._process_windows(self._windows(x, sr), sr, time.time() if now is None else now)
+
+    @staticmethod
+    def _windows(x, sr):
+        """חלונות של 1.5 ש' (כמו במדידה): כל חלון מנותח לבד; הדו"ח החזק קובע, וכל חלון נספר לכלל הרצף"""
         x = x[-int(MAX_SECONDS * sr):]
-        # חלונות של 1.5 ש' (כמו במדידה): כל חלון מנותח לבד; הדו"ח החזק קובע, וכל חלון נספר לכלל הרצף
         n = int(WINDOW_S * sr)
         wins = [x[i:i + n] for i in range(0, len(x), n)]
         if len(wins) > 1 and len(wins[-1]) < n // 2:
             wins.pop()
+        return wins
+
+    def _process_rest(self, audio_data, done, phrase, now=None):
+        """סוף המקטע: רק החלונות שעוד לא נותחו תוך כדי."""
+        import speech_local
+        x, sr = speech_local.audio_data_to_float(audio_data)
         now = time.time() if now is None else now
+        out = [] if len(x) < MIN_SECONDS * sr else self._process_windows(self._windows(x, sr)[done:], sr, now, phrase)
+        for s in self._sounds:
+            if s.get("phrase") == phrase:
+                s["until"] = now                 # danger_meter: "חזרה" נמדדת מסוף המקטע הקודם
+        return out
+
+    def _process_windows(self, wins, sr, now, phrase=None):
         area = self._area()
         reps = []
         for j, w in enumerate(wins):
@@ -226,10 +284,15 @@ class HazardMonitor:
                          "label_he": "צעקות חוזרות",
                          "explanation": f"{k} קטעי קול דמויי צעקה בתוך שניות ספורות. צעקות שמחה ומשחק נשמעות דומה.",
                          "meta": {"rule": self.sequence_rule.get("version"), "model_version": rep.get("model_version")}})
-        self._note_sounds(dets, reps, prefs0, now)
+        return self._emit(dets, reps, area, now, phrase)
+
+    def _emit(self, dets, reps, area, now, phrase=None):
+        """רישום למד הסכנה, ואז חלון / רישום בלבד לכל זיהוי."""
         out = []
         prefs = self.prefs_fn()
+        self._note_sounds(dets, reps, prefs, now, phrase)
         for det in dets:
+            det["phrase"] = phrase
             self.stats["detections"] += 1
             self._apply_area(det, area)
             kind, alert = self.manager.decide(det)
@@ -237,9 +300,10 @@ class HazardMonitor:
                 continue                                    # שקט אחרי תגובה / הגבלת קצב - לא נרשם שוב
             self._keep_fps(alert, det.get("_fps"))
             show, why = True, None
-            if not prefs.get("popups", True):
+            always = bool(det.get("always"))                # שיח אלים בחשבון של ילד/ה: לא תלוי בהעדפות החלונות
+            if not always and not prefs.get("popups", True):
                 show, why = False, "popups_disabled"
-            elif not HA.severity_allowed(alert["severity"], prefs):
+            elif not always and not HA.severity_allowed(alert["severity"], prefs):
                 show, why = False, "below_min_severity"
             else:
                 ok, reason = self.can_show()
@@ -255,7 +319,7 @@ class HazardMonitor:
             out.append((kind, alert, show, why))
         return out
 
-    def _note_sounds(self, dets, reps, prefs, now):
+    def _note_sounds(self, dets, reps, prefs, now, phrase=None):
         """What the danger meter counts: the detections above, plus the sound-danger model at "high" even when its
         popup is off. A sound kind and a time only, never loudness or audio."""
         found = {d["category"]: d for d in dets}
@@ -270,10 +334,27 @@ class HazardMonitor:
                      for r in reps)
         # ציון המודל נשמר ליד תשובת המשתמש/ת, אם נשאלה (sound_answers)
         scores = [r["sound_danger"]["score"] for r in reps if (r.get("sound_danger") or {}).get("score") is not None]
-        new = [{"ts": now, "category": c, "severity": d["severity"], "label_he": d.get("label_he"),
+        new = [{"ts": now, "until": now, "phrase": phrase, "category": c, "severity": d["severity"], "label_he": d.get("label_he"),
                 "score": round(float(max(scores)), 3) if scores and c in VOICE_LIKE else None,
                 "confirmed": agreed or c not in VOICE_LIKE} for c, d in found.items()]
+        same = {s["category"]: s for s in self._sounds if phrase is not None and s.get("phrase") == phrase}
+        changed = False
+        for n in list(new):                      # המשך של אותו מקטע: אותו צליל, לא חזרה
+            s = same.get(n["category"])
+            if s:
+                changed = changed or (n["confirmed"] and not s["confirmed"])
+                s.update(until=now, confirmed=s["confirmed"] or n["confirmed"],
+                         severity=max(s["severity"], n["severity"], key=lambda v: HA.SEVERITY_RANK.get(v, 0)),
+                         score=max((v for v in (s["score"], n["score"]) if v is not None), default=None))
+                new.remove(n)
         self._sounds = [s for s in self._sounds if now - s["ts"] <= 600][-200:] + new
+        if new or changed:
+            self.on_sounds()
+
+    def shouted(self, now=None, within=8.0):
+        """האם מודל הקול שמע ממש עכשיו צעקה או צרחה (danger_speech: שיח בצעקות)."""
+        now = time.time() if now is None else now
+        return any(s["category"] in VOICE_LIKE and now - s.get("until", s["ts"]) <= within for s in list(self._sounds))
 
     def recent_sounds(self):
         return list(self._sounds)

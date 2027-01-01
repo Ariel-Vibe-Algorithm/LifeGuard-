@@ -21,23 +21,26 @@ class HealthWindow(tk.Toplevel):
         self.engine = engine
         self.username = username
         self.title("LifeGuard | תקינות מערכת")
-        self.geometry("900x800")
-        self.minsize(700, 560)
+        T.place_window(self, 820, 800)
+        self.minsize(560, 480)
         self.configure(bg=T.BG)
-        self.bind("<Escape>", lambda e: self.destroy())
         self.bind("<F5>", lambda e: self.run_checks())
 
-        T.label(self, "🩺 תקינות מערכת", 20, T.TEXT, bold=True).pack(pady=(14, 2))
+        T.label(self, "🩺 תקינות מערכת", 20, T.TEXT, bold=True, anchor="e").pack(fill="x", padx=22, pady=(16, 2))
         T.label(self, "כל רכיב נבדק בפועל. 'לא נבדק' = לא הופעל כדי לא להבהיל (סירנה/מצלמה). F5 לבדיקה חוזרת",
-                10, T.TEXT_MUTED, wraplength=820).pack()
-        self.overall = T.label(self, "בודק...", 15, T.YELLOW, bold=True, wraplength=820)
-        self.overall.pack(pady=(10, 4))
-        self.checked_label = T.label(self, "", 10, T.TEXT_MUTED)
-        self.checked_label.pack()
-        self.rerun_btn = T.big_button(self, "🔄 בדוק שוב", self.run_checks, size=11)
-        self.rerun_btn.pack(pady=6)
+                11, T.TEXT_MUTED, anchor="e", wraplength=760).pack(fill="x", padx=22)
+        self.overall = T.label(self, "בודק...", 15, T.YELLOW, bold=True, anchor="e", wraplength=760)
+        self.overall.pack(fill="x", padx=22, pady=(10, 4))
+        bar = tk.Frame(self, bg=T.BG)
+        bar.pack(fill="x", padx=18, pady=(0, 6))
+        self.rerun_btn = T.big_button(bar, "🔄 בדוק שוב", self.run_checks, size=11)
+        self.rerun_btn.pack(side="right")
+        self.checked_label = T.label(bar, "", 11, T.TEXT_MUTED)
+        self.checked_label.pack(side="right", padx=8)
         outer, self.inner = T.scrollable(self)
         outer.pack(fill="both", expand=True, padx=12, pady=(4, 12))
+        outer.bind_all_keys(self)
+        T.prepare_window(self, self.destroy)
         self.run_checks()
 
     def run_checks(self):
@@ -76,20 +79,17 @@ class HealthWindow(tk.Toplevel):
             self._render_row(r)
 
     def _render_row(self, r):
-        color = T.STATUS_COLORS.get(r["status"], T.TEXT_MUTED)
-        box = tk.Frame(self.inner, bg=T.CARD_BG, highlightbackground=color, highlightthickness=2)
-        box.pack(fill="x", padx=6, pady=5)
+        c, box = T.card(self.inner, padding=12)
+        c.pack(fill="x", padx=6, pady=(0, 8))
         head = tk.Frame(box, bg=T.CARD_BG)
-        head.pack(fill="x", padx=10, pady=(8, 2))
-        T.label(head, r["name"], 14, T.TEXT, T.CARD_BG, bold=True).pack(side="right")
-        T.label(head, f"  {H.STATUS_LABELS.get(r['status'], r['status'])}  ", 11, T.BG, color,
-                bold=True).pack(side="left")
+        head.pack(fill="x", pady=(0, 2))
+        T.chip(head, H.STATUS_LABELS.get(r["status"], r["status"]), r["status"], size=11).pack(side="left")
+        T.label(head, r["name"], 14, T.TEXT, T.CARD_BG, bold=True, anchor="e").pack(side="right")
         if r["affects_emergency"] and r["status"] in (H.UNAVAILABLE, H.LIMITED):
-            T.label(head, "משפיע על חירום", 10, T.RED, T.CARD_BG, bold=True).pack(side="left", padx=8)
+            T.label(head, "⚠️ משפיע על חירום", 11, T.RED, T.CARD_BG, bold=True).pack(side="left", padx=8)
         for title, key in (("מה לא עובד", "what"), ("למה זה חשוב", "why"), ("איך מתקנים", "fix")):
             if r.get(key):
                 T.label(box, f"{title}: {r[key]}", 11, T.TEXT_SECONDARY if key != "fix" else T.TEXT,
-                        T.CARD_BG, anchor="e", wraplength=800).pack(fill="x", padx=12, pady=1)
+                        T.CARD_BG, anchor="e", wraplength=740).pack(fill="x", pady=1)
         if r.get("detail"):
-            T.label(box, r["detail"], 10, T.TEXT_MUTED, T.CARD_BG, anchor="e", wraplength=800).pack(fill="x", padx=12)
-        tk.Frame(box, bg=T.CARD_BG, height=6).pack()
+            T.label(box, r["detail"], 10, T.TEXT_MUTED, T.CARD_BG, anchor="e", wraplength=740).pack(fill="x")

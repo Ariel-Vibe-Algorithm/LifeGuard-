@@ -101,7 +101,8 @@ def test_confirmed_alert_updates_the_place_and_a_dismissed_one_does_not(u, monke
     monkeypatch.setattr(hazard_alerts, "record_response", lambda *a, **k: None)
     seen = []
     mon = types.SimpleNamespace(manager=types.SimpleNamespace(close=lambda *a: None), forget_alert=lambda *a: None)
-    e = types.SimpleNamespace(username=u, hazard_monitor=mon, _confirm_danger_here=seen.append)
+    wait = types.SimpleNamespace(answered=lambda a: None)
+    e = types.SimpleNamespace(username=u, hazard_monitor=mon, hazard_wait=wait, _confirm_danger_here=seen.append)
     for r in ("false_alarm", "dismiss", "safe_place"):
         engine.LifeGuardEngine.hazard_respond(e, {}, r)
     time.sleep(0.05)

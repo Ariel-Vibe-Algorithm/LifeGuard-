@@ -9,7 +9,9 @@ speech_local.py - זיהוי דיבור *במכשיר* (on-device ASR) לפקו�
   he   | ivrit-ai/zipformer2-66m-streaming-he (Yakov Kolani) | CC-BY-4.0   | כ-72 MB
   en   | sherpa-onnx-streaming-zipformer-en-2023-06-26      | Apache-2.0  | כ-73 MB
   ru   | alphacep/vosk-model-small-streaming-ru (Vosk 0.54)  | Apache-2.0  | כ-28 MB
-  ar   | אין מודל קטן עם רישיון ברור - לא נתמך מקומית (ראה ARABIC_NOTE)
+  ar   | אין מודל streaming קטן עם רישיון ברור (ראה ARABIC_NOTE) - רק דרך MULTI
+  MULTI | OpenAI Whisper base (רב-לשוני)                      | MIT         | כ-161 MB
+         לא למילות הקוד: מתמלל משפט שלם אחרי שנגמר (כ-1.5 שנ'), ולכן רק ל-danger_speech.py בשפות בלי מודל משלהן
 
 עקרונות:
 - ברירת מחדל: אודיו לעולם לא יוצא מהמכשיר. Google משמש *רק* אם config.CLOUD_SPEECH_FALLBACK=True
@@ -113,6 +115,27 @@ CATALOG = {
     },
 }
 
+# מודל אחד שמזהה את השפה לבד. רק לשפות שאין להן מודל ב-CATALOG.
+# נמדד (הקלטות FLEURS, קול קריאה): ערבית - השפה זוהתה ב-28/28, שגיאות אותיות 27%. אמהרית - לא שמיש (119% שגיאות), ולכן
+# לא ברשימה. אוקראינית, צרפתית וספרדית לא נמדדו כאן (אין הקלטות במחשב).
+MULTI = "multi"
+MULTI_LANGUAGES = ("ar", "uk", "fr", "es")
+MULTI_SPEC = {
+    "name": "whisper-base-multilingual",
+    "repo": "csukuangfj/sherpa-onnx-whisper-base",
+    "revision": "bb53ee204431c90d314c1cc08d28d23e5b7927cc",
+    "license": "MIT",
+    "attribution": "OpenAI Whisper base (multilingual), exported to int8 ONNX for sherpa-onnx by csukuangfj",
+    "files": {
+        "base-encoder.int8.onnx": ("base-encoder.int8.onnx", 29120534,
+                                   "0b8fb1304b6109976038efff5ace81720e00386f3ff6b54ee8c75291ca0a1e11", None),
+        "base-decoder.int8.onnx": ("base-decoder.int8.onnx", 130672026,
+                                   "9759d217388a01b3a4c7c15533201067b48ae819c4daafc8624e64b9409dc02d", None),
+        "base-tokens.txt": ("base-tokens.txt", 816730,
+                            "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126", None),
+    },
+}
+
 ARABIC_NOTE = (
     "Arabic: no small on-device model with a clear license was found (checked 2026-11). "
     "Vosk vosk-model-ar-mgb2-0.4 is Apache-2.0 but 318 MB (Kaldi, broadcast MSA); "
@@ -120,7 +143,8 @@ ARABIC_NOTE = (
     "moonshine-base-ar is 'license: other' with no stated terms."
 )
 
-LANGUAGE_NAMES_HE = {"he": "עברית", "en": "אנגלית", "ru": "רוסית", "ar": "ערבית"}
+LANGUAGE_NAMES_HE = {"he": "עברית", "en": "אנגלית", "ru": "רוסית", "ar": "ערבית", "uk": "אוקראינית",
+                     "fr": "צרפתית", "es": "ספרדית"}
 
 
 def language_code(tag):
@@ -140,7 +164,7 @@ def default_download_root():
 
 def model_dir(lang):
     """תיקיית המודל אם כל הקבצים קיימים בגודל הנכון, אחרת None (לא מאמתים hash בכל הפעלה)."""
-    spec = CATALOG.get(language_code(lang))
+    spec = MULTI_SPEC if lang == MULTI else CATALOG.get(language_code(lang))
     if spec is None:
         return None
     for root in _model_roots():
@@ -179,9 +203,13 @@ def _load(lang):
             return _RECOGNIZERS[lang]
         if lang in _LOAD_ERRORS or not is_available(lang):
             return None
-        spec, path = CATALOG[lang], model_dir(lang)
+        path = model_dir(lang)
         try:
-            rec = sherpa_onnx.OnlineRecognizer.from_transducer(
+            # MULTI: תהליכון אחד, כדי לא להאט את מודל הקול שרץ באותו זמן
+            rec = sherpa_onnx.OfflineRecognizer.from_whisper(
+                encoder=os.path.join(path, "base-encoder.int8.onnx"), decoder=os.path.join(path, "base-decoder.int8.onnx"),
+                tokens=os.path.join(path, "base-tokens.txt"), language="", task="transcribe", num_threads=1,
+            ) if lang == MULTI else sherpa_onnx.OnlineRecognizer.from_transducer(
                 tokens=os.path.join(path, "tokens.txt"),
                 encoder=os.path.join(path, "encoder.onnx"),
                 decoder=os.path.join(path, "decoder.onnx"),
@@ -190,7 +218,7 @@ def _load(lang):
                 sample_rate=SAMPLE_RATE,
                 feature_dim=80,
                 decoding_method="greedy_search",
-                model_type=spec["model_type"],
+                model_type=CATALOG[lang]["model_type"],
             )
         except Exception as exc:  # noqa: BLE001 - מודל פגום => לא זמין, לא קריסה
             _LOAD_ERRORS[lang] = str(exc)
@@ -234,6 +262,85 @@ def transcribe(samples, sample_rate, lang):
         result = rec.get_result(stream)
     text = result if isinstance(result, str) else getattr(result, "text", "")
     return (text or "").strip()
+
+
+def transcribe_multi(samples, sample_rate):
+    """-> (טקסט, קוד שפה) מהמודל הרב-לשוני, או ("", None) כשאין מודל או שהשפה שזוהתה לא ב-MULTI_LANGUAGES."""
+    loaded = _load(MULTI)
+    if loaded is None:
+        return "", None
+    rec, decode_lock = loaded
+    with decode_lock:
+        stream = rec.create_stream()
+        stream.accept_waveform(int(sample_rate), np.asarray(samples, dtype=np.float32).reshape(-1))
+        rec.decode_stream(stream)
+        result = stream.result
+    lang = getattr(result, "lang", None)
+    return ((result.text or "").strip(), lang) if lang in MULTI_LANGUAGES else ("", None)
+
+
+class LiveTranscriber:
+    """
+    תמלול תוך כדי דיבור: אותם מודלים ואותו ריפוד כמו transcribe(), אבל הפענוח מתקדם עם הדיבור, ובסוף המשפט נשאר לפענח
+    רק את הסוף. הטקסט זהה ל-transcribe() על המקטע השלם (המודלים עצמם streaming).
+    texts() -> כמו recognize_speech, או None אם משהו נכשל (ואז מתמללים את המקטע השלם כרגיל).
+    """
+
+    def __init__(self, languages):
+        self.fed = 0
+        self._streams = []
+        self._ok = True
+        try:
+            for lang in [code for code in languages if is_available(code)]:
+                rec, lock = _load(lang)
+                stream = rec.create_stream()
+                stream.accept_waveform(SAMPLE_RATE, np.zeros(int(0.5 * SAMPLE_RATE), dtype=np.float32))
+                self._streams.append((rec, lock, stream))
+        except Exception:  # noqa: BLE001 - מודל שלא נטען: המקטע השלם יתומלל בדרך הרגילה
+            self._ok = False
+
+    def feed(self, samples):
+        if not self._ok or not len(samples):
+            return
+        self.fed += len(samples)
+        try:
+            for rec, lock, stream in self._streams:
+                with lock:
+                    stream.accept_waveform(SAMPLE_RATE, samples)
+                    while rec.is_ready(stream):
+                        rec.decode_stream(stream)
+        except Exception:  # noqa: BLE001
+            self._ok = False
+
+    def texts(self, audio_data):
+        """audio_data: המקטע השלם. מה שכבר הוזן לא מוזן שוב."""
+        if not self._ok or not self._streams:
+            return None
+        try:
+            samples, _ = audio_data_to_float(audio_data)
+            if self.fed > len(samples):
+                return None
+            rest = np.concatenate([samples[self.fed:], np.zeros(int(1.5 * SAMPLE_RATE), dtype=np.float32)])
+            out = [None] * len(self._streams)
+
+            def finish(i):
+                rec, lock, stream = self._streams[i]
+                with lock:
+                    stream.accept_waveform(SAMPLE_RATE, rest)
+                    stream.input_finished()
+                    while rec.is_ready(stream):
+                        rec.decode_stream(stream)
+                    result = rec.get_result(stream)
+                out[i] = ((result if isinstance(result, str) else getattr(result, "text", "")) or "").strip()
+            workers = [threading.Thread(target=finish, args=(i,), daemon=True) for i in range(1, len(out))]
+            for w in workers:
+                w.start()
+            finish(0)
+            for w in workers:
+                w.join()
+            return None if None in out else [t for t in out if t]
+        except Exception:  # noqa: BLE001
+            return None
 
 
 def audio_data_to_float(audio_data):
@@ -368,8 +475,9 @@ def _reset_warnings():
 
 
 def recognize_speech(audio_data, languages, recognizer=None, cloud_language=None, log_callback=None,
-                     cloud_assist=False):
+                     cloud_assist=False, local_texts=None):
     """
+    local_texts: תמלול מקומי שכבר נעשה תוך כדי הדיבור (LiveTranscriber.texts); None = לתמלל עכשיו.
     מחזיר רשימת תמלולים (אחד לכל מודל מקומי שרץ). [] = לא זוהה / לא זמין.
     Google נקרא אם CLOUD_SPEECH_FALLBACK=True וגם אין מודל מקומי - או (cloud_assist=True) בזמן סכנה,
     במקביל למקומי, כתמלול נוסף: לא מחליף את המקומי, וכישלון/איטיות של הענן מעכבים לכל היותר
@@ -378,8 +486,13 @@ def recognize_speech(audio_data, languages, recognizer=None, cloud_language=None
     cloud = None
     if cloud_assist and recognizer is not None and hasattr(recognizer, "recognize_google"):
         cloud = _google_async(recognizer, audio_data, cloud_language or config.VOICE_TRIGGER_LANGUAGE)
-    out = _recognize_local_or_fallback(audio_data, languages, recognizer, cloud_language, log_callback,
-                                       skip_cloud_fallback=cloud is not None)
+    if local_texts is not None:
+        out = list(local_texts)
+        if any(not is_available(lang) for lang in languages):
+            warn_unavailable(log_callback, languages)
+    else:
+        out = _recognize_local_or_fallback(audio_data, languages, recognizer, cloud_language, log_callback,
+                                           skip_cloud_fallback=cloud is not None)
     if cloud is not None:
         cloud[0].join(CLOUD_ASSIST_TIMEOUT_S)
         text = cloud[1].get("text")
@@ -510,7 +623,11 @@ def phrase_in_transcript(transcript, phrase, allow_prefixes=False):
     מילים ע"י ה-ASR (רק כשהאותיות זהות). allow_prefixes - לתחיליות עבריות במילה הראשונה (למילות מצוקה,
     לא לביטויים סודיים).
     """
-    heard, want = normalize_tokens(transcript), normalize_tokens(phrase)
+    return tokens_contain(normalize_tokens(transcript), normalize_tokens(phrase), allow_prefixes)
+
+
+def tokens_contain(heard, want, allow_prefixes=False):
+    """phrase_in_transcript על מילים שכבר עברו normalize_tokens (למילון ארוך: danger_speech)."""
     if not want or not heard:
         return False
     n = len(want)
@@ -567,9 +684,9 @@ def verify_file(path, size, sha256=None, blob_sha1=None):
 def download_model(lang, dest_root=None, log=print):
     """מוריד את קבצי המודל (revision מקובע) ומאמת כל קובץ מול ה-checksum שהמקור מפרסם."""
     lang = language_code(lang)
-    if lang not in CATALOG:
+    if lang not in CATALOG and lang != MULTI:
         raise ValueError(f"no on-device model for '{lang}'. {ARABIC_NOTE if lang == 'ar' else ''}".strip())
-    spec = CATALOG[lang]
+    spec = MULTI_SPEC if lang == MULTI else CATALOG[lang]
     target = os.path.join(dest_root or default_download_root(), spec["name"])
     os.makedirs(target, exist_ok=True)
     for local, (remote, size, sha256, blob_sha1) in spec["files"].items():
@@ -598,7 +715,7 @@ def download_model(lang, dest_root=None, log=print):
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv or argv[0] != "--download":
-        print("usage: python speech_local.py --download he [en ru]")
+        print("usage: python speech_local.py --download he [en ru multi]")
         print("available on-device models:", ", ".join(f"{k} ({v['license']})" for k, v in CATALOG.items()))
         print(ARABIC_NOTE)
         print("installed:", ", ".join(available_languages()) or "none",

@@ -45,7 +45,8 @@ LEVEL_HIGH = 3
 LEVEL_HE = {"low": "נראה בטוח", "medium": "לא בטוח", "high": "לא בטוח", "off": "ההאזנה כבויה"}
 LEVEL_HE_SOUND_ONLY = "לא נשמעה סכנה"
 LEVEL_HE_CHECKING = "בודקים צליל"
-SOUND_HE = {"distress_voice": "קול מצוקה", "scream": "צרחה", "danger_sound": "צרחה או מכה"}
+SOUND_HE = {"distress_voice": "קול מצוקה", "scream": "צרחה", "danger_sound": "צרחה או מכה",
+            "violent_speech": "שיח אלים או מאיים"}
 
 
 def enabled(username):
@@ -81,14 +82,15 @@ def nearest_safe_place(location, places=None):
 def sound_points(sounds, now):
     """sounds: [{"ts", "category", "severity", "label_he"}] -> (ניקוד, הצליל החזק או None). המרבי, לא סכום."""
     best, top = 0, None
-    voices = [s["ts"] for s in sounds if s["category"] in VOICE_KINDS]
+    # until = סוף מקטע הקול (צליל מדווח כבר בתחילתו, hazard_monitor); בלי until - הזמן שבו דווח
+    voices = [s.get("until", s["ts"]) for s in sounds if s["category"] in VOICE_KINDS]
     for s in sounds:
         age = now - s["ts"]
         if age < 0 or age > SOUND_FADE_S:
             continue
         pts = SOUND_POINTS.get(s["severity"], 0)
         if s["category"] in VOICE_KINDS and not any(
-                REPEAT_MIN_GAP_S <= abs(t - s["ts"]) <= REPEAT_S for t in voices):
+                REPEAT_MIN_GAP_S <= abs(t - s.get("until", s["ts"])) <= REPEAT_S for t in voices):
             pts = min(pts, 1)
         if age > SOUND_FULL_S:
             pts = max(0, pts - 1)

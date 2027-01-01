@@ -67,8 +67,8 @@ class SupportWindow(tk.Toplevel):
         super().__init__(master)
         self.app, self.iid, self.view = app, None, None
         self.title("LifeGuard | שיחה עם מתנדב/ת")
-        self.geometry("560x720")
-        self.minsize(480, 560)
+        T.place_window(self, 580, 740)
+        self.minsize(440, 480)
         self.configure(bg=T.BG)
 
         head = tk.Frame(self, bg=T.NAVY)
@@ -87,10 +87,8 @@ class SupportWindow(tk.Toplevel):
         T.label(b, "מה עובר עליך? (לא חובה - אפשר גם להתחיל בלי לכתוב)", 11, T.TEXT, anchor="e").pack(fill="x")
         # שורת קלט (לא Text): עם תיקון RTL - רווח אחרי מילה עברית מוצג במקום הנכון (ui_theme.rtl_entry)
         self.note_var = tk.StringVar(master=self)
-        self.note = tk.Entry(b, textvariable=self.note_var, font=T.F(12), justify="right", bg=T.CARD_BG_ALT,
-                             fg=T.TEXT, relief="flat", highlightthickness=2, highlightcolor=T.FOCUS,
-                             highlightbackground=T.BORDER)
-        self.note.pack(fill="x", pady=(4, 6), ipady=6)
+        self.note = tk.Entry(b, textvariable=self.note_var, font=T.F(12), justify="right")
+        self.note.pack(fill="x", pady=(4, 8))
         self.note.bind("<Return>", lambda e: self.start())
         T.rtl_entry(self.note, self.note_var)
         self.start_btn = T.big_button(b, "🔎 חפש/י מתנדב/ת לשיחה", self.start, bg=T.BLUE, size=12)
@@ -116,6 +114,7 @@ class SupportWindow(tk.Toplevel):
         T.label(b, "בסכנה מיידית לחצו SOS או התקשרו 100 / 101 - שיחה עם מתנדב/ת אינה שירות חירום.",
                 10, T.RED, anchor="e", wraplength=480).pack(fill="x", pady=(6, 0))
 
+        T.prepare_window(self, self.destroy, first=self.note)
         if app.client is None or not getattr(app.client, "token", None):
             self.start_btn.configure(state="disabled")
             self.status.configure(text="לא מחובר לשרת LifeGuard - השיחה עם מתנדבים לא זמינה כרגע. "

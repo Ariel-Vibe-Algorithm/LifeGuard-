@@ -3,7 +3,8 @@
 hazard_alerts.py - התראות אינטראקטיביות על סכנה שה-AI זיהה: העדפות, ניהול חכם (בלי הצפה) ותיעוד תגובות.
 
 עקרונות בטיחות:
-- זיהוי AI לעולם לא מפעיל SOS ולא פונה לשירותי חירום בעצמו - רק מציע. כל פעולה משמעותית דורשת אישור מפורש.
+- זיהוי AI לא מפעיל SOS מיד, אלא שואל. אם החלון הוצג ולא הייתה שום תגובה במשך דקה, מופעל SOS לאנשי הקשר
+  (hazard_no_answer.py, העדפה auto_sos, פעיל כברירת מחדל). לשירותי החירום אין פנייה אוטומטית.
 - כיבוי החלונות הקופצים לא מכבה את הזיהוי: הוא ממשיך לרוץ ונרשם (בלי חלון). התראות קריטיות של האפליקציה
   (ספירה לאחור של SOS, "הכל בסדר?" אחרי נפילה, קריאות מאנשי הקשר) לא תלויות בהגדרה הזו.
 - במעקב שקט / SOS פעיל / מצב כיבוי מדומה - שום חלון לא קופץ (נרשם בלבד).
@@ -33,10 +34,10 @@ SEVERITY_RANK = {"info": 0, "low": 1, "medium": 2, "high": 3}
 MIN_SEVERITY_OPTIONS = {"high": "רק סכנה גבוהה", "medium": "בינונית ומעלה (מומלץ)", "low": "כל זיהוי"}
 FAMILY = {"gunshot": "blast", "explosion": "blast", "fireworks": "blast", "scream": "voice",
           "distress_voice": "voice", "danger_sound": "danger_sound", "glass_break": "break", "impact": "break",
-          "alarm": "signal", "siren": "signal"}
+          "alarm": "signal", "siren": "signal", "violent_speech": "speech"}
 FALSE_REASONS = {"music_tv": "מוזיקה / טלוויזיה", "fireworks": "זיקוקים", "horn": "צופר רכב",
                  "construction": "עבודות / בנייה", "other": "אחר"}
-RESPONSES = ("sos", "safe_place", "contacts", "call", "false_alarm", "dismiss")
+RESPONSES = ("sos", "safe_place", "contacts", "call", "false_alarm", "dismiss", "no_answer")
 # danger_sound_listen: חלון "צליל סכנה" מהמודל הקולי בהאזנה הרציפה. כבוי כברירת מחדל: שיעור השווא בחלונות של 1.5 ש'
 # בשטח עוד לא נמדד (docs/index.html). בהערכת סיכון אחרי טריגר המודל רץ תמיד.
 # danger_sound_walk_only: כשהחלון הזה מופעל - רק בזמן "ליווי הביתה" (טיימר הבטיחות). ברירת מחדל: כן. ברחוב ובתחבורה
@@ -48,7 +49,7 @@ RESPONSES = ("sos", "safe_place", "contacts", "call", "false_alarm", "dismiss")
 # בהערכת סיכון אחרי טריגר זיהוי הירי פעיל תמיד.
 DEFAULTS = {"popups": True, "sound": True, "vibration": False, "min_severity": "medium", "language": "he",
             "danger_sound_listen": False, "danger_sound_walk_only": True, "danger_sound_memory": True,
-            "gunshot_listen": False}
+            "gunshot_listen": False, "auto_sos": True}
 _KEY = "hazard_alert_prefs"
 
 # מחרוזות ממשק - עברית (RTL) ואנגלית (LTR)
@@ -62,6 +63,8 @@ STRINGS = {
            "confirm_contacts": "לשלוח לאנשי הקשר הודעה שזוהתה סכנה אפשרית? ההודעה תציין שזה זיהוי AI שלא אומת.",
            "confirm_call": "לפתוח חיוג ל-{n}?", "why": "למה זו התראת שווא? (לא חובה)",
            "not_verified": "זיהוי של צליל בלבד - לא אישור לסכנה", "dir": "rtl",
+           "discreet_title": "הכול בסדר?", "discreet": "אם משהו לא בסדר, אפשר לבקש עזרה מכאן. אם הכול טוב, אפשר לסגור.",
+           "auto_sos": "בלי תשובה יופעל SOS בעוד {t}", "auto_sos_discreet": "בלי תשובה נבקש עזרה בשבילך בעוד {t}",
            "not_connected": "לא מחובר לשרת", "sending": "שולח...", "approx": "משוער", "min_ago": "לפני {m} דק'",
            "no_contacts": "אין אנשי קשר מאושרים במעגל הביטחון - ההודעה לא נשלחה לאף אחד",
            "sent": "השרת שלח ל-{n} אנשי קשר. ממתין לאישור קבלה באפליקציות...",
@@ -79,6 +82,9 @@ STRINGS = {
                                "is an unverified AI detection.",
            "confirm_call": "Open the dialer for {n}?", "why": "Why is this a false alarm? (optional)",
            "not_verified": "Sound-only detection - not a confirmation of danger", "dir": "ltr",
+           "discreet_title": "Everything OK?",
+           "discreet": "If something is wrong, you can ask for help from here. If all is well, just close this.",
+           "auto_sos": "No answer: SOS starts in {t}", "auto_sos_discreet": "No answer: we will ask for help in {t}",
            "not_connected": "not connected to server", "sending": "Sending...", "approx": "approximate",
            "min_ago": "{m} min ago", "no_contacts": "No approved contacts in your safety circle - nothing was sent",
            "sent": "The server sent it to {n} contacts. Waiting for their apps to confirm receipt...",
@@ -89,7 +95,9 @@ STRINGS = {
 LABELS_EN = {"gunshot": "Gunshot", "explosion": "Explosion", "fireworks": "Fireworks", "glass_break": "Glass breaking",
              "siren": "Siren", "alarm": "Alarm", "scream": "Scream", "impact": "Heavy impact",
              "distress_voice": "Distress voice (scream / shout / crying)",
-             "danger_sound": "Danger sound (scream / blow)"}
+             "danger_sound": "Danger sound (scream / blow)", "violent_speech": "Violent speech"}
+# violent_speech: מי שמאיים כנראה נמצא ליד המסך, ולכן החלון ניטרלי: לא אומר מה נשמע, ובלי צליל (hazard_alert_ui)
+DISCREET = {"violent_speech"}
 EXPLAIN_EN = {"gunshot": "A sound similar to a gunshot. Fireworks and drums can sound alike.",
               "explosion": "A sound similar to an explosion. Fireworks and thunder can sound alike.",
               "alarm": "An alarm sound. Car horns are sometimes detected as alarms.",
@@ -128,6 +136,7 @@ def save_prefs(username, prefs):
     clean["danger_sound_walk_only"] = bool(clean["danger_sound_walk_only"])
     clean["danger_sound_memory"] = bool(clean["danger_sound_memory"])
     clean["gunshot_listen"] = bool(clean["gunshot_listen"])
+    clean["auto_sos"] = bool(clean["auto_sos"])
     clean["vibration"] = False                       # אין רטט ב-Windows - לא שומרים ערך שלא מתבצע
     incident_store.set_setting(username, _KEY, storage.protect_text(json.dumps(clean)))
     return clean
@@ -156,7 +165,9 @@ class AlertManager:
         with self._lock:
             a = self.open.get(fam)
             if a and now - a["last_ts"] <= EVENT_GAP_S:
-                a["count"] += 1
+                if det.get("phrase") is None or det["phrase"] != a.get("phrase"):
+                    a["count"] += 1                      # חלונות של אותו מקטע קול = זיהוי אחד
+                a["phrase"] = det.get("phrase")
                 a["last_ts"] = now
                 if rank > SEVERITY_RANK.get(a["severity"], 0):
                     a.update(category=det["category"], severity=det["severity"],
@@ -174,7 +185,7 @@ class AlertManager:
             a = {"id": "hz-" + uuid.uuid4().hex[:12], "family": fam, "category": det["category"],
                  "severity": det["severity"], "confidence": det["confidence"], "label_he": det.get("label_he"),
                  "explanation": det.get("explanation"), "first_ts": now, "last_ts": now, "count": 1,
-                 "response": None, "meta": det.get("meta") or {}}
+                 "response": None, "meta": det.get("meta") or {}, "phrase": det.get("phrase")}
             self.open[fam] = a
             self.last_popup = now
             return "new", a
@@ -255,6 +266,12 @@ def contacts_message(alert, lang="he"):
     s = STRINGS[lang]
     label = alert.get("label_he") or alert["category"]
     when = time.strftime("%H:%M", time.localtime(alert["first_ts"]))
+    if alert["category"] == "violent_speech":
+        if lang == "en":
+            return (f"LifeGuard: threatening or violent speech may have been heard near me at {when}. "
+                    "This is an unverified AI detection. Please check on me.")
+        return (f"LifeGuard: ייתכן שנשמע לידי שיח אלים או מאיים בשעה {when}. "
+                "זה זיהוי אוטומטי שלא אומת. כדאי לבדוק מה שלומי.")
     if lang == "en":
         return (f"LifeGuard: a possible danger sound ({alert['category']}) was detected near me at {when}. "
                 "This is an unverified AI detection. Please check on me.")

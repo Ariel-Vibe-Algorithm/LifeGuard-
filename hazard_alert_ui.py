@@ -5,6 +5,7 @@ hazard_alert_ui.py - חלון "LifeGuard זיהה סכנה אפשרית" (Window
 - סוג, חומרה, ביטחון בזיהוי, הסבר קצר ומיקום (אם ידוע). "זיהוי צליל בלבד - לא אישור לסכנה".
 - פעולות: SOS (אחרי אישור), מקום בטוח, התראה לאנשי הקשר (אחרי אישור; רק כשמחובר לשרת), חיוג לחירום (אחרי
   אישור; tel: - אם אין אפליקציית חיוג במחשב אומרים זאת), התראת שווא (עם סיבה אופציונלית), סגירה.
+- ספירה של דקה: אין שום תגובה -> SOS (hazard_no_answer.py). כל תגובה עוצרת אותה.
 - שום פעולה לא "מצליחה" בלי תוצאה אמיתית: אנשי קשר - מוצג למי השרת שלח, ואחר כך מי אישר קבלה באפליקציה.
 - עברית RTL / אנגלית LTR לפי ההעדפה (hazard_alerts.DEFAULTS["language"]).
 """
@@ -30,15 +31,15 @@ class HazardAlertWindow(tk.Toplevel):
         self.confirm = confirm or (lambda title, text: messagebox.askyesno(title, text, parent=self))
         self.dialer = dialer or (lambda number: os.startfile(f"tel:{number}"))   # noqa: S606 - פעולה יזומה
         self.closed = False
+        self._beeped = None
         self.title("LifeGuard")
         self.configure(bg=T.BG)
         self.attributes("-topmost", True)
-        self.minsize(T.px(560), T.px(420))
         self.protocol("WM_DELETE_WINDOW", self.dismiss)
-        self.bind("<Escape>", lambda e: self.dismiss())
         self._build()
         self.refresh(alert)
-        if self.prefs.get("sound", True):
+        self._tick()
+        if self.prefs.get("sound", True) and alert["category"] not in HA.DISCREET:
             try:
                 import winsound
                 winsound.MessageBeep(winsound.MB_ICONEXCLAMATION)
@@ -51,31 +52,34 @@ class HazardAlertWindow(tk.Toplevel):
                         justify="right" if self.rtl else "left", wraplength=T.px(wrap))
 
     def _build(self):
-        head = tk.Frame(self, bg=T.NAVY)
-        head.pack(fill="x")
-        self.sev_bar = tk.Frame(head, bg=T.SOS_FILL, width=T.px(8))
-        self.sev_bar.pack(side=self.side, fill="y")
-        box = tk.Frame(head, bg=T.NAVY)
-        box.pack(side=self.side, fill="x", expand=True, padx=14, pady=12)
-        self._lbl(box, "⚠️ " + self.s["title"], 13, T.ON_NAVY, T.NAVY, bold=True).pack(fill="x")
+        # הפוקוס על החלון עצמו ולא על כפתור: חלון שקופץ באמצע הקלדה לא מפעיל פעולה בטעות
+        body = T.dialog(self, 600, close=self.dismiss, focus="window", padx=16, pady=14)
+        head = T.RoundedCard(body, bg=T.NAVY, padding=14)
+        head.pack(fill="x", pady=(0, 10))
+        box = head.body
+        discreet = self.alert["category"] in HA.DISCREET
+        self._lbl(box, "LifeGuard" if discreet else "⚠️ " + self.s["title"], 13, T.ON_NAVY, T.NAVY,
+                  bold=True).pack(fill="x")
         self.kind = self._lbl(box, "", 20, T.ON_NAVY, T.NAVY, bold=True)
         self.kind.pack(fill="x", pady=(4, 0))
-        self.updated = self._lbl(box, "", 10, T.ON_NAVY_MUTED, T.NAVY)
+        self.updated = self._lbl(box, "", 11, T.ON_NAVY_MUTED, T.NAVY)
         self.updated.pack(fill="x")
 
-        body = tk.Frame(self, bg=T.BG)
-        body.pack(fill="both", expand=True, padx=14, pady=10)
         chips = tk.Frame(body, bg=T.BG)
-        chips.pack(fill="x")
-        self.sev_chip = tk.Label(chips, text="", font=T.F(11, "bold"), fg="#FFFFFF", padx=10, pady=4)
+        if not discreet:
+            chips.pack(fill="x")
+        self.sev_chip = T.Chip(chips, "", T.SOS_FILL, "#FFFFFF", size=11)
         self.sev_chip.pack(side=self.side, padx=(0, 6) if not self.rtl else (6, 0))
-        self.conf_chip = tk.Label(chips, text="", font=T.F(11), fg=T.TEXT, bg=T.CARD_BG_ALT, padx=10, pady=4)
+        self.conf_chip = T.Chip(chips, "", T.CARD_BG_ALT, T.TEXT, size=11, bold=False)
         self.conf_chip.pack(side=self.side)
         self.explain = self._lbl(body, "", 12, T.TEXT, T.BG)
         self.explain.pack(fill="x", pady=(10, 2))
-        self._lbl(body, self.s["not_verified"], 10, T.TEXT_MUTED, T.BG).pack(fill="x")
+        if not discreet:
+            self._lbl(body, self.s["not_verified"], 10, T.TEXT_MUTED, T.BG).pack(fill="x")
         self.loc = self._lbl(body, "", 10, T.TEXT_SECONDARY, T.BG)
         self.loc.pack(fill="x", pady=(2, 8))
+        self.wait_label = self._lbl(body, "", 13, T.TEXT if discreet else T.RED, T.BG, bold=True)
+        self.wait_label.pack(fill="x", pady=(0, 4))
         self._lbl(body, self.s["question"], 13, T.TEXT, T.BG, bold=True).pack(fill="x", pady=(4, 6))
 
         grid = tk.Frame(body, bg=T.BG)
@@ -90,21 +94,17 @@ class HazardAlertWindow(tk.Toplevel):
                    ("call", self.call_emergency, T.NAVY, T.ON_NAVY)]
         for i, (key, cmd, bg, fg) in enumerate(actions):
             col = (1 - i % 2) if self.rtl else i % 2
-            b = tk.Button(grid, text=self.s[key], command=cmd, font=T.F(13, "bold"), bg=bg, fg=fg,
-                          activebackground=bg, activeforeground=fg, bd=0, relief="flat", cursor="hand2",
-                          padx=8, pady=T.px(12), wraplength=T.px(240))
+            b = T.big_button(grid, self.s[key], cmd, bg=bg, fg=fg, size=13, padx=10, pady=12)
             b.grid(row=i // 2, column=col, sticky="nsew", padx=4, pady=4)
             self.buttons[key] = b
         if not connected:
-            self.buttons["contacts"].configure(state="disabled", bg=T.CARD_BG_ALT, disabledforeground=T.TEXT_MUTED,
+            self.buttons["contacts"].configure(state="disabled",
                                                text=self.s["contacts"] + f"\n({self.s['not_connected']})")
         low = tk.Frame(body, bg=T.BG)
         low.pack(fill="x", pady=(8, 0))
-        self.buttons["false_alarm"] = tk.Button(low, text=self.s["false_alarm"], command=self.show_reasons,
-                                                font=T.F(11), bg=T.CARD_BG_ALT, fg=T.TEXT, bd=0, padx=12, pady=8)
+        self.buttons["false_alarm"] = T.big_button(low, self.s["false_alarm"], self.show_reasons, size=11, pady=6)
         self.buttons["false_alarm"].pack(side=self.side, padx=4)
-        self.buttons["dismiss"] = tk.Button(low, text=self.s["dismiss"], command=self.dismiss, font=T.F(11),
-                                            bg=T.CARD_BG_ALT, fg=T.TEXT_SECONDARY, bd=0, padx=12, pady=8)
+        self.buttons["dismiss"] = T.big_button(low, self.s["dismiss"], self.dismiss, size=11, pady=6)
         self.buttons["dismiss"].pack(side=self.side, padx=4)
         self.status = self._lbl(body, "", 11, T.TEXT_SECONDARY, T.BG)
         self.status.pack(fill="x", pady=(8, 0))
@@ -122,8 +122,8 @@ class HazardAlertWindow(tk.Toplevel):
         self.alert = alert
         sev = alert["severity"]
         color = getattr(T, SEV_COLORS.get(sev, "BLUE"))
-        self.sev_bar.configure(bg=color)
-        self.sev_chip.configure(text=f"{self.s['severity']}: {self.s['sev'].get(sev, sev)}", bg=color)
+        self.sev_chip.configure(text=f"{self.s['severity']}: {self.s['sev'].get(sev, sev)}", bg=color,
+                                fg=T.on(color))
         self.conf_chip.configure(text=f"{self.s['confidence']}: {alert['confidence']:.0%}")
         if self.rtl:
             self.kind.configure(text=alert.get("label_he") or alert["category"])
@@ -131,9 +131,38 @@ class HazardAlertWindow(tk.Toplevel):
         else:
             self.kind.configure(text=HA.LABELS_EN.get(alert["category"], alert["category"]))
             self.explain.configure(text=HA.EXPLAIN_EN.get(alert["category"], ""))
-        self.updated.configure(text=f"{self.s['updated']} (×{alert['count']})" if updated or alert["count"] > 1 else
+        if alert["category"] in HA.DISCREET:
+            self.kind.configure(text=self.s["discreet_title"])
+            self.explain.configure(text=self.s["discreet"])
+            updated = False
+        self.updated.configure(text=f"{self.s['updated']} (×{alert['count']})" if updated or (alert["count"] > 1 and alert["category"] not in HA.DISCREET) else
                                time.strftime("%H:%M:%S", time.localtime(alert["first_ts"])))
         self.loc.configure(text=self._location_text())
+        self.app.engine.hazard_wait.arm(alert, self.prefs)       # גם כשהחומרה או הסוג עלו באמצע
+
+    def _tick(self):
+        """הספירה לאחור ל-SOS. נעלמת כשהגיבו; החלון נסגר כשה-SOS הופעל."""
+        if self.closed or not self.winfo_exists():
+            return
+        if self.alert.get("response") == "no_answer":
+            self._close()
+            return
+        deadline = self.app.engine.hazard_wait.deadline(self.alert)
+        discreet = self.alert["category"] in HA.DISCREET
+        text = ""
+        if deadline is not None:
+            left = max(0, int(round(deadline - time.time())))
+            text = self.s["auto_sos_discreet" if discreet else "auto_sos"].format(t=f"{left // 60}:{left % 60:02d}")
+            if left <= 20 and left % 5 == 0 and left != self._beeped and not discreet and self.prefs.get("sound", True):
+                self._beeped = left
+                try:
+                    import winsound
+                    winsound.MessageBeep(winsound.MB_ICONEXCLAMATION)
+                except Exception:  # noqa: BLE001
+                    pass
+        if self.wait_label.cget("text") != text:
+            self.wait_label.configure(text=text)
+        self.after(250, self._tick)
 
     def _location_text(self):
         try:
@@ -156,6 +185,8 @@ class HazardAlertWindow(tk.Toplevel):
 
     def activate_sos(self):
         if not self.confirm("SOS", self.s["confirm_sos"]):
+            return
+        if self.closed or not self.winfo_exists():        # הדקה נגמרה בזמן שאלת האישור: ה-SOS כבר הופעל
             return
         self.app.engine.hazard_activate_sos(self.alert)
         self._close()
@@ -217,6 +248,7 @@ class HazardAlertWindow(tk.Toplevel):
         self.app.engine.hazard_respond(self.alert, "call")
 
     def show_reasons(self):
+        self.app.engine.hazard_wait.answered(self.alert)         # מי שלחץ/ה "התראת שווא" נמצא/ת כאן
         for w in self.reasons.winfo_children():
             w.destroy()
         self._lbl(self.reasons, self.s["why"], 11, T.TEXT, T.BG).pack(fill="x")
@@ -230,8 +262,7 @@ class HazardAlertWindow(tk.Toplevel):
                            activebackground=T.BG).grid(row=i // 2, column=col, sticky="ew", padx=4)
         grid.columnconfigure(0, weight=1)
         grid.columnconfigure(1, weight=1)
-        tk.Button(self.reasons, text=self.s["false_alarm"] + " ✓", command=self.false_alarm, font=T.F(11, "bold"),
-                  bg=T.BLUE, fg=T.ON_ACCENT, bd=0, padx=12, pady=6).pack(anchor=self.anchor, pady=(4, 0))
+        T.primary_button(self.reasons, self.s["false_alarm"] + " ✓", self.false_alarm, size=11, pady=6).pack(anchor=self.anchor, pady=(4, 0))
         self.reasons.pack(fill="x", pady=(8, 0))
 
     def false_alarm(self):

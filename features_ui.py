@@ -202,7 +202,7 @@ class NationalCard:
         top = tk.Frame(b, bg=T.CARD_BG)
         top.pack(fill="x")
         T.label(top, "🛡️ חירום לאומי", 12, T.TEXT, bold=True).pack(side="right")
-        T.label(top, "100 · 101 · 102 · פיקוד העורף 104", 10, T.TEXT_MUTED).pack(side="left")
+        T.label(top, "100 · 101 · 102 · פיקוד העורף 104", 10, T.TEXT_MUTED).pack(side="left", fill="x", expand=True)
         self.banner = T.label(b, "", 12, T.RED, anchor="e", wraplength=440, bold=True)
         self.alert = T.label(b, "", 11, T.TEXT_SECONDARY, anchor="e", wraplength=440)
         self.alert.pack(fill="x", pady=(4, 0))
@@ -211,10 +211,11 @@ class NationalCard:
         self.shelters.pack(fill="x", pady=(4, 0))
         areas = tk.Frame(b, bg=T.CARD_BG)
         areas.pack(fill="x", pady=(6, 0))
-        T.label(areas, "אזורי התרעה שלי:", 10, T.TEXT_SECONDARY).pack(side="right")
+        T.label(areas, "אזורי התרעה שלי:", 11, T.TEXT_SECONDARY, anchor="e").pack(fill="x", pady=(0, 3))
         self.areas_var = tk.StringVar()
-        tk.Entry(areas, textvariable=self.areas_var, font=T.F(10), justify="right", width=24).pack(side="right", padx=4)
-        T.big_button(areas, "שמור", self.save_areas, size=9, pady=2).pack(side="right")
+        T.big_button(areas, "שמור", self.save_areas, size=11, pady=3).pack(side="left", padx=(0, 6))
+        tk.Entry(areas, textvariable=self.areas_var, font=T.F(11), justify="right", width=10).pack(
+            side="right", fill="x", expand=True)
         self._scheduled = False
 
     def refresh(self):
@@ -273,10 +274,12 @@ class NationalCard:
         for s in sh[:3]:
             row = tk.Frame(self.shelters, bg=T.CARD_BG)
             row.pack(fill="x")
+            nav = tk.Frame(row, bg=T.CARD_BG)
+            nav.pack(side="left")
             T.label(row, f"{s['name']} · {s['distance_m']} מ'" + (f" · {s['address']}" if s.get("address") else ""),
-                    10, T.TEXT, anchor="e").pack(side="right")
+                    10, T.TEXT, anchor="e").pack(side="right", fill="x", expand=True)
             url = f"https://www.google.com/maps/dir/?api=1&destination={s['lat']:.6f},{s['lon']:.6f}&travelmode=walking"
-            T.big_button(row, "🧭", lambda u=url: webbrowser.open(u), size=9, pady=1).pack(side="left")
+            T.big_button(nav, "🧭 ניווט", lambda u=url: webbrowser.open(u), size=10, padx=10, pady=1).pack()
         if not sh and st.get("shelters_coverage"):
             T.label(self.shelters, st["shelters_coverage"], 9, T.TEXT_MUTED, anchor="e", wraplength=440).pack(fill="x")
 
@@ -319,14 +322,15 @@ class DiagnosticsCard:
         w = self.window = tk.Toplevel(self.app.root)
         w.title("LifeGuard | בדיקת מערכת")
         w.configure(bg=T.BG)
-        w.geometry("620x640")
+        T.place_window(w, 640, 660)
+        T.prepare_window(w, w.destroy)
         bar = tk.Frame(w, bg=T.BG)
         bar.pack(fill="x", padx=14, pady=10)
-        T.label(bar, "🩺 בדיקת מערכת", 15, T.TEXT, bold=True).pack(side="right")
-        T.big_button(bar, "בדיקה מלאה (כולל מצלמה)", lambda: self.refresh(True, self._render),
-                     bg=T.CARD_BG_ALT, size=10, pady=4).pack(side="left")
-        T.big_button(bar, "רענן", lambda: self.refresh(False, self._render), bg=T.CARD_BG_ALT, size=10,
-                     pady=4).pack(side="left", padx=6)
+        T.label(bar, "🩺 בדיקת מערכת", 17, T.TEXT, bold=True, anchor="e").pack(fill="x")
+        acts = T.FlowRow(bar)
+        acts.pack(fill="x", pady=(8, 0))
+        acts.add(T.big_button(acts, "🔄 רענן", lambda: self.refresh(False, self._render), size=11))
+        acts.add(T.big_button(acts, "📷 בדיקה מלאה (כולל מצלמה)", lambda: self.refresh(True, self._render), size=11))
         outer, self.list_frame = T.scrollable(w, bg=T.BG)       # 11+ בדיקות - לא נכנסות במסך אחד
         outer.pack(fill="both", expand=True, padx=14, pady=(0, 10))
         outer.bind_all_keys(w)
@@ -363,7 +367,7 @@ class VolunteerTrustSection:
         T.label(idr, "אימות זהות:", 11, T.TEXT).pack(side="right")
         self.id_chip = T.chip(idr, "—", "not_verified")
         self.id_chip.pack(side="right", padx=6)
-        self.id_btn = T.big_button(idr, "🪪 העלאת ת\"ז וסלפי", self.open_identity, size=10, pady=3)
+        self.id_btn = T.big_button(idr, "🪪 העלאת ת\"ז וסלפי", self.open_identity, size=11, pady=3)
         self.id_btn.pack(side="left")
         self.id_note = T.label(self.frame, "", 10, T.RED, anchor="e", wraplength=440)
         self.id_note.pack(fill="x")
@@ -380,9 +384,8 @@ class VolunteerTrustSection:
                            ("מספר תעודה/חבר:", self.ref_var)):
             r = tk.Frame(self.form, bg=T.CARD_BG)
             r.pack(fill="x", pady=1)
-            T.label(r, label, 10, T.TEXT_SECONDARY).pack(side="right")
-            tk.Entry(r, textvariable=var, font=T.F(11), justify="right", width=18, bg=T.CARD_BG_ALT, relief="flat",
-                     highlightthickness=2, highlightcolor=T.FOCUS).pack(side="left", fill="x", expand=True)
+            T.label(r, label, 11, T.TEXT_SECONDARY, anchor="e").pack(fill="x")
+            tk.Entry(r, textvariable=var, font=T.F(11), justify="right", width=18).pack(fill="x", pady=(2, 4))
         T.big_button(self.form, "בקש/י אימות", self.request, size=10, pady=4).pack(anchor="e", pady=(4, 0))
         self.msg = T.label(self.frame, "", 10, T.GREEN, anchor="e", wraplength=440)
         self.msg.pack(fill="x")
@@ -393,10 +396,10 @@ class VolunteerTrustSection:
         # הכשרות (חובש/ת, כבאי/ת...) - מאומתות ידנית; הכשרה מאומתת שמתאימה לסוג החירום = עדיפות באותה רצועת זמן
         q = tk.Frame(self.frame, bg=T.CARD_BG)
         q.pack(fill="x", pady=(8, 0))
-        T.label(q, "הכשרה:", 10, T.TEXT_SECONDARY).pack(side="right")
+        T.label(q, "הכשרה:", 11, T.TEXT_SECONDARY).pack(side="right")
         self.qual_var = tk.StringVar(value=QUAL_LABELS[0][1])
         tk.OptionMenu(q, self.qual_var, *[label for _, label in QUAL_LABELS]).pack(side="right", padx=4)
-        T.big_button(q, "בקש/י אימות הכשרה", self.request_qual, size=9, pady=3).pack(side="right")
+        T.big_button(q, "בקש/י אימות הכשרה", self.request_qual, size=11, pady=3).pack(side="right")
         self.quals = T.label(self.frame, "", 10, T.TEXT_SECONDARY, anchor="e", wraplength=440)
         self.quals.pack(fill="x")
         T.label(self.frame, "ארגון ומספר תעודה נלקחים מהשדות למעלה. בשיבוץ: מי שמגיע מהר קודם; בתוך אותו זמן "
@@ -419,22 +422,24 @@ class VolunteerTrustSection:
         self.role_vars, self.role_status = {}, {}
         for role, label, sub in self.ROLE_ROWS:
             r = tk.Frame(self.frame, bg=T.CARD_BG)
-            r.pack(fill="x", pady=(3, 0))
+            r.pack(fill="x", pady=(6, 0))
             var = tk.BooleanVar(value=role == "on_scene")
-            tk.Checkbutton(r, text=label, variable=var, command=self.save_roles, font=T.F(10, "bold"), bg=T.CARD_BG,
-                           fg=T.TEXT, activebackground=T.CARD_BG, selectcolor=T.CARD_BG_ALT).pack(side="right")
-            st = T.label(r, "", 9, T.TEXT_MUTED, anchor="e", wraplength=220)
+            tk.Checkbutton(r, text=label, variable=var, command=self.save_roles, font=T.F(11, "bold"), bg=T.CARD_BG,
+                           fg=T.TEXT, activebackground=T.CARD_BG).pack(side="right")
+            st = T.label(r, "", 10, T.TEXT_MUTED, anchor="e", wraplength=220)
             st.pack(side="left", fill="x", expand=True)
-            T.label(self.frame, sub, 9, T.TEXT_MUTED, anchor="e", wraplength=440).pack(fill="x")
+            T.label(self.frame, sub, 10, T.TEXT_MUTED, anchor="e", wraplength=440).pack(fill="x")
             self.role_vars[role], self.role_status[role] = var, st
         lr = tk.Frame(self.frame, bg=T.CARD_BG)
         lr.pack(fill="x", pady=(4, 0))
-        T.label(lr, "שפות לשיחה:", 10, T.TEXT_SECONDARY).pack(side="right")
+        T.label(lr, "שפות לשיחה:", 11, T.TEXT_SECONDARY, anchor="e").pack(fill="x")
+        langs = T.FlowRow(lr, gap=10)
+        langs.pack(fill="x")
         self.lang_vars = {}
         for code, label in self.LANG_ROWS:
             var = tk.BooleanVar(value=code == "he")
-            tk.Checkbutton(lr, text=label, variable=var, command=self.save_roles, font=T.F(9), bg=T.CARD_BG,
-                           fg=T.TEXT, activebackground=T.CARD_BG, selectcolor=T.CARD_BG_ALT).pack(side="right")
+            langs.add(tk.Checkbutton(langs, text=label, variable=var, command=self.save_roles, font=T.F(11),
+                                     bg=T.CARD_BG, fg=T.TEXT, activebackground=T.CARD_BG))
             self.lang_vars[code] = var
         self.roles_msg = T.label(self.frame, "", 10, T.GREEN, anchor="e", wraplength=440)
         self.roles_msg.pack(fill="x")
@@ -510,7 +515,8 @@ class VolunteerTrustSection:
         ident = vol.get("identity") or {"status": "none"}
         ist = ident.get("status", "none")
         lvl = {"verified": "ok", "pending": "pending"}.get(ist, "unavailable")
-        self.id_chip.configure(text=f" {ident.get('status_he') or ist} ", fg=T.STATUS_COLORS.get(lvl, T.TEXT),
+        shown = ident.get("status_he") or {"none": "לא הוגשה בקשה"}.get(ist, ist)
+        self.id_chip.configure(text=shown, fg=T.STATUS_COLORS.get(lvl, T.TEXT),
                                bg=T.STATUS_BG.get(lvl, T.CARD_BG))
         self.id_btn.configure(state="disabled" if ist in ("verified", "pending") else "normal")
         note = ""
@@ -584,9 +590,8 @@ class IdentityUploadWindow(tk.Toplevel):
         self.app, self.on_done = app, on_done
         self.title("אימות זהות מתנדב/ת")
         self.configure(bg=T.BG)
-        self.bind("<Escape>", lambda e: self.destroy())
-        c, b = T.card(self)
-        c.pack(fill="both", expand=True, padx=16, pady=16)
+        c, b = T.card(T.dialog(self, 540, close=self.destroy, padx=14, pady=14))
+        c.pack(fill="x")
         section_header(b, "🪪 אימות זהות", "כל מתנדב/ת - גם מי שכבר רשום/ה - צריך/ה לאמת זהות כדי לקבל קריאות. "
                                            "מנהל/ת משווה ידנית את הסלפי לתמונה בתעודה. התמונות נשמרות בשרת מוצפנות "
                                            "ונמחקות מיד אחרי ההחלטה (או אחרי 30 יום). מספר הת\"ז לא נשמר - רק 4 ספרות.")
@@ -594,22 +599,21 @@ class IdentityUploadWindow(tk.Toplevel):
         r = tk.Frame(b, bg=T.CARD_BG)
         r.pack(fill="x", pady=4)
         T.label(r, "מספר תעודת זהות:", 11, T.TEXT).pack(side="right")
-        tk.Entry(r, textvariable=self.num, font=T.F(12), justify="left", width=12, bg=T.CARD_BG_ALT, relief="flat",
-                 highlightthickness=2, highlightcolor=T.FOCUS).pack(side="right", padx=6)
+        tk.Entry(r, textvariable=self.num, font=T.F(12), justify="left", width=12).pack(side="right", padx=6)
         self.paths = {"doc": None, "selfie": None}
         self.labels = {}
         for key, text in (("doc", "צילום תעודת הזהות (הצד עם התמונה)"), ("selfie", "סלפי (פנים גלויות)")):
             row = tk.Frame(b, bg=T.CARD_BG)
             row.pack(fill="x", pady=3)
-            T.big_button(row, "בחירת קובץ...", lambda k=key: self.pick(k), size=10, pady=3).pack(side="left")
-            T.label(row, text, 11, T.TEXT).pack(side="right")
-            self.labels[key] = T.label(b, "לא נבחר קובץ", 9, T.TEXT_MUTED, anchor="e")
+            T.big_button(row, "בחירת קובץ...", lambda k=key: self.pick(k), size=11, pady=3).pack(side="left")
+            T.label(row, text, 11, T.TEXT, anchor="e").pack(side="right", fill="x", expand=True)
+            self.labels[key] = T.label(b, "לא נבחר קובץ", 10, T.TEXT_MUTED, anchor="e")
             self.labels[key].pack(fill="x")
         self.consent = tk.BooleanVar(value=False)
         tk.Checkbutton(b, text="אני מאשר/ת שימוש בתמונות ובמספר הת\"ז לאימות זהותי כמתנדב/ת בלבד",
-                       variable=self.consent, bg=T.CARD_BG, fg=T.TEXT, selectcolor=T.CARD_BG_ALT,
-                       activebackground=T.CARD_BG, font=T.F(10), anchor="e").pack(fill="x", pady=(8, 2))
-        self.send_btn = T.big_button(b, "שליחה לאימות", self.send, size=11, pady=5)
+                       variable=self.consent, bg=T.CARD_BG, fg=T.TEXT, justify="right",
+                       activebackground=T.CARD_BG, font=T.F(11), anchor="e").pack(fill="x", pady=(8, 2))
+        self.send_btn = T.primary_button(b, "שליחה לאימות", self.send, size=11, pady=5)
         self.send_btn.pack(anchor="e", pady=(6, 0))
         self.msg = T.label(b, "", 10, T.RED, anchor="e", wraplength=420)
         self.msg.pack(fill="x")
@@ -661,31 +665,28 @@ class MedicalWindow(tk.Toplevel):
         self.app = app
         self.title("מידע רפואי לחירום")
         self.configure(bg=T.BG)
-        self.geometry("560x680")
-        self.bind("<Escape>", lambda e: self.destroy())
-        c, b = T.card(self)
-        c.pack(fill="both", expand=True, padx=16, pady=16)
+        c, b = T.card(T.dialog(self, 560, close=self.destroy, padx=14, pady=14))
+        c.pack(fill="x")
         section_header(b, "🩺 מידע רפואי לחירום",
                        "מוצפן בשרת. מוצג רק למי שיש לו גישה מלאה לאירוע פעיל שלך (אנשי קשר מחוברים, ומתנדב "
                        "אחרי שקיבל את האירוע) - ורק אם סימנת שיתוף. אחרי סיום האירוע - לא מוצג.")
         self.vars = {}
         for key, label in MEDICAL_LABELS:
-            T.label(b, label, 10, T.TEXT_SECONDARY, anchor="e").pack(fill="x", pady=(6, 0))
+            T.label(b, label, 11, T.TEXT_SECONDARY, anchor="e").pack(fill="x", pady=(8, 2))
             v = tk.StringVar()
-            tk.Entry(b, textvariable=v, font=T.F(12), justify="right", bg=T.CARD_BG_ALT, relief="flat",
-                     highlightthickness=2, highlightcolor=T.FOCUS).pack(fill="x", ipady=4)
+            tk.Entry(b, textvariable=v, font=T.F(12), justify="right").pack(fill="x")
             self.vars[key] = v
         self.share = tk.BooleanVar(value=False)
         tk.Checkbutton(b, text="לשתף את המידע הזה עם מי שמגיב לאירוע חירום שלי", variable=self.share,
-                       font=T.F(11, "bold"), bg=T.CARD_BG, fg=T.TEXT, selectcolor=T.CARD_BG, anchor="e",
+                       font=T.F(11, "bold"), bg=T.CARD_BG, fg=T.TEXT, anchor="e", justify="right",
                        activebackground=T.CARD_BG).pack(fill="x", pady=(10, 0))
         T.label(b, "אל תכתוב/י כאן מידע שאינך רוצה שאדם זר (מתנדב) יראה במצב חירום. זה לא תחליף לתג רפואי.",
                 10, T.TEXT_MUTED, anchor="e", wraplength=480).pack(fill="x")
         row = tk.Frame(b, bg=T.CARD_BG)
         row.pack(fill="x", pady=(10, 0))
         T.primary_button(row, "💾 שמור בשרת", self.save, size=11, pady=6).pack(side="right")
-        self.status = T.label(row, "", 10, T.TEXT_SECONDARY)
-        self.status.pack(side="right", padx=8)
+        self.status = T.label(row, "", 11, T.TEXT_SECONDARY, anchor="e")
+        self.status.pack(side="right", fill="x", expand=True, padx=8)
         if app.client is None or not app.client.token:
             self.status.configure(text="❌ לא מחובר לשרת - לא ניתן לטעון/לשמור", fg=T.RED)
         else:
@@ -719,9 +720,8 @@ class VolunteerFeedbackWindow(tk.Toplevel):
         self.app, self.incident_id = app, incident_id
         self.title("דירוג המתנדבים שעזרו")
         self.configure(bg=T.BG)
-        self.bind("<Escape>", lambda e: self.destroy())
-        c, b = T.card(self)
-        c.pack(fill="both", expand=True, padx=16, pady=16)
+        c, b = T.card(T.dialog(self, 540, close=self.destroy, padx=14, pady=14))
+        c.pack(fill="x")
         section_header(b, "🙏 מי עזר לך?", "הדירוג עוזר לקהילה לסמוך על מתנדבים. דיווח על התנהגות לא תקינה "
                                           "נבדק, ומספר דיווחים משעה מתנדב עד לבדיקה.")
         self.rows = []
@@ -734,8 +734,8 @@ class VolunteerFeedbackWindow(tk.Toplevel):
             stars = tk.Frame(box, bg=T.CARD_BG_ALT)
             stars.pack(anchor="e", padx=8)
             for n in range(5, 0, -1):
-                tk.Radiobutton(stars, text=f"{n}★", variable=rating, value=n, font=T.F(11), bg=T.CARD_BG_ALT,
-                               indicatoron=False, padx=8, pady=3, selectcolor=T.LIGHT_BLUE).pack(side="right", padx=1)
+                tk.Radiobutton(stars, text=f"{n}★", variable=rating, value=n, font=T.F(12), bg=T.CARD_BG_ALT,
+                               fg=T.TEXT, activebackground=T.CARD_BG_ALT, padx=4, pady=6).pack(side="right", padx=2)
             report = tk.StringVar()
             T.label(box, "דיווח על בעיה (אופציונלי):", 10, T.TEXT_SECONDARY, T.CARD_BG_ALT, anchor="e").pack(fill="x", padx=8)
             tk.Entry(box, textvariable=report, font=T.F(11), justify="right", relief="flat").pack(fill="x", padx=8, pady=(0, 6))
@@ -787,7 +787,7 @@ class PhoneVerifyRow:
     def __init__(self, parent, client, bg):
         self.client = client
         self.frame = tk.Frame(parent, bg=bg)
-        self.frame.pack(fill="x", padx=20, pady=(0, 8))
+        self.frame.pack(fill="x", pady=(4, 0))
         self.bg = bg
         self.status = tk.Label(self.frame, text="", font=T.F(9), fg=T.TEXT_SECONDARY, bg=bg, anchor="e",
                                justify="right", wraplength=480)
@@ -828,7 +828,7 @@ class PhoneVerifyRow:
         _clear(self.body)
         sms = me.get("sms") or {}
         if not sms.get("configured"):
-            self.status.configure(text="ℹ️ לשרת אין ספק SMS מוגדר: אין אימות טלפון ואין גיבוי SMS. "
+            self.status.configure(text="ℹ️ לשרת אין ספק SMS מוגדר: אין אימות טלפון ואין גיבוי SMS.\n"
                                        "(מנהל השרת מגדיר Twilio - ראה DEPLOY_HE.md)", fg=T.TEXT_MUTED)
             return
         if not me.get("phone_last4"):
@@ -852,7 +852,7 @@ class PhoneVerifyRow:
                                                lambda r: self._bg(self.client.me, self._render))).pack(side="right")
         fb = tk.BooleanVar(value=bool(me.get("sms_fallback")))
         tk.Checkbutton(self.body, text="גיבוי SMS: אם האפליקציה שלי לא אישרה קבלת קריאת חירום תוך דקה - שלחו לי SMS "
-                                       "עם קישור מיקום (רק למספר מאומת)", variable=fb, bg=self.bg, anchor="e",
-                       justify="right", wraplength=460, font=T.F(9),
+                                       "עם קישור מיקום (רק למספר מאומת)", variable=fb, bg=self.bg, fg=T.TEXT,
+                       activebackground=self.bg, anchor="e", justify="right", wraplength=460, font=T.F(11),
                        command=lambda: self._bg(lambda: self.client.set_sms_fallback(fb.get()), lambda r: None)
                        ).pack(fill="x")

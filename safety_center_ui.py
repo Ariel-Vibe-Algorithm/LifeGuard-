@@ -9,23 +9,10 @@ GuidancePanel משמש גם בתוך מסך ה-SOS (main.py) - שם הוא מו�
 """
 
 import tkinter as tk
-from tkinter import ttk
 
 import guidance_engine
 import incident_store
 import ui_theme as T
-
-
-def _style_notebook(widget):
-    style = ttk.Style(widget)
-    try:
-        style.theme_use("clam")
-    except tk.TclError:
-        pass
-    style.configure("LG.TNotebook", background=T.BG, borderwidth=0)
-    style.configure("LG.TNotebook.Tab", background=T.CARD_BG, foreground=T.TEXT,
-                    padding=(18, 10), font=T.F(12, "bold"))
-    style.map("LG.TNotebook.Tab", background=[("selected", T.BLUE)], foreground=[("selected", T.ON_ACCENT)])
 
 
 class GuidancePanel(tk.Frame):
@@ -120,18 +107,17 @@ class GuidancePanel(tk.Frame):
                 saved = {}
         self.check_vars = {}
         for n, step in enumerate(result["steps"], start=1):
-            row = tk.Frame(self.steps_frame, bg=T.CARD_BG, highlightbackground=T.BORDER, highlightthickness=1)
-            row.pack(fill="x", pady=3)
+            _, row = T.surface(self.steps_frame, padding=10, pady=(0, 6))
+            rbg = row.cget("bg")
             var = tk.BooleanVar(value=saved.get(step["id"], {}).get("done", False))
             self.check_vars[step["id"]] = var
             cb = tk.Checkbutton(
-                row, text=f"{n}. {step['text']}", variable=var, font=T.F(12), fg=T.TEXT, bg=T.CARD_BG,
-                selectcolor=T.CARD_BG_ALT, activebackground=T.CARD_BG, activeforeground=T.TEXT,
+                row, text=f"{n}. {step['text']}", variable=var, font=T.F(12), fg=T.TEXT, bg=rbg,
+                activebackground=rbg, activeforeground=T.TEXT, takefocus=True,
                 anchor="e", justify="right", wraplength=self.text_wrap or (520 if self.compact else 640),
-                highlightthickness=2, highlightcolor=T.FOCUS, takefocus=True,
                 command=lambda sid=step["id"], v=var: self._toggle(checklist_id, sid, v),
             )
-            cb.pack(fill="x", padx=6, pady=(6, 0))
+            cb.pack(fill="x")
             src = step.get("source_info") or {}
             src_txt = f"מקור: {src.get('org', '?')}"
             if src.get("retrieved"):
@@ -140,7 +126,8 @@ class GuidancePanel(tk.Frame):
                 src_txt += " · ⚠️ לא אומת אוטומטית"
             if src.get("note"):
                 src_txt += f" · {src['note']}"
-            T.label(row, src_txt, 9, T.TEXT_MUTED, T.CARD_BG, anchor="e").pack(fill="x", padx=10, pady=(0, 4))
+            T.label(row, src_txt, 10, T.TEXT_MUTED, rbg, anchor="e", wraplength=self.text_wrap or 640).pack(
+                fill="x", padx=(0, 28))
         self.footer.configure(text=f"{result['disclaimer']}\nגרסת תוכן {result['content_version']} · "
                                    f"{result['review_status']}")
         if self.on_scenario_selected:
@@ -160,41 +147,36 @@ class SafetyCenterWindow(tk.Toplevel):
         super().__init__(master)
         self.username = username
         self.title("LifeGuard | מרכז בטיחות ומוכנות")
-        self.geometry("1000x860")
-        self.minsize(720, 600)
+        T.place_window(self, 900, 860)
+        self.minsize(560, 480)
         self.configure(bg=T.BG)
-        self.bind("<Escape>", lambda e: self.destroy())
-        _style_notebook(self)
 
-        T.label(self, "🧭 מרכז בטיחות ומוכנות", 20, T.TEXT, T.BG, bold=True).pack(pady=(14, 2))
-        T.label(self, "זמין גם בלי אינטרנט · Esc לסגירה · Ctrl+Tab למעבר בין לשוניות", 10,
-                T.TEXT_MUTED, T.BG).pack()
-        nb = ttk.Notebook(self, style="LG.TNotebook")
-        nb.pack(fill="both", expand=True, padx=12, pady=10)
-        nb.enable_traversal()
-        self.nb = nb
-
-        tab1, inner1 = self._scroll_tab(nb, "תרחישי חירום")
-        GuidancePanel(inner1, username, context_provider).pack(fill="both", expand=True)
-        tab2, inner2 = self._scroll_tab(nb, "מוכנות לחירום")
-        self._build_checklists(inner2)
-        tab3, inner3 = self._scroll_tab(nb, "התוכנית שלי")
-        self._build_plan(inner3)
-        tab4, inner4 = self._scroll_tab(nb, "מקורות")
-        self._build_sources(inner4)
+        T.label(self, "🧭 מרכז בטיחות ומוכנות", 20, T.TEXT, T.BG, bold=True, anchor="e").pack(
+            fill="x", padx=22, pady=(16, 2))
+        T.label(self, "זמין גם בלי אינטרנט · Esc לסגירה · Ctrl+Tab למעבר בין לשוניות", 11,
+                T.TEXT_MUTED, T.BG, anchor="e").pack(fill="x", padx=22, pady=(0, 10))
+        names = ("תרחישי חירום", "מוכנות לחירום", "התוכנית שלי", "מקורות")
+        self.tabs = T.TabView(self, [(n, n) for n in names], size=12)
+        self.tabs.pack(fill="both", expand=True, padx=16, pady=(0, 10))
+        self.tabs.bind_ctrl_tab(self)
+        inner = [self._scroll_tab(self.tabs.pages[n]) for n in names]
+        GuidancePanel(inner[0], username, context_provider).pack(fill="both", expand=True)
+        self._build_checklists(inner[1])
+        self._build_plan(inner[2])
+        self._build_sources(inner[3])
         if initial_tab:
             self.select_tab(initial_tab)
+        T.prepare_window(self, self.destroy)
 
     def select_tab(self, title):
-        for tab_id in self.nb.tabs():
-            if self.nb.tab(tab_id, "text") == title:
-                self.nb.select(tab_id)
-                return
+        if title in self.tabs.pages:
+            self.tabs.select(title)
 
-    def _scroll_tab(self, nb, title):
-        outer, inner = T.scrollable(nb)
-        nb.add(outer, text=title)
-        return outer, inner
+    def _scroll_tab(self, page):
+        outer, inner = T.scrollable(page)
+        outer.pack(fill="both", expand=True)
+        outer.bind_all_keys(self)
+        return inner
 
     # ---------- צ'קליסטים של מוכנות ----------
     def _build_checklists(self, parent):
@@ -207,10 +189,10 @@ class SafetyCenterWindow(tk.Toplevel):
         T.label(parent, "סמן/י מה כבר מוכן. ההתקדמות נשמרת במחשב.", 12, T.TEXT_SECONDARY,
                 anchor="e").pack(fill="x", padx=12, pady=8)
         for cl in checklists:
-            box = tk.Frame(parent, bg=T.CARD_BG, highlightbackground=T.BORDER, highlightthickness=1)
-            box.pack(fill="x", padx=10, pady=6)
+            c, box = T.card(parent)
+            c.pack(fill="x", padx=6, pady=(0, 12))
             header = tk.Frame(box, bg=T.CARD_BG)
-            header.pack(fill="x", padx=8, pady=(8, 2))
+            header.pack(fill="x", pady=(0, 4))
             title = T.label(header, cl["title"], 14, T.TEXT, T.CARD_BG, bold=True, anchor="e")
             title.pack(side="right")
             progress = T.label(header, "", 11, T.GREEN, T.CARD_BG)
@@ -234,17 +216,15 @@ class SafetyCenterWindow(tk.Toplevel):
                 text = item["text"]
                 cb = tk.Checkbutton(
                     box, text=text, variable=var, font=T.F(12), fg=T.TEXT, bg=T.CARD_BG,
-                    selectcolor=T.CARD_BG_ALT, activebackground=T.CARD_BG, activeforeground=T.TEXT,
-                    anchor="e", justify="right", wraplength=720, highlightthickness=2,
-                    highlightcolor=T.FOCUS,
+                    activebackground=T.CARD_BG, activeforeground=T.TEXT,
+                    anchor="e", justify="right", wraplength=720,
                     command=lambda c=cl["id"], i=item["id"], v=var, u=_update: (
                         incident_store.set_checklist_item(self.username, c, i, v.get()), u()),
                 )
-                cb.pack(fill="x", padx=10, pady=1)
-                T.label(box, f"מקור: {src.get('org', '?')} · {src.get('retrieved', '')}", 9,
-                        T.TEXT_MUTED, T.CARD_BG, anchor="e").pack(fill="x", padx=14)
+                cb.pack(fill="x", pady=(6, 0))
+                T.label(box, f"מקור: {src.get('org', '?')} · {src.get('retrieved', '')}", 10,
+                        T.TEXT_MUTED, T.CARD_BG, anchor="e", wraplength=700).pack(fill="x", padx=(0, 28))
             _update()
-            tk.Frame(box, bg=T.CARD_BG, height=6).pack()
 
     # ---------- תוכנית בטיחות אישית ----------
     def _build_plan(self, parent):
@@ -260,16 +240,17 @@ class SafetyCenterWindow(tk.Toplevel):
             ("meeting_points", "📍 נקודות מפגש מוסכמות", "למשל: הכניסה לגן העירוני, בית סבתא"),
             ("fallback_destinations", "🏠 יעדים חלופיים (אם אי אפשר לחזור הביתה)", "למשל: חבר/ה, תחנת משטרה קרובה"),
         ):
-            box = tk.Frame(parent, bg=T.CARD_BG, highlightbackground=T.BORDER, highlightthickness=1)
-            box.pack(fill="x", padx=10, pady=6)
-            T.label(box, title, 13, T.TEXT, T.CARD_BG, bold=True, anchor="e").pack(fill="x", padx=10, pady=(8, 0))
-            T.label(box, f"שם · כתובת · הערה ({hint})", 10, T.TEXT_MUTED, T.CARD_BG, anchor="e").pack(fill="x", padx=10)
+            c, box = T.card(parent)
+            c.pack(fill="x", padx=6, pady=(0, 12))
+            T.label(box, title, 13, T.TEXT, T.CARD_BG, bold=True, anchor="e").pack(fill="x")
+            T.label(box, f"שם · כתובת · הערה ({hint})", 11, T.TEXT_MUTED, T.CARD_BG, anchor="e",
+                    wraplength=700).pack(fill="x", pady=(2, 4))
             rows_frame = tk.Frame(box, bg=T.CARD_BG)
-            rows_frame.pack(fill="x", padx=8)
+            rows_frame.pack(fill="x")
             for item in plan.get(key) or [{}]:
                 self._add_place_row(rows_frame, key, item)
-            T.big_button(box, "+ הוסף", lambda f=rows_frame, k=key: self._add_place_row(f, k, {}),
-                         size=10, pady=4).pack(anchor="e", padx=10, pady=6)
+            T.big_button(box, "➕ הוסף", lambda f=rows_frame, k=key: self._add_place_row(f, k, {}),
+                         size=11, pady=4).pack(anchor="e", pady=(6, 0))
 
         self.plan_texts = {}
         for key, title in (
@@ -277,19 +258,18 @@ class SafetyCenterWindow(tk.Toplevel):
             ("medical_notes", "💊 מידע רפואי למסירה למוקד (תרופות, אלרגיות, מצבים רפואיים)"),
             ("household_contacts", "☎️ טלפונים חשובים (גם למקרה שאין גישה לטלפון) - מומלץ להדפיס"),
         ):
-            box = tk.Frame(parent, bg=T.CARD_BG, highlightbackground=T.BORDER, highlightthickness=1)
-            box.pack(fill="x", padx=10, pady=6)
-            T.label(box, title, 13, T.TEXT, T.CARD_BG, bold=True, anchor="e").pack(fill="x", padx=10, pady=(8, 2))
-            txt = tk.Text(box, height=4, font=T.F(12), bg=T.CARD_BG_ALT, fg=T.TEXT, insertbackground=T.TEXT,
-                          wrap="word", bd=0, highlightthickness=2, highlightcolor=T.FOCUS)
+            c, box = T.card(parent)
+            c.pack(fill="x", padx=6, pady=(0, 12))
+            T.label(box, title, 13, T.TEXT, T.CARD_BG, bold=True, anchor="e", wraplength=700).pack(fill="x", pady=(0, 6))
+            txt = tk.Text(box, height=4, font=T.F(12), wrap="word", padx=8, pady=6)
             txt.tag_configure("rtl", justify="right")
             txt.insert("1.0", plan.get(key) or "", "rtl")
-            txt.pack(fill="x", padx=10, pady=(0, 10))
+            txt.pack(fill="x")
             self.plan_texts[key] = txt
 
         bottom = tk.Frame(parent, bg=T.BG)
         bottom.pack(fill="x", padx=10, pady=10)
-        T.big_button(bottom, "💾 שמור תוכנית", self._save_plan, bg=T.RED_DARK, size=13).pack(side="right")
+        T.primary_button(bottom, "💾 שמור תוכנית", self._save_plan, size=13).pack(side="right")
         self.plan_status = T.label(bottom, "", 12, T.GREEN)
         self.plan_status.pack(side="right", padx=12)
         if plan.get("updated_at"):
@@ -301,18 +281,19 @@ class SafetyCenterWindow(tk.Toplevel):
         row = tk.Frame(frame, bg=T.CARD_BG)
         row.pack(fill="x", pady=2)
         vars_ = {}
-        for field, width in (("name", 18), ("address", 26), ("notes", 22)):
+        drop = tk.Frame(row, bg=T.CARD_BG)
+        drop.pack(side="left")
+        for field, width in (("name", 12), ("address", 18), ("notes", 14)):
             var = tk.StringVar(value=item.get(field, ""))
-            tk.Entry(row, textvariable=var, font=T.F(11), width=width, justify="right", bg=T.CARD_BG_ALT,
-                     fg=T.TEXT, insertbackground=T.TEXT, relief="flat", highlightthickness=2,
-                     highlightcolor=T.FOCUS).pack(side="right", padx=3, ipady=4)
+            tk.Entry(row, textvariable=var, font=T.F(11), width=width, justify="right").pack(
+                side="right", fill="x", expand=True, padx=(4, 0))
             vars_[field] = var
         entry = {"frame": row, "vars": vars_}
 
         def _remove():
             row.destroy()
             self.plan_rows[key].remove(entry)
-        T.big_button(row, "✕", _remove, size=10, padx=8, pady=2).pack(side="right", padx=3)
+        T.big_button(drop, "🗑 הסר", _remove, size=10, padx=10, pady=2).pack()
         self.plan_rows[key].append(entry)
 
     def _save_plan(self):
@@ -340,16 +321,16 @@ class SafetyCenterWindow(tk.Toplevel):
         T.label(parent, content["disclaimer"], 11, T.TEXT_SECONDARY, anchor="e", wraplength=780).pack(fill="x", padx=12, pady=(2, 10))
         levels = content["verification_levels"]
         for sid, src in content["sources"].items():
-            box = tk.Frame(parent, bg=T.CARD_BG, highlightbackground=T.BORDER, highlightthickness=1)
-            box.pack(fill="x", padx=10, pady=4)
-            T.label(box, f"{src['org']} - {src['title']}", 12, T.TEXT, T.CARD_BG, bold=True, anchor="e").pack(fill="x", padx=10, pady=(6, 0))
+            c, box = T.card(parent, padding=12)
+            c.pack(fill="x", padx=6, pady=(0, 8))
+            T.label(box, f"{src['org']} - {src['title']}", 12, T.TEXT, T.CARD_BG, bold=True, anchor="e",
+                    wraplength=720).pack(fill="x")
             if src.get("url"):
-                url = tk.Entry(box, font=T.F(10), fg=T.BLUE, bg=T.CARD_BG, relief="flat", justify="left",
-                               readonlybackground=T.CARD_BG)
+                url = tk.Entry(box, font=T.F(10), fg=T.LINK, justify="left", readonlybackground=T.CARD_BG_ALT)
                 url.insert(0, src["url"])
                 url.configure(state="readonly")
-                url.pack(fill="x", padx=10)
+                url.pack(fill="x", pady=4)
             color = T.YELLOW if src["verification"] != "content_checked" else T.GREEN
             T.label(box, f"נבדק: {src['retrieved']} · {levels.get(src['verification'], '')}"
                     + (f" · {src['note']}" if src.get("note") else ""),
-                    10, color, T.CARD_BG, anchor="e", wraplength=760).pack(fill="x", padx=10, pady=(0, 6))
+                    10, color, T.CARD_BG, anchor="e", wraplength=720).pack(fill="x")

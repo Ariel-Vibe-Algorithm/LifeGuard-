@@ -43,8 +43,9 @@ class VoiceTrainingWindow(tk.Toplevel):
         self.trainer = trainer or PK.train
         self.store = PK.store_for(app.username)
         self.title("LifeGuard | אימון קולי אישי")
-        self.geometry("640x720")
+        T.place_window(self, 640, 740)
         self.configure(bg=T.BG)
+        T.prepare_window(self, self.destroy)
         self.phrases = phrases_for(app.username)
         self.counts = {pid: len(PK.load_takes(self.store).get(pid, [])) for pid, _, _ in self.phrases}
 

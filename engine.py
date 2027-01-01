@@ -41,6 +41,7 @@ _SOURCE_LABELS = {
     "voice": "פקודה קולית", "safety_timer": "טיימר בטיחות שפג", "manual": "הפעלה ידנית",
     "duress": "ביטוי כפייה", "silent_voice": "ביטוי אזעקה שקטה",
     "wellness_check": "אין תשובה ל'הכל בסדר?' (נפילה / עצירה פתאומית / אין קליטה)",
+    "hazard_no_answer": "התראת סכנה בלי תשובה במשך דקה",
 }
 
 
@@ -124,13 +125,21 @@ class LifeGuardEngine:
         # "הכל בסדר?" אחרי נפילה / עצירה פתאומית / אין קליטה (wellness_check.py). הממשק מחבר ask.
         import wellness_check
         self.wellness = wellness_check.WellnessMonitor(self)
-        # התראות סכנה אינטראקטיביות (hazard_alerts / hazard_monitor): הזיהוי רק מציע - לעולם לא SOS לבד
+        # התראות סכנה אינטראקטיביות (hazard_alerts / hazard_monitor): הזיהוי רק מציע. חלון שלא נענה דקה -> SOS
+        # (hazard_no_answer.py)
+        import hazard_no_answer
+        self.hazard_wait = hazard_no_answer.NoAnswer(self)
         import hazard_monitor
         self.on_hazard_alert = lambda kind, alert: None      # main.py מחבר לחלון ההתראה
         self.hazard_monitor = hazard_monitor.HazardMonitor(
             self.username, can_show=self._hazard_can_show,
             on_alert=lambda kind, alert: self.on_hazard_alert(kind, alert), area_fn=self._hazard_area,
-            walking_fn=self.is_safety_timer_active)
+            walking_fn=self.is_safety_timer_active, on_sounds=lambda: self.on_danger_changed())
+        self.on_danger_changed = lambda: None                # main.py: רענון מיידי של מד הסכנה
+        # שיח אלים (איומים / קללות בצעקות): אותו מאזין ואותו תמלול, והתוצאה היא חלון ששואל
+        import danger_speech
+        self.danger_speech = danger_speech.Monitor(self.username, self.hazard_monitor.report_speech,
+                                                   shouted=self.hazard_monitor.shouted)
         self._hz_area = {"checked": 0.0, "located": 0.0, "area": None}
         self._meter_loc = {"checked": 0.0, "loc": None}
         self._meter_rating = None
@@ -176,6 +185,7 @@ class LifeGuardEngine:
 
     def _new_incident(self, kind, trigger_source, confidential=False):
         """יוצר current_event + רשומת היסטוריה. נקרא תחת _state_lock."""
+        self.hazard_wait.cancel_all()      # כבר יש אירוע: התראות פתוחות לא יפתחו עוד אחד אחריו
         now = time.time()
         event_id = f"lg-{self.username}-{int(now * 1000)}"
         self.current_event = {
@@ -586,7 +596,9 @@ class LifeGuardEngine:
                                          event_client_id=(self.current_event or {}).get("event_id"))
             except Exception:  # noqa: BLE001
                 pass
-        self._start_tracking_threads(include_siren=True, include_voice_warning=True)
+        # שיח אלים שלא נענה: בלי סירנה, מי שמאיים כנראה בחדר
+        noise = not (self.current_event or {}).get("no_siren")
+        self._start_tracking_threads(include_siren=noise, include_voice_warning=noise)
         # שידור טקסט ראשוני מיידי + מיקום חי + חיפוש מקום/מסלול בטוח (במקביל, לא חוסמים)
         threading.Thread(target=self._initial_broadcast, daemon=True).start()
         threading.Thread(target=self._find_safe_route, daemon=True).start()
@@ -640,10 +652,11 @@ class LifeGuardEngine:
         """An automatic SOS ("הכל בסדר?") carries its own risk and the server trigger, so the server applies its
         confidence check (privacy.activation_for) exactly as for Android. Manual sources are left untouched."""
         auto = self._pending_auto
-        if source != "wellness_check" or not auto or self.current_event is None:
+        if source not in ("wellness_check", "hazard_no_answer") or not auto or self.current_event is None:
             return
         self.current_event["risk_assessment"] = auto["risk"]
         self.current_event["server_trigger"] = auto["trigger"]
+        self.current_event["no_siren"] = bool(auto.get("no_siren"))
 
     def prefers_silent_escalation(self):
         """True when the user chose a silent alarm for the current safety timer: an automatic escalation must then
@@ -653,15 +666,45 @@ class LifeGuardEngine:
     def escalate_from_wellness(self, server_trigger, risk, silent):
         """"הכל בסדר?" escalation (wellness_check): no answer / "I need help". silent -> silent alert, else SOS
         without countdown (as before). The risk and trigger go to the server with the incident."""
-        self._pending_auto = {"trigger": server_trigger, "risk": risk}
+        return self._escalate_auto(server_trigger, risk, silent, "wellness_check")
+
+    def escalate_from_hazard(self, alert):
+        """חלון סכנה שלא נענה דקה (hazard_no_answer) -> SOS בלי ספירה נוספת: הדקה הייתה הספירה."""
+        if self.state not in (State.IDLE, State.FEEDBACK):
+            return False
+        import hazard_alerts
+        import hazard_no_answer
+        silent = self.prefers_silent_escalation()
+        trigger, risk = hazard_no_answer.risk(alert)
+        (self._log_silent if silent else self.log)("🚨 לא הייתה תשובה להתראת סכנה במשך דקה - מפעיל "
+                                                   + ("אזעקה שקטה" if silent else "SOS"))
+        try:
+            self.hazard_respond(alert, "no_answer")
+        except Exception as exc:  # noqa: BLE001 - a failed history write must never stop the SOS
+            alert["response"] = "no_answer"             # the window still closes
+            self._storage_failure(exc)
+        return self._escalate_auto(trigger, risk, silent, hazard_no_answer.SOURCE,
+                                   no_siren=alert["category"] in hazard_alerts.DISCREET)
+
+    def confirm_active_sos(self):
+        """"זה אמיתי" במסך ה-SOS אחרי הפעלה אוטומטית: השרת מצרף גם מתנדבים (privacy.confirm_incident)."""
+        ev = self.current_event
+        if ev is None or self.state != State.ACTIVE_SOS:
+            return False
+        self.gateway.confirm(ev["event_id"])
+        self._record("user_action", "המשתמש/ת אישר/ה שזה חירום אמיתי", incident_store.PROVENANCE_CONFIRMED)
+        return True
+
+    def _escalate_auto(self, server_trigger, risk, silent, source, no_siren=False):
+        self._pending_auto = {"trigger": server_trigger, "risk": risk, "no_siren": no_siren}
         try:
             if silent:
-                self._pending_silent_source = "wellness_check"
+                self._pending_silent_source = source
                 return self.trigger_silent()
-            return self.trigger(force_panic=True, source="wellness_check")
+            return self.trigger(force_panic=True, source=source)
         finally:
             self._pending_auto = None
-            if self._pending_silent_source == "wellness_check":
+            if self._pending_silent_source == source:
                 self._pending_silent_source = None      # not used (engine busy) - must not stick to another alert
 
     def trigger_silent(self):
@@ -1063,6 +1106,8 @@ class LifeGuardEngine:
             on_fake_call=self._handle_fake_call_phrase,
             danger_fn=self._cloud_speech_now,
             on_audio=self.hazard_monitor.feed,
+            on_window=self.hazard_monitor.feed_window,
+            on_speech=self.danger_speech.feed,
         )
         self.hazard_monitor.start()
         self._voice_listener.start()
@@ -1595,6 +1640,7 @@ class LifeGuardEngine:
     def hazard_respond(self, alert, response, reason=None):
         """רישום תגובת המשתמש/ת וסגירת האירוע (שקט לפי סוג התגובה). לא מבצע את הפעולה עצמה."""
         import hazard_alerts
+        self.hazard_wait.answered(alert)
         hazard_alerts.record_response(self.username, alert, response, reason)
         self.hazard_monitor.manager.close(alert, response)
         # "false alarm" on a danger-sound popup: the same sound won't pop up again (false_alarm_memory.py)
@@ -1717,6 +1763,7 @@ class LifeGuardEngine:
         self._gps_stop.set()
         self._camera_stop.set()
         self._live_monitor_stop.set()
+        self.hazard_wait.cancel_all()
         self.hazard_monitor.stop()
         self.stop_voice_trigger()
         self._voice_warning_stop.set()

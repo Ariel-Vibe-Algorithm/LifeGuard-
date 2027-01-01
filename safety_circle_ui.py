@@ -49,15 +49,17 @@ class SafetyCircleScreen(tk.Frame):
         cols.pack(fill="both", expand=True, padx=18, pady=12)
         right = tk.Frame(cols, bg=T.BG)
         left = tk.Frame(cols, bg=T.BG)
-        right.pack(side="right", fill="both", expand=True, padx=(8, 0))
-        left.pack(side="right", fill="both", expand=True, padx=(0, 8))
+        cols.columnconfigure(0, weight=1, uniform="c")
+        cols.columnconfigure(1, weight=1, uniform="c")
+        right.grid(row=0, column=1, sticky="nsew", padx=(8, 0))
+        left.grid(row=0, column=0, sticky="nsew", padx=(0, 8))
 
         bar = tk.Frame(right, bg=T.BG)
         bar.pack(fill="x", pady=(0, 8))
         T.label(bar, "👨‍👩‍👧 מעגל הביטחון", 18, T.TEXT, bg=T.BG, bold=True).pack(side="right")
-        T.big_button(bar, "🔄 רענון", self.refresh, size=10, pady=4).pack(side="left")
-        self.updated_label = T.label(bar, "", 10, T.TEXT_MUTED, bg=T.BG)
-        self.updated_label.pack(side="left", padx=8)
+        T.big_button(bar, "🔄 רענון", self.refresh, size=11, pady=4).pack(side="left")
+        self.updated_label = T.label(right, "", 10, T.TEXT_MUTED, bg=T.BG, anchor="e")
+        self.updated_label.pack(fill="x")
         self.banner = T.label(right, "", 11, T.TEXT, bg=T.BG, anchor="e", wraplength=520)
         self.banner.pack(fill="x", pady=(0, 8))
         self.status = T.label(right, "", 11, T.GREEN, bg=T.BG, anchor="e", wraplength=520)
@@ -77,8 +79,8 @@ class SafetyCircleScreen(tk.Frame):
         row = tk.Frame(b, bg=T.CARD_BG)
         row.pack(fill="x")
         self.code_var = tk.StringVar()
-        self._entry(row, self.code_var, self.check_code).pack(side="right", fill="x", expand=True, ipady=5)
-        T.primary_button(row, "בדוק קוד", self.check_code, size=11, pady=4).pack(side="right", padx=(0, 6))
+        T.primary_button(row, "בדוק קוד", self.check_code, size=11, pady=4).pack(side="left", padx=(0, 6))
+        self._entry(row, self.code_var, self.check_code).pack(side="right", fill="x", expand=True)
         self.code_box = tk.Frame(b, bg=T.CARD_BG)
         self.code_box.pack(fill="x", pady=(6, 0))
 
@@ -103,25 +105,24 @@ class SafetyCircleScreen(tk.Frame):
         row = tk.Frame(b, bg=T.CARD_BG)
         row.pack(fill="x", pady=(2, 8))
         self.username_var = tk.StringVar()
-        self._entry(row, self.username_var, self.invite_username).pack(side="right", fill="x", expand=True, ipady=5)
-        T.primary_button(row, "הזמן", self.invite_username, size=11, pady=4).pack(side="right", padx=(0, 6))
+        T.primary_button(row, "הזמן", self.invite_username, size=11, pady=4).pack(side="left", padx=(0, 6))
+        self._entry(row, self.username_var, self.invite_username).pack(side="right", fill="x", expand=True)
 
         T.label(b, "לפי מספר טלפון (גם למי שעוד לא התקין):", 11, T.TEXT, anchor="e").pack(fill="x")
-        row = tk.Frame(b, bg=T.CARD_BG)
-        row.pack(fill="x", pady=(2, 2))
         self.phone_var, self.phone_name_var = tk.StringVar(), tk.StringVar()
-        self._entry(row, self.phone_var, self.invite_phone, width=16).pack(side="right", ipady=5)
-        T.label(row, "שם:", 10, T.TEXT_MUTED).pack(side="right", padx=(8, 2))
-        self._entry(row, self.phone_name_var, self.invite_phone, width=12).pack(side="right", ipady=5)
-        T.primary_button(row, "הזמן", self.invite_phone, size=11, pady=4).pack(side="right", padx=(6, 0))
+        self._entry(b, self.phone_var, self.invite_phone).pack(fill="x", pady=(2, 6))
+        T.label(b, "שם (לא חובה):", 11, T.TEXT, anchor="e").pack(fill="x")
         row = tk.Frame(b, bg=T.CARD_BG)
-        row.pack(fill="x", pady=(4, 2))
-        T.big_button(row, "📇 מקובץ אנשי קשר (vcf/csv)", self.import_contacts, size=10, pady=4).pack(side="right")
+        row.pack(fill="x", pady=(2, 8))
+        T.primary_button(row, "הזמן", self.invite_phone, size=11, pady=4).pack(side="left", padx=(0, 6))
+        self._entry(row, self.phone_name_var, self.invite_phone).pack(side="right", fill="x", expand=True)
+        T.label(b, "דרכים נוספות:", 11, T.TEXT, anchor="e").pack(fill="x", pady=(0, 2))
+        row = T.FlowRow(b)
+        row.pack(fill="x")
+        row.add(T.big_button(row, "📇 מקובץ אנשי קשר (vcf/csv)", self.import_contacts, size=11, pady=4))
         if contacts_import.outlook_available():
-            T.big_button(row, "📧 מ-Outlook", self.import_outlook, size=10, pady=4).pack(side="right", padx=(6, 0))
-        row2 = tk.Frame(b, bg=T.CARD_BG)             # שורה נפרדת: שלושה כפתורים בשורה אחת נחתכו בחלון צר
-        row2.pack(fill="x", pady=(4, 2))
-        T.big_button(row2, "🔗 צור קוד הזמנה לשיתוף", self.invite_code, size=10, pady=4).pack(side="right")
+            row.add(T.big_button(row, "📧 מ-Outlook", self.import_outlook, size=11, pady=4))
+        row.add(T.big_button(row, "🔗 צור קוד הזמנה לשיתוף", self.invite_code, size=11, pady=4))
         self.picker = tk.Frame(b, bg=T.CARD_BG)
         self.picker.pack(fill="x")
         self.share_box = tk.Frame(b, bg=T.CARD_BG)
@@ -140,9 +141,7 @@ class SafetyCircleScreen(tk.Frame):
 
     # ------------------------------------------------------------ helpers
     def _entry(self, parent, var, on_enter, width=None):
-        e = tk.Entry(parent, textvariable=var, font=T.F(12), justify="right", bg=T.CARD_BG_ALT, fg=T.TEXT,
-                     relief="flat", highlightthickness=2, highlightcolor=T.FOCUS, insertbackground=T.TEXT,
-                     **({"width": width} if width else {}))
+        e = tk.Entry(parent, textvariable=var, font=T.F(12), justify="right", **({"width": width} if width else {}))
         e.bind("<Return>", lambda ev: on_enter())
         return e
 
@@ -225,17 +224,19 @@ class SafetyCircleScreen(tk.Frame):
         if not items:
             T.label(self.received_list, "אין הזמנות ממתינות", 11, T.TEXT_MUTED, anchor="e").pack(fill="x")
         for inv in items:
-            row = tk.Frame(self.received_list, bg=T.YELLOW_BG)
-            row.pack(fill="x", pady=3)
+            box = tk.Frame(self.received_list, bg=T.YELLOW_BG)
+            box.pack(fill="x", pady=3)
             txt = f"{inv['from_display']} (@{inv['from']}) מבקש/ת שתהיה/י איש קשר לחירום"
             if inv.get("via_phone"):
                 txt += " · נשלח למספר הטלפון שלך"
-            T.label(row, txt, 11, T.TEXT, T.YELLOW_BG, anchor="e", wraplength=330).pack(side="right", padx=6, pady=4)
+            T.label(box, txt, 12, T.TEXT, T.YELLOW_BG, anchor="e", wraplength=440).pack(fill="x", padx=12, pady=(8, 2))
+            row = T.FlowRow(box, bg=T.YELLOW_BG)
+            row.pack(fill="x", padx=10, pady=(0, 8))
             if inv.get("awaiting_confirmation"):
-                T.chip(row, "אישרת · ממתין לאישור השולח", "pending").pack(side="left", padx=6)
+                row.add(T.chip(row, "אישרת · ממתין לאישור השולח", "pending"))
                 continue
-            T.big_button(row, "דחה", lambda i=inv: self.respond(i, False), size=10, pady=3).pack(side="left", padx=3)
-            T.big_button(row, "אשר", lambda i=inv: self.respond(i, True), bg=T.GREEN, size=10, pady=3).pack(side="left", padx=3)
+            row.add(T.big_button(row, "אשר", lambda i=inv: self.respond(i, True), bg=T.GREEN, size=11, pady=3))
+            row.add(T.big_button(row, "דחה", lambda i=inv: self.respond(i, False), size=11, pady=3))
 
     def _render_people(self, frame, people, scope, empty, verb):
         self._clear(frame)
@@ -243,15 +244,19 @@ class SafetyCircleScreen(tk.Frame):
             T.label(frame, empty, 11, T.TEXT_MUTED, anchor="e").pack(fill="x")
         for p in people:
             row = tk.Frame(frame, bg=T.CARD_BG)
-            row.pack(fill="x", pady=2)
-            T.label(row, f"{p['display_name']} (@{p['username']})", 12, T.TEXT).pack(side="right")
-            T.chip(row, "מחובר", "ok").pack(side="right", padx=6)
-            T.label(row, f"מאז {_when(p.get('connected_at'))}", 10, T.TEXT_MUTED).pack(side="right")
-            btn = T.big_button(row, verb, None, size=9, pady=2, padx=8)
+            row.pack(fill="x", pady=3)
+            btn = T.big_button(row, verb, None, size=11, pady=2, padx=12)
+            btn.pack(side="left")
+            who = tk.Frame(row, bg=T.CARD_BG)
+            who.pack(side="right", fill="x", expand=True)
+            top = tk.Frame(who, bg=T.CARD_BG)
+            top.pack(fill="x")
+            T.label(top, f"{p['display_name']} (@{p['username']})", 12, T.TEXT).pack(side="right")
+            T.chip(top, "מחובר", "ok").pack(side="right", padx=8)
+            T.label(who, f"מאז {_when(p.get('connected_at'))}", 10, T.TEXT_MUTED, anchor="e").pack(fill="x")
             btn.configure(command=lambda u=p["username"], b=btn: self._two_step(
                 ("disc", scope, u), b, "לחץ/י שוב לאישור", lambda: self.disconnect(u, scope)))
             T.bind_activate(btn, btn.invoke)
-            btn.pack(side="left")
 
     def _render_sent(self, items):
         self._clear(self.sent_list)
@@ -276,25 +281,24 @@ class SafetyCircleScreen(tk.Frame):
                     else f"{txt} · {_when(inv.get('responded_at') or inv['expires_at'])}")
             T.label(box, meta + (f" · נשלח שוב {inv['resend_count']} פעמים" if inv["resend_count"] else ""),
                     10, T.TEXT_MUTED, anchor="e").pack(fill="x", padx=6)
-            actions = tk.Frame(box, bg=T.CARD_BG)
+            actions = T.FlowRow(box, bg=T.CARD_BG)
             actions.pack(fill="x", padx=6, pady=(2, 4))
             if inv.get("awaiting_confirmation"):
                 T.label(box, f"⚠️ {inv['accepted_by_display']} (@{inv['accepted_by']}) אישר/ה את ההזמנה לטלפון. "
                              "מספרי טלפון בשרת אינם מאומתים - אשר/י רק אם זה באמת האדם שהזמנת.",
                         10, T.YELLOW, anchor="e", wraplength=420).pack(fill="x", padx=6, before=actions)
-                T.big_button(actions, "✅ כן, זה הוא/היא", lambda i=inv: self.confirm(i, True), bg=T.GREEN,
-                             size=10, pady=3).pack(side="right")
-                T.big_button(actions, "זה לא האדם", lambda i=inv: self.confirm(i, False), size=10,
-                             pady=3).pack(side="right", padx=6)
+                actions.add(T.big_button(actions, "✅ כן, זה הוא/היא", lambda i=inv: self.confirm(i, True), bg=T.GREEN,
+                                         size=11, pady=3))
+                actions.add(T.big_button(actions, "זה לא האדם", lambda i=inv: self.confirm(i, False), size=11, pady=3))
                 continue
             if inv["status"] in ("pending", "expired") and inv.get("resends_left", 0) > 0:
-                T.big_button(actions, "📨 שלח שוב", lambda i=inv: self.resend(i), size=10, pady=3).pack(side="right")
+                actions.add(T.big_button(actions, "📨 שלח שוב", lambda i=inv: self.resend(i), size=11, pady=3))
             if inv["status"] == "pending":
-                btn = T.big_button(actions, "בטל הזמנה", None, size=10, pady=3)
+                btn = T.big_button(actions, "בטל הזמנה", None, size=11, pady=3)
                 btn.configure(command=lambda i=inv, b=btn: self._two_step(
                     ("cancel", i["id"]), b, "לחץ/י שוב לביטול", lambda: self.cancel(i)))
                 T.bind_activate(btn, btn.invoke)
-                btn.pack(side="right", padx=6)
+                actions.add(btn)
 
     def _show_share(self, inv):
         """קוד חד-פעמי מוצג פעם אחת (השרת שומר רק hash). העתקה ללוח כדי לשלוח מהטלפון."""
@@ -307,7 +311,7 @@ class SafetyCircleScreen(tk.Frame):
         T.label(box, f"קוד ההזמנה: {inv['code']}", 16, T.BRAND, T.LIGHT_BLUE, bold=True).pack(anchor="e", padx=8, pady=(6, 0))
         T.label(box, "שלח/י את ההודעה הזו מהטלפון שלך (SMS / WhatsApp). הקוד יוצג רק עכשיו.", 10,
                 T.TEXT_SECONDARY, T.LIGHT_BLUE, anchor="e", wraplength=420).pack(fill="x", padx=8)
-        txt = tk.Text(box, height=5, font=T.F(10), wrap="word", bg=T.CARD_BG, fg=T.TEXT, bd=0, padx=6, pady=4)
+        txt = tk.Text(box, height=5, font=T.F(10), wrap="word", bg=T.CARD_BG, fg=T.TEXT, padx=6, pady=4)
         txt.tag_configure("rtl", justify="right")
         txt.insert("1.0", msg, "rtl")
         txt.configure(state="disabled")
@@ -373,9 +377,8 @@ class SafetyCircleScreen(tk.Frame):
         T.label(self.picker, f"נמצאו {len(self._contacts)} מספרים. בחר/י איש קשר:", 10, T.TEXT_MUTED,
                 anchor="e").pack(fill="x", pady=(6, 0))
         q = tk.StringVar()
-        self._entry(self.picker, q, lambda: None).pack(fill="x", ipady=3)
-        lb = tk.Listbox(self.picker, height=6, font=T.F(11), justify="right", activestyle="dotbox",
-                        highlightthickness=2, highlightcolor=T.FOCUS)
+        self._entry(self.picker, q, lambda: None).pack(fill="x")
+        lb = tk.Listbox(self.picker, height=6, font=T.F(11), justify="right", activestyle="dotbox")
         lb.pack(fill="x", pady=(2, 0))
         shown = []
 
@@ -453,6 +456,6 @@ class SafetyCircleScreen(tk.Frame):
                 self._act(lambda cl: cl.redeem_code(code, accept),
                           f"✅ את/ה עכשיו איש קשר לחירום של {p['from_display']}" if accept else "ההזמנה נדחתה",
                           lambda res: (self.code_var.set(""), self._clear(self.code_box)))
-            T.big_button(r, "אשר", lambda: redeem(True), bg=T.GREEN, size=10, pady=3).pack(side="left", padx=3)
-            T.big_button(r, "דחה", lambda: redeem(False), size=10, pady=3).pack(side="left", padx=3)
+            T.big_button(r, "אשר", lambda: redeem(True), bg=T.GREEN, size=11, pady=3).pack(side="right", padx=3)
+            T.big_button(r, "דחה", lambda: redeem(False), size=11, pady=3).pack(side="right", padx=3)
         run_bg(self.app, lambda: c.preview_code(code), show, lambda e: self._say(f"❌ {_err(e)}", False))

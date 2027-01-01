@@ -120,24 +120,21 @@ class PrivacyWindow(tk.Toplevel):
         super().__init__(master)
         self.app = app
         self.title("LifeGuard | היסטוריית פרטיות והרשאות")
-        self.geometry("980x760")
+        T.place_window(self, 980, 780)
         self.configure(bg=T.BG)
-        self.bind("<Escape>", lambda e: self.destroy())
         top = tk.Frame(self, bg=T.BG)
         top.pack(fill="x", padx=14, pady=(12, 4))
         T.label(top, "🔐 פרטיות: מי קיבל מה, ומתי", 17, T.TEXT, bold=True).pack(side="right")
         self.status = T.label(top, "", 10, T.TEXT_SECONDARY)
         self.status.pack(side="left")
-        tabs = tk.Frame(self, bg=T.BG)
-        tabs.pack(fill="x", padx=14)
-        self.pages = {}
-        for key, label in (("history", "היסטוריה"), ("perms", "הרשאות פעילות"), ("guardian", "הורה-ילד")):
-            T.big_button(tabs, label, lambda k=key: self.show(k), bg=T.CARD_BG_ALT, size=11, pady=4).pack(
-                side="right", padx=3)
+        self.tab_var = tk.StringVar(master=self, value="history")
+        T.Segmented(self, (("history", "היסטוריה"), ("perms", "הרשאות פעילות"), ("guardian", "הורה-ילד")), self.tab_var,
+                    command=lambda *_a: self.show(self.tab_var.get()), size=12).pack(fill="x", padx=14, pady=(4, 0))
         self.body = tk.Frame(self, bg=T.BG)
         self.body.pack(fill="both", expand=True, padx=14, pady=8)
         self.events = []
         self.show("history")
+        T.prepare_window(self, self.destroy)
 
     def client(self):
         c = self.app.client
@@ -150,27 +147,38 @@ class PrivacyWindow(tk.Toplevel):
         for w in self.body.winfo_children():
             w.destroy()
         self.current = key
+        if self.tab_var.get() != key:
+            self.tab_var.set(key)
         {"history": self._history, "perms": self._perms, "guardian": self._guardian}[key]()
 
     # ------------------------------------------------------------ היסטוריה
     def _history(self):
-        f = tk.Frame(self.body, bg=T.BG)
+        c, b = T.card(self.body, padding=12)
+        c.pack(fill="x")
+        f = tk.Frame(b, bg=T.CARD_BG)
         f.pack(fill="x")
-        self.f_type, self.f_contact, self.f_q = tk.StringVar(value=""), tk.StringVar(), tk.StringVar()
+        self.f_type, self.f_contact, self.f_q = tk.StringVar(value=TYPES[0][1]), tk.StringVar(), tk.StringVar()
         self.f_from, self.f_to = tk.StringVar(), tk.StringVar()
-        T.label(f, "סוג:", 10, T.TEXT_SECONDARY).pack(side="right")
-        tk.OptionMenu(f, self.f_type, *[k for k, _ in TYPES]).pack(side="right", padx=2)
-        for label, var, w in (("איש קשר:", self.f_contact, 12), ("מתאריך (YYYY-MM-DD):", self.f_from, 11),
-                              ("עד:", self.f_to, 11), ("חיפוש:", self.f_q, 14)):
-            T.label(f, label, 10, T.TEXT_SECONDARY).pack(side="right", padx=(6, 0))
-            tk.Entry(f, textvariable=var, width=w, font=T.F(10), justify="right").pack(side="right")
-        T.big_button(f, "סנן", self.load_history, size=10, pady=2).pack(side="right", padx=6)
-        T.big_button(f, "📤 ייצוא דוח חתום", self.export, bg=T.CARD_BG_ALT, size=10, pady=2).pack(side="left")
+        for n, (label, var) in enumerate((("סוג:", None), ("איש קשר:", self.f_contact),
+                                          ("מתאריך (YYYY-MM-DD):", self.f_from), ("עד:", self.f_to),
+                                          ("חיפוש:", self.f_q))):
+            f.columnconfigure(4 - n, weight=1)
+            T.label(f, label, 11, T.TEXT_SECONDARY, anchor="e").grid(row=0, column=4 - n, sticky="ew", padx=4)
+            w = (T.choice(f, self.f_type, [he for _k, he in TYPES]) if var is None else
+                 tk.Entry(f, textvariable=var, width=8, font=T.F(11), justify="right"))
+            w.grid(row=1, column=4 - n, sticky="ew", padx=4, pady=(2, 0))
+            if var is not None:
+                w.bind("<Return>", lambda e: self.load_history())
+        acts = T.FlowRow(b)
+        acts.pack(fill="x", pady=(8, 0))
+        acts.add(T.primary_button(acts, "סנן", self.load_history, size=11, pady=2))
+        acts.add(T.big_button(acts, "📤 ייצוא דוח חתום", self.export, size=11, pady=2))
         T.label(self.body, _w("\"נמסר לאפליקציה\" = השרת שלח את המידע למכשיר של הצד השני. אין לנו דרך לדעת אם "
                               "מישהו הסתכל במסך. זמן שרת = מאומת; זמן מכשיר = שעון הטלפון/המחשב.", 85), 9, T.TEXT_MUTED,
                 anchor="e", justify="right").pack(fill="x", pady=(4, 2))
         outer, self.list = T.scrollable(self.body, bg=T.BG)
         outer.pack(fill="both", expand=True)
+        outer.bind_all_keys(self)
         self.load_history()
 
     @staticmethod
@@ -185,7 +193,7 @@ class PrivacyWindow(tk.Toplevel):
         c = self.client()
         if not c:
             return
-        kind = self.f_type.get()
+        kind = next((k for k, he in TYPES if he == self.f_type.get()), "")
         flt = {"type": {"location": "location", "recording": "recording", "permission": "permission",
                         "emergency": "emergency", "guardian": "guardian"}.get(kind),
                "contact": self.f_contact.get().strip().lower(), "q": self.f_q.get().strip(),
@@ -237,8 +245,9 @@ class PrivacyWindow(tk.Toplevel):
         c = self.client()
         if not c:
             return
-        self.perm_frame = tk.Frame(self.body, bg=T.BG)
-        self.perm_frame.pack(fill="both", expand=True)
+        outer, self.perm_frame = T.scrollable(self.body, bg=T.BG)      # רשימת אנשי קשר ארוכה נגללת, לא נחתכת
+        outer.pack(fill="both", expand=True)
+        outer.bind_all_keys(self)
         run_bg(self.app, c.privacy_permissions, self._render_perms,
                lambda e: self.status.configure(text=f"❌ {getattr(e, 'message', e)}", fg=T.RED))
 
@@ -257,14 +266,13 @@ class PrivacyWindow(tk.Toplevel):
         T.label(b, ("המיקום האחרון ששותף: " + fmt_ts(live["received_at"])) if live else "לא נשמר מיקום חי בשרת",
                 10, T.TEXT_SECONDARY, anchor="e").pack(fill="x")
         row = tk.Frame(b, bg=T.CARD_BG)
-        row.pack(fill="x", pady=4)
+        row.pack(fill="x", pady=6)
         paused = p["sharing_paused"]
         T.big_button(row, "▶️ חידוש שיתוף רציף" if paused else "⏸️ השהיה מיידית של כל השיתוף הרציף",
-                     lambda: self._call(lambda: c.pause_sharing(not paused)), bg=T.RED if not paused else T.GREEN,
-                     size=11, pady=4).pack(side="right")
+                     lambda: self._call(lambda: c.pause_sharing(not paused)), bg=T.BLUE, size=11, pady=4).pack(side="right")
         rec = tk.BooleanVar(value=p["record_on_emergency"])
         tk.Checkbutton(b, text="להעלות הקלטות קול מאירוע חירום מאושר (SOS ידני) לאנשי קשר שאישרתי להם הקלטות",
-                       variable=rec, font=T.F(11), bg=T.CARD_BG, fg=T.TEXT, selectcolor=T.CARD_BG, anchor="e",
+                       variable=rec, font=T.F(11), bg=T.CARD_BG, fg=T.TEXT, anchor="e", justify="right",
                        command=lambda: self._call(lambda: c.set_record_on_emergency(rec.get()))).pack(fill="x")
         T.label(b, "אין האזנה חיה ואין הפעלה מרחוק של מיקרופון. הקלטה רק בזמן אירוע חירום, ונשמרת 30 יום.", 9,
                 T.TEXT_MUTED, anchor="e").pack(fill="x")
@@ -275,13 +283,11 @@ class PrivacyWindow(tk.Toplevel):
             r1.pack(fill="x")
             T.label(r1, ct["display_name"], 12, T.TEXT, bold=True).pack(side="right")
             mode = tk.StringVar(value=ct["location_mode"])
-            for key, label in MODES:
-                tk.Radiobutton(r1, text=label, value=key, variable=mode, font=T.F(10), bg=T.CARD_BG,
-                               indicatoron=False, padx=8, selectcolor=T.LIGHT_BLUE,
-                               command=lambda u=ct["username"], m=mode: self._call(
-                                   lambda: c.set_location_mode(u, m.get()))).pack(side="right", padx=2)
+            T.label(r1, "מיקום:", 11, T.TEXT_SECONDARY).pack(side="right", padx=(6, 14))
+            T.Segmented(r1, MODES, mode, size=11, command=lambda *_a, u=ct["username"], m=mode: self._call(
+                lambda: c.set_location_mode(u, m.get()))).pack(side="right")
             ra = tk.BooleanVar(value=ct["recording_access"])
-            tk.Checkbutton(r1, text="הקלטות", variable=ra, font=T.F(10), bg=T.CARD_BG, selectcolor=T.CARD_BG,
+            tk.Checkbutton(r1, text="הקלטות", variable=ra, font=T.F(11), bg=T.CARD_BG, fg=T.TEXT,
                            command=lambda u=ct["username"], v=ra: self._call(lambda: c.set_recording_access(u, v.get()))
                            ).pack(side="left")
             if ct["effective_now"] == "paused":
@@ -310,22 +316,24 @@ class PrivacyWindow(tk.Toplevel):
         card.pack(fill="x", pady=4)
         T.label(b, "👪 קישור הורה-ילד (דורש אישור של שני הצדדים)", 12, T.TEXT, bold=True, anchor="e").pack(fill="x")
         row = tk.Frame(b, bg=T.CARD_BG)
-        row.pack(fill="x", pady=4)
+        row.pack(fill="x", pady=6)
         other, role, age = tk.StringVar(), tk.StringVar(value="guardian"), tk.StringVar()
         T.label(row, "שם משתמש של הצד השני:", 10, T.TEXT_SECONDARY).pack(side="right")
-        tk.Entry(row, textvariable=other, width=14, font=T.F(10)).pack(side="right", padx=4)
+        tk.Entry(row, textvariable=other, width=12, font=T.F(11)).pack(side="right", padx=6)
         for key, label in (("guardian", "אני ההורה"), ("child", "אני הילד/ה")):
-            tk.Radiobutton(row, text=label, value=key, variable=role, font=T.F(10), bg=T.CARD_BG).pack(side="right")
+            tk.Radiobutton(row, text=label, value=key, variable=role, font=T.F(11), bg=T.CARD_BG, fg=T.TEXT,
+                           activebackground=T.CARD_BG).pack(side="right", padx=2)
         T.label(row, "גיל הילד/ה:", 10, T.TEXT_SECONDARY).pack(side="right", padx=(6, 0))
-        tk.Entry(row, textvariable=age, width=4, font=T.F(10)).pack(side="right")
+        tk.Entry(row, textvariable=age, width=4, font=T.F(11)).pack(side="right")
         T.big_button(row, "שלח בקשה", lambda: self._call(lambda: c.guardian_invite(
             other.get().strip().lower(), role.get(), int(age.get()) if age.get().strip().isdigit() else None)),
             size=10, pady=2).pack(side="left")
         T.label(b, _w("הקלטה דיסקרטית בחירום פעילה רק אם: הקישור אושר ע\"י שניכם, כל אחד/ת הסכים/ה בנפרד "
                       "להקלטה, וההורה אומת ע\"י מנהל/ת המערכת. היא לא עוקפת הרשאות של מערכת ההפעלה.", 85), 9, T.TEXT_MUTED,
                 anchor="e", justify="right").pack(fill="x")
-        self.g_list = tk.Frame(f, bg=T.BG)
-        self.g_list.pack(fill="both", expand=True)
+        outer, self.g_list = T.scrollable(f, bg=T.BG)
+        outer.pack(fill="both", expand=True)
+        outer.bind_all_keys(self)
         run_bg(self.app, c.guardian_links, self._render_links,
                lambda e: self.status.configure(text=f"❌ {getattr(e, 'message', e)}", fg=T.RED))
 
@@ -333,6 +341,11 @@ class PrivacyWindow(tk.Toplevel):
         if not self.winfo_exists() or self.current != "guardian":
             return
         c = self.app.client
+        try:
+            import danger_speech
+            danger_speech.update_child(self.app.username, res)       # חשבון ילד/ה: זיהוי שיח אלים תמיד פעיל
+        except Exception:  # noqa: BLE001 - המסך הזה עובד גם בלי זה
+            pass
         for g in res.get("links", []):
             card, b = T.card(self.g_list)
             card.pack(fill="x", pady=3)
@@ -351,7 +364,7 @@ class PrivacyWindow(tk.Toplevel):
             if not me_guardian:
                 T.label(b, _w(CHILD_CONSENT), 10, T.TEXT, anchor="e", justify="right", wraplength=860).pack(fill="x")
             row = tk.Frame(b, bg=T.CARD_BG)
-            row.pack(fill="x", pady=2)
+            row.pack(fill="x", pady=(6, 0))
             mine_ok = g["guardian_approved"] if me_guardian else g["child_approved"]
             if not mine_ok:
                 T.primary_button(row, "אישור הקישור", lambda i=g["id"]: self._call(lambda: c.guardian_approve(i)),
@@ -361,6 +374,6 @@ class PrivacyWindow(tk.Toplevel):
                 T.big_button(row, "ביטול הסכמה להקלטה" if my_consent else "הסכמה להקלטה דיסקרטית בחירום",
                              lambda i=g["id"], v=not my_consent: self._call(lambda: c.guardian_consent(i, v)),
                              size=10, pady=2).pack(side="right", padx=3)
-            T.big_button(row, "ביטול הקישור", lambda i=g["id"]: self._call(lambda: c.guardian_revoke(i)), bg=T.RED,
-                         size=10, pady=2).pack(side="left")
+            T.destructive_button(row, "ביטול הקישור", lambda i=g["id"]: self._call(lambda: c.guardian_revoke(i)),
+                                 size=11, pady=2).pack(side="left")
         self.show_status_after = None
